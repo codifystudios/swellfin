@@ -2,188 +2,82 @@ package agents
 
 import (
 	"context"
-	"time"
+	"crypto/tls"
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database"
+	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
+// Service manages the enrollment, identity and sessions of agents.
 type Service struct {
-	client    *ent.Client
-	authority *agentpki.Authority
-	now       func() time.Time
+	guard    *access.Guard
+	commands *commands.Service
 }
 
 func NewService(
 	client *ent.Client,
 	authority *agentpki.Authority,
 ) *Service {
+	guard := access.NewGuard(client, authority)
+
 	return &Service{
-		client:    client,
-		authority: authority,
-		now:       time.Now,
+		guard:    guard,
+		commands: commands.NewService(guard),
 	}
 }
 
-func (s *Service) withTargetMutation(
-	ctx context.Context,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	targetID uuid.UUID,
-	fn func(*ent.Client, *ent.DeploymentTarget) error,
-) error {
-	if s == nil || s.client == nil || s.authority == nil {
-		return ErrUnavailable
-	}
-
-	if userID == uuid.Nil ||
-		workspaceID == uuid.Nil ||
-		targetID == uuid.Nil ||
-		fn == nil {
-		return ErrInvalidInput
-	}
-
-	err := database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			if err := requireAdmin(
-				ctx,
-				txClient,
-				userID,
-				workspaceID,
-				false,
-			); err != nil {
-				return err
-			}
-
-			target, err := lockTarget(
-				ctx,
-				txClient,
-				workspaceID,
-				targetID,
-			)
-			if err != nil {
-				return err
-			}
-
-			if err := requireAdmin(
-				ctx,
-				txClient,
-				userID,
-				workspaceID,
-				true,
-			); err != nil {
-				return err
-			}
-
-			if target.ArchivedAt != nil {
-				return ErrTargetArchived
-			}
-
-			return fn(txClient, target)
-		},
-	)
-
-	return sanitizeError(err)
-}
-
-func requireAdmin(
-	ctx context.Context,
-	client *ent.Client,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	lock bool,
-) error {
-	if userID == uuid.Nil || workspaceID == uuid.Nil {
-		return ErrAccessDenied
-	}
-
-	query := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(userID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		)
-
-	if lock {
-		query = query.ForUpdate()
-	}
-
-	membership, err := query.Only(ctx)
-
-	if ent.IsNotFound(err) {
-		return ErrAccessDenied
-	}
-
-	if err != nil {
-		return ErrUnavailable
-	}
-
-	switch membership.Role {
-	case workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin:
+// g keeps a nil service answering with ErrUnavailable instead of panicking.
+func (s *Service) g() *access.Guard {
+	if s == nil {
 		return nil
-
-	default:
-		return ErrAccessDenied
 	}
+
+	return s.guard
 }
 
-func lockTarget(
+func (s *Service) commandService() *commands.Service {
+	if s == nil {
+		return nil
+	}
+
+	return s.commands
+}
+
+func (s *Service) EnqueueCommand(
 	ctx context.Context,
-	client *ent.Client,
+	userID uuid.UUID,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
-) (*ent.DeploymentTarget, error) {
-	target, err := client.DeploymentTarget.
-		Query().
-		Where(
-			deploymenttarget.IDEQ(targetID),
-			deploymenttarget.WorkspaceIDEQ(workspaceID),
-		).
-		ForUpdate().
-		Only(ctx)
-
-	if ent.IsNotFound(err) {
-		return nil, ErrTargetNotFound
-	}
-
-	if err != nil {
-		return nil, ErrUnavailable
-	}
-
-	return target, nil
+	agentID uuid.UUID,
+	input commands.EnqueueCommandInput,
+) (commands.CommandSummary, error) {
+	return s.commandService().EnqueueCommand(
+		ctx,
+		userID,
+		workspaceID,
+		targetID,
+		agentID,
+		input,
+	)
 }
 
-func sanitizeError(err error) error {
-	switch err {
-	case nil,
-		ErrInvalidInput,
-		ErrAccessDenied,
-		ErrTargetNotFound,
-		ErrTargetArchived,
-		ErrAgentNotFound,
-		ErrAgentAlreadyEnrolled,
-		ErrAgentRevoked,
-		ErrInvalidEnrollmentToken,
-		ErrInvalidCredential,
-		ErrInvalidSession,
-		ErrCredentialRotationPending,
-		ErrCommandNotFound,
-		ErrCommandConflict,
-		ErrCommandQueueFull,
-		ErrUnavailable,
-		context.Canceled,
-		context.DeadlineExceeded:
-		return err
+func (s *Service) Poll(
+	ctx context.Context,
+	connection *tls.ConnectionState,
+	request protocol.PollRequest,
+) (protocol.PollResponse, error) {
+	return s.commandService().Poll(ctx, connection, request)
+}
 
-	default:
-		return ErrUnavailable
-	}
+func (s *Service) SubmitCommandResult(
+	ctx context.Context,
+	connection *tls.ConnectionState,
+	request protocol.CommandResultRequest,
+) (protocol.CommandResultResponse, error) {
+	return s.commandService().SubmitCommandResult(ctx, connection, request)
 }

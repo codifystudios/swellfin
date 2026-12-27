@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -16,9 +17,9 @@ import (
 
 func newTestCommandReconciler(
 	f commandResultFixture,
-) *CommandReconciler {
-	reconciler := NewCommandReconciler(f.store.Client)
-	reconciler.now = f.service.now
+) *commands.Reconciler {
+	reconciler := commands.NewReconciler(f.store.Client)
+	reconciler.Now = f.service.guard.Now
 
 	return reconciler
 }
@@ -26,7 +27,7 @@ func newTestCommandReconciler(
 func reconcileAllTestCommands(
 	t *testing.T,
 	f commandResultFixture,
-	reconciler *CommandReconciler,
+	reconciler *commands.Reconciler,
 	limit int,
 ) error {
 	t.Helper()
@@ -52,7 +53,7 @@ func reconcileAllTestCommands(
 func (f commandResultFixture) enqueueForeign(
 	t *testing.T,
 	ttl time.Duration,
-) CommandSummary {
+) commands.CommandSummary {
 	t.Helper()
 
 	foreign := enrollCommandTestAgent(
@@ -69,7 +70,7 @@ func (f commandResultFixture) enqueueForeign(
 		f.foreignWorkspaceID,
 		f.foreignTargetID,
 		foreign.Identity.AgentID,
-		EnqueueCommandInput{Kind: protocol.CommandNoop, TTL: ttl},
+		commands.EnqueueCommandInput{Kind: protocol.CommandNoop, TTL: ttl},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +82,7 @@ func (f commandResultFixture) enqueueForeign(
 func TestAgentCommandReconciliationOfflineAgents(t *testing.T) {
 	f := newCommandResultFixture(t)
 
-	exhausted := f.deliver(t, EnqueueCommandInput{MaxAttempts: 1})
+	exhausted := f.deliver(t, commands.EnqueueCommandInput{MaxAttempts: 1})
 	expiring := f.enqueue(t, time.Second)
 	fresh := f.enqueue(t, 0)
 	foreign := f.enqueueForeign(t, time.Second)
@@ -114,14 +115,14 @@ func TestAgentCommandReconciliationOfflineAgents(t *testing.T) {
 
 func TestAgentCommandReconciliationKeepsRetryableLease(t *testing.T) {
 	f := newCommandResultFixture(t)
-	leased := f.deliver(t, EnqueueCommandInput{})
+	leased := f.deliver(t, commands.EnqueueCommandInput{})
 
 	*f.now = leased.LeaseExpiresAt
 
 	result, err := newTestCommandReconciler(f).ReconcileBatch(
 		f.ctx,
 		uuid.Nil,
-		CommandReconciliationBatch,
+		commands.CommandReconciliationBatch,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +154,7 @@ func TestAgentCommandReconciliationConcurrent(t *testing.T) {
 			_, err := reconciler.ReconcileBatch(
 				f.ctx,
 				uuid.Nil,
-				CommandReconciliationBatch,
+				commands.CommandReconciliationBatch,
 			)
 
 			results <- err
@@ -216,7 +217,7 @@ func TestAgentCommandReconciliationFailureIsIsolated(t *testing.T) {
 		t,
 		f,
 		newTestCommandReconciler(f),
-		CommandReconciliationBatch,
+		commands.CommandReconciliationBatch,
 	)
 
 	if !errors.Is(err, ErrUnavailable) {

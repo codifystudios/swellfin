@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -30,7 +31,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -40,7 +41,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 		f.workspaceID,
 		f.targetID,
 		agentID,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 			TTL:  time.Second,
 		},
@@ -86,14 +87,14 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 		},
 	)
 
-	enqueue := func() (CommandSummary, error) {
+	enqueue := func() (commands.CommandSummary, error) {
 		return f.service.EnqueueCommand(
 			f.ctx,
 			f.adminID,
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			EnqueueCommandInput{
+			commands.EnqueueCommandInput{
 				Kind: protocol.CommandNoop,
 			},
 		)
@@ -188,7 +189,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 
 	if replacement.ID == uuid.Nil ||
 		replacement.ID == first.ID ||
-		replacement.State != CommandQueued {
+		replacement.State != commands.CommandQueued {
 		t.Fatal("unexpected replacement command")
 	}
 
@@ -232,7 +233,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 func requireOriginalCommandUnchanged(
 	t *testing.T,
 	f agentFixture,
-	original CommandSummary,
+	original commands.CommandSummary,
 ) {
 	t.Helper()
 

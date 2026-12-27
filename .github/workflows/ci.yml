@@ -131,7 +131,7 @@ jobs:
             ./internal/platform/jobs \
             ./internal/modules/operations \
             ./internal/app \
-            ./internal/modules/agents \
+            ./internal/modules/agents/... \
             ./internal/transport/agenthttp
 
       - name: Run live OpenBao integration test

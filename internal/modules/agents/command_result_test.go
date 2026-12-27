@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -32,7 +33,7 @@ func newCommandResultFixture(t *testing.T) commandResultFixture {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -47,7 +48,7 @@ func newCommandResultFixture(t *testing.T) commandResultFixture {
 
 func (f commandResultFixture) deliver(
 	t *testing.T,
-	input EnqueueCommandInput,
+	input commands.EnqueueCommandInput,
 ) *protocol.Command {
 	t.Helper()
 
@@ -175,7 +176,7 @@ func TestAgentCommandResultOutcomes(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			f := newCommandResultFixture(t)
-			delivery := f.deliver(t, EnqueueCommandInput{})
+			delivery := f.deliver(t, commands.EnqueueCommandInput{})
 
 			*f.now = f.now.Add(time.Microsecond)
 
@@ -183,7 +184,7 @@ func TestAgentCommandResultOutcomes(t *testing.T) {
 				t,
 				f.agentFixture,
 				f.identity,
-				EnqueueCommandInput{Kind: protocol.CommandNoop},
+				commands.EnqueueCommandInput{Kind: protocol.CommandNoop},
 			)
 
 			f.submit(t, f.result(delivery, test.code), nil)
@@ -220,7 +221,7 @@ func TestAgentCommandResultOutcomes(t *testing.T) {
 
 func TestAgentCommandResultReplay(t *testing.T) {
 	f := newCommandResultFixture(t)
-	delivery := f.deliver(t, EnqueueCommandInput{})
+	delivery := f.deliver(t, commands.EnqueueCommandInput{})
 	accepted := f.result(delivery, protocol.CommandErrorExecutionFailed)
 
 	f.submit(t, accepted, nil)
@@ -277,7 +278,7 @@ func TestAgentCommandResultReplay(t *testing.T) {
 
 func TestAgentCommandResultStaleDelivery(t *testing.T) {
 	f := newCommandResultFixture(t)
-	first := f.deliver(t, EnqueueCommandInput{})
+	first := f.deliver(t, commands.EnqueueCommandInput{})
 
 	t.Log("rejecting an unknown delivery")
 
@@ -323,7 +324,7 @@ func TestAgentCommandResultStaleDelivery(t *testing.T) {
 
 func TestAgentCommandResultExpiredCommand(t *testing.T) {
 	f := newCommandResultFixture(t)
-	delivery := f.deliver(t, EnqueueCommandInput{TTL: time.Second})
+	delivery := f.deliver(t, commands.EnqueueCommandInput{TTL: time.Second})
 	request := f.result(delivery, protocol.CommandErrorExpired)
 
 	*f.now = delivery.LeaseExpiresAt
@@ -363,10 +364,10 @@ func TestAgentCommandResultIsolation(t *testing.T) {
 		t,
 		f.agentFixture,
 		foreign.Identity,
-		EnqueueCommandInput{Kind: protocol.CommandNoop},
+		commands.EnqueueCommandInput{Kind: protocol.CommandNoop},
 	)
 
-	own := f.deliver(t, EnqueueCommandInput{})
+	own := f.deliver(t, commands.EnqueueCommandInput{})
 
 	request := f.result(own, protocol.CommandErrorNone)
 	request.CommandID = foreignCommand.ID

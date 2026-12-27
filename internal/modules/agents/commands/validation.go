@@ -1,7 +1,8 @@
-package agents
+package commands
 
 import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 )
 
 func normalizeCommandInput(
@@ -12,7 +13,7 @@ func normalizeCommandInput(
 		// Supported command.
 
 	default:
-		return EnqueueCommandInput{}, ErrInvalidInput
+		return EnqueueCommandInput{}, access.ErrInvalidInput
 	}
 
 	if input.TTL == 0 {
@@ -21,7 +22,7 @@ func normalizeCommandInput(
 
 	if input.TTL < MinCommandTTL ||
 		input.TTL > MaxCommandTTL {
-		return EnqueueCommandInput{}, ErrInvalidInput
+		return EnqueueCommandInput{}, access.ErrInvalidInput
 	}
 
 	if input.MaxAttempts == 0 {
@@ -30,7 +31,7 @@ func normalizeCommandInput(
 
 	if input.MaxAttempts < 1 ||
 		input.MaxAttempts > MaxCommandAttempts {
-		return EnqueueCommandInput{}, ErrInvalidInput
+		return EnqueueCommandInput{}, access.ErrInvalidInput
 	}
 
 	return input, nil

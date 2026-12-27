@@ -1,4 +1,4 @@
-package agents
+package commands
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -19,7 +20,7 @@ func (s *Service) Poll(
 	request protocol.PollRequest,
 ) (protocol.PollResponse, error) {
 	if err := request.Validate(); err != nil {
-		return protocol.PollResponse{}, ErrInvalidInput
+		return protocol.PollResponse{}, access.ErrInvalidInput
 	}
 
 	pollCtx, cancel := context.WithTimeout(
@@ -29,7 +30,7 @@ func (s *Service) Poll(
 	defer cancel()
 
 	for {
-		response, err := s.pollCommandOnce(
+		response, err := s.PollOnce(
 			pollCtx,
 			connection,
 			request.Session,
@@ -70,41 +71,42 @@ func (s *Service) Poll(
 	}
 }
 
-func (s *Service) pollCommandOnce(
+// PollOnce makes one delivery attempt without waiting for a command.
+func (s *Service) PollOnce(
 	ctx context.Context,
 	connection *tls.ConnectionState,
 	session protocol.SessionRef,
 ) (protocol.PollResponse, error) {
 	if err := session.Validate(); err != nil {
-		return protocol.PollResponse{}, ErrInvalidInput
+		return protocol.PollResponse{}, access.ErrInvalidInput
 	}
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
 	var result protocol.PollResponse
 	var events []audit.Event
 
-	err := s.withAuthenticatedAgent(
+	err := s.g().WithAuthenticatedAgent(
 		ctx,
 		connection,
 		false,
 		func(
 			txClient *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if err := requireSession(
+			if err := access.RequireSession(
 				auth,
 				session,
 			); err != nil {
 				return err
 			}
 
-			reconciled, err := reconcileAgentCommands(
+			reconciled, err := Reconcile(
 				ctx,
 				txClient,
-				auth.target.WorkspaceID,
-				auth.agent.ID,
-				auth.now,
+				auth.Target.WorkspaceID,
+				auth.Agent.ID,
+				auth.Now,
 				requestID,
 			)
 			if err != nil {
@@ -116,7 +118,7 @@ func (s *Service) pollCommandOnce(
 			leased, err := txClient.AgentCommand.
 				Query().
 				Where(
-					agentcommand.AgentIDEQ(auth.agent.ID),
+					agentcommand.AgentIDEQ(auth.Agent.ID),
 					agentcommand.StateEQ(agentcommand.StateLeased),
 				).
 				ForUpdate().
@@ -127,10 +129,10 @@ func (s *Service) pollCommandOnce(
 				if leased.LeaseExpiresAt == nil ||
 					leased.DeliveryID == nil ||
 					leased.DeliverySessionID == nil {
-					return ErrUnavailable
+					return access.ErrUnavailable
 				}
 
-				if auth.now.Before(*leased.LeaseExpiresAt) {
+				if auth.Now.Before(*leased.LeaseExpiresAt) {
 					if *leased.DeliverySessionID != session.SessionID {
 						// Another session still owns this lease.
 						return nil
@@ -163,15 +165,15 @@ func (s *Service) pollCommandOnce(
 				return nil
 
 			case !ent.IsNotFound(err):
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			queued, err := txClient.AgentCommand.
 				Query().
 				Where(
-					agentcommand.AgentIDEQ(auth.agent.ID),
+					agentcommand.AgentIDEQ(auth.Agent.ID),
 					agentcommand.StateEQ(agentcommand.StateQueued),
-					agentcommand.CreatedAtLTE(auth.now),
+					agentcommand.CreatedAtLTE(auth.Now),
 				).
 				Order(
 					agentcommand.ByCreatedAt(),
@@ -185,7 +187,7 @@ func (s *Service) pollCommandOnce(
 			}
 
 			if err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			command, err := leaseAgentCommand(
@@ -209,7 +211,7 @@ func (s *Service) pollCommandOnce(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
@@ -218,36 +220,36 @@ func (s *Service) pollCommandOnce(
 func leaseAgentCommand(
 	ctx context.Context,
 	client *ent.Client,
-	auth authenticatedAgent,
+	auth access.Authenticated,
 	sessionID uuid.UUID,
 	record *ent.AgentCommand,
 ) (*protocol.Command, error) {
 	if record == nil ||
-		record.AgentID != auth.agent.ID ||
+		record.AgentID != auth.Agent.ID ||
 		sessionID == uuid.Nil ||
-		auth.now.Before(record.CreatedAt) ||
-		!auth.now.Before(record.ExpiresAt) ||
+		auth.Now.Before(record.CreatedAt) ||
+		!auth.Now.Before(record.ExpiresAt) ||
 		record.AttemptCount >= record.MaxAttempts {
-		return nil, ErrCommandConflict
+		return nil, access.ErrCommandConflict
 	}
 
 	switch record.State {
 	case agentcommand.StateQueued:
 		if record.AttemptCount != 0 {
-			return nil, ErrUnavailable
+			return nil, access.ErrUnavailable
 		}
 
 	case agentcommand.StateLeased:
 		if record.LeaseExpiresAt == nil ||
-			auth.now.Before(*record.LeaseExpiresAt) {
-			return nil, ErrCommandConflict
+			auth.Now.Before(*record.LeaseExpiresAt) {
+			return nil, access.ErrCommandConflict
 		}
 
 	default:
-		return nil, ErrCommandConflict
+		return nil, access.ErrCommandConflict
 	}
 
-	leaseExpiresAt := auth.now.Add(
+	leaseExpiresAt := auth.Now.Add(
 		protocol.CommandLease,
 	)
 
@@ -262,10 +264,10 @@ func leaseAgentCommand(
 		SetDeliveryID(uuid.New()).
 		SetDeliverySessionID(sessionID).
 		SetLeaseExpiresAt(leaseExpiresAt).
-		SetUpdatedAt(auth.now).
+		SetUpdatedAt(auth.Now).
 		Save(ctx)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, access.ErrUnavailable
 	}
 
 	return deliveryCommand(updated)
@@ -278,7 +280,7 @@ func deliveryCommand(
 		record.State != agentcommand.StateLeased ||
 		record.DeliveryID == nil ||
 		record.LeaseExpiresAt == nil {
-		return nil, ErrUnavailable
+		return nil, access.ErrUnavailable
 	}
 
 	command := &protocol.Command{
@@ -289,7 +291,7 @@ func deliveryCommand(
 	}
 
 	if err := command.Validate(); err != nil {
-		return nil, ErrUnavailable
+		return nil, access.ErrUnavailable
 	}
 
 	return command, nil

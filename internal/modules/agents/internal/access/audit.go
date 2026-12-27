@@ -1,4 +1,4 @@
-package agents
+package access
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 )
 
-func auditRequestID(ctx context.Context) uuid.UUID {
+func AuditRequestID(ctx context.Context) uuid.UUID {
 	if requestID := logging.RequestID(ctx); requestID != uuid.Nil {
 		return requestID
 	}
@@ -20,7 +20,7 @@ func auditRequestID(ctx context.Context) uuid.UUID {
 	return uuid.New()
 }
 
-func recordAudit(
+func RecordAudit(
 	ctx context.Context,
 	txClient *ent.Client,
 	event audit.Event,
@@ -35,7 +35,7 @@ func recordAudit(
 	return nil
 }
 
-func logCommittedMutation(
+func LogCommittedMutation(
 	ctx context.Context,
 	event audit.Event,
 ) {
@@ -50,4 +50,42 @@ func logCommittedMutation(
 		"actor_id", event.ActorID.String(),
 		"request_id", event.RequestID.String(),
 	)
+}
+
+func UserAuditEvent(
+	action audit.Action,
+	resourceType audit.ResourceType,
+	workspaceID uuid.UUID,
+	resourceID uuid.UUID,
+	userID uuid.UUID,
+	requestID uuid.UUID,
+) audit.Event {
+	return audit.Event{
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		WorkspaceID:  workspaceID,
+		ActorType:    auditevent.ActorTypeUser,
+		ActorID:      userID,
+		RequestID:    requestID,
+		Outcome:      auditevent.OutcomeSuccess,
+	}
+}
+
+func SystemAuditEvent(
+	action audit.Action,
+	resourceType audit.ResourceType,
+	workspaceID uuid.UUID,
+	resourceID uuid.UUID,
+	requestID uuid.UUID,
+) audit.Event {
+	return audit.Event{
+		WorkspaceID:  workspaceID,
+		ActorType:    auditevent.ActorTypeSystem,
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		Outcome:      auditevent.OutcomeSuccess,
+		RequestID:    requestID,
+	}
 }

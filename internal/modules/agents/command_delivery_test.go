@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 )
@@ -17,8 +18,8 @@ func enqueueTestAgentCommand(
 	t *testing.T,
 	f agentFixture,
 	identity protocol.Identity,
-	input EnqueueCommandInput,
-) CommandSummary {
+	input commands.EnqueueCommandInput,
+) commands.CommandSummary {
 	t.Helper()
 
 	result, err := f.service.EnqueueCommand(
@@ -44,7 +45,7 @@ func pollTestAgentOnce(
 ) *protocol.Command {
 	t.Helper()
 
-	response, err := f.service.pollCommandOnce(
+	response, err := f.service.commands.PollOnce(
 		f.ctx,
 		connection,
 		session,
@@ -101,7 +102,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -123,7 +124,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind:        protocol.CommandNoop,
 			MaxAttempts: 2,
 		},
@@ -135,7 +136,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -209,7 +210,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t.Fatal("reconnect reused previous session ID")
 	}
 
-	_, err := f.service.pollCommandOnce(
+	_, err := f.service.commands.PollOnce(
 		f.ctx,
 		connection,
 		session,
@@ -314,7 +315,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 
 	if exhausted.State != agentcommand.StateFailed ||
 		exhausted.AttemptCount != 2 ||
-		exhausted.ErrorCode != CommandErrorDeliveryExhausted ||
+		exhausted.ErrorCode != commands.CommandErrorDeliveryExhausted ||
 		exhausted.FinishedAt == nil ||
 		!exhausted.FinishedAt.Equal(now) {
 		t.Fatalf("unexpected exhausted command: %+v", exhausted)
@@ -338,7 +339,7 @@ func TestAgentCommandDeliveryExpiration(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -349,7 +350,7 @@ func TestAgentCommandDeliveryExpiration(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 			TTL:  time.Second,
 		},
@@ -430,7 +431,7 @@ func TestAgentCommandDeliveryIsolation(t *testing.T) {
 		t,
 		f,
 		foreign.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -450,7 +451,7 @@ func TestAgentCommandDeliveryIsolation(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)

@@ -1,4 +1,4 @@
-package agents
+package commands
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
@@ -22,7 +23,7 @@ func (s *Service) EnqueueCommand(
 	input EnqueueCommandInput,
 ) (CommandSummary, error) {
 	if agentID == uuid.Nil {
-		return CommandSummary{}, ErrInvalidInput
+		return CommandSummary{}, access.ErrInvalidInput
 	}
 
 	validated, err := normalizeCommandInput(input)
@@ -30,12 +31,12 @@ func (s *Service) EnqueueCommand(
 		return CommandSummary{}, err
 	}
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
 	var result CommandSummary
 	var events []audit.Event
 
-	err = s.withTargetMutation(
+	err = s.g().WithTargetMutation(
 		ctx,
 		userID,
 		workspaceID,
@@ -54,20 +55,20 @@ func (s *Service) EnqueueCommand(
 				Only(ctx)
 
 			if ent.IsNotFound(err) {
-				return ErrAgentNotFound
+				return access.ErrAgentNotFound
 			}
 
 			if err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			if record.RevokedAt != nil {
-				return ErrAgentRevoked
+				return access.ErrAgentRevoked
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.g().Now().UTC().Truncate(time.Microsecond)
 
-			reconciled, err := reconcileAgentCommands(
+			reconciled, err := Reconcile(
 				ctx,
 				txClient,
 				workspaceID,
@@ -92,11 +93,11 @@ func (s *Service) EnqueueCommand(
 				).
 				Count(ctx)
 			if err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			if count >= MaxPendingCommandsPerAgent {
-				return ErrCommandQueueFull
+				return access.ErrCommandQueueFull
 			}
 
 			command, err := txClient.AgentCommand.
@@ -115,10 +116,10 @@ func (s *Service) EnqueueCommand(
 				).
 				Save(ctx)
 			if err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
-			event := userAgentAuditEvent(
+			event := access.UserAuditEvent(
 				audit.ActionAgentCommandQueued,
 				audit.ResourceAgentCommand,
 				workspaceID,
@@ -127,7 +128,7 @@ func (s *Service) EnqueueCommand(
 				requestID,
 			)
 
-			if err := recordAudit(
+			if err := access.RecordAudit(
 				ctx,
 				txClient,
 				event,
@@ -147,7 +148,7 @@ func (s *Service) EnqueueCommand(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil

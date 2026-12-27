@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
@@ -58,32 +59,6 @@ func createPendingTestCredential(
 	}
 
 	return credentialID
-}
-
-func setTestAgentSession(
-	t *testing.T,
-	f agentFixture,
-	agentID uuid.UUID,
-) uuid.UUID {
-	t.Helper()
-
-	sessionID := uuid.New()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	err := f.store.Client.Agent.
-		UpdateOneID(agentID).
-		SetSessionID(sessionID).
-		SetProtocolVersion(int(protocol.CurrentVersion)).
-		SetAgentVersion("test").
-		SetSessionStartedAt(now).
-		SetLastSeenAt(now).
-		SetUpdatedAt(now).
-		Exec(f.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return sessionID
 }
 
 func TestAgentRevocationAuthorization(t *testing.T) {
@@ -183,13 +158,13 @@ func TestAgentRevocationAuthorization(t *testing.T) {
 
 	t.Log("verifying that rejected revocations changed nothing")
 
-	err := f.service.withAuthenticatedAgent(
+	err := f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		false,
 		func(
 			_ *ent.Client,
-			_ authenticatedAgent,
+			_ access.Authenticated,
 		) error {
 			return nil
 		},
@@ -418,15 +393,15 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		enrolled.Credential,
 	)
 
-	err = f.service.withAuthenticatedAgent(
+	err = f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		replacementConnection,
 		false,
 		func(
 			_ *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if auth.agent.ID != enrolled.Identity.AgentID {
+			if auth.Agent.ID != enrolled.Identity.AgentID {
 				t.Fatal("unexpected replacement agent")
 			}
 
@@ -572,13 +547,13 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal("revocation audit events were not rolled back")
 	}
 
-	err = f.service.withAuthenticatedAgent(
+	err = f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		false,
 		func(
 			_ *ent.Client,
-			_ authenticatedAgent,
+			_ access.Authenticated,
 		) error {
 			return nil
 		},

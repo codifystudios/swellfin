@@ -10,13 +10,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -26,7 +26,7 @@ func (s *Service) Enroll(
 	rawToken string,
 	request protocol.EnrollmentRequest,
 ) (protocol.EnrollmentResponse, error) {
-	if s == nil || s.client == nil || s.authority == nil {
+	if s.g() == nil || s.guard.Client == nil || s.guard.Authority == nil {
 		return protocol.EnrollmentResponse{}, ErrUnavailable
 	}
 
@@ -56,7 +56,7 @@ func (s *Service) Enroll(
 	var result protocol.EnrollmentResponse
 	var events []audit.Event
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
 	matchTokenHash := func(selector *sql.Selector) {
 		selector.Where(
@@ -69,7 +69,7 @@ func (s *Service) Enroll(
 
 	err = database.WithTx(
 		ctx,
-		s.client,
+		s.guard.Client,
 		func(txClient *ent.Client) error {
 			candidate, err := txClient.AgentEnrollmentToken.
 				Query().
@@ -88,12 +88,12 @@ func (s *Service) Enroll(
 			if candidate.Edges.Target == nil ||
 				!usableEnrollmentToken(
 					candidate,
-					s.now().UTC(),
+					s.guard.Now().UTC(),
 				) {
 				return ErrInvalidEnrollmentToken
 			}
 
-			target, err := lockTarget(
+			target, err := access.LockTarget(
 				ctx,
 				txClient,
 				candidate.Edges.Target.WorkspaceID,
@@ -112,7 +112,7 @@ func (s *Service) Enroll(
 				return ErrInvalidEnrollmentToken
 			}
 
-			if err := requireAdmin(
+			if err := access.RequireAdmin(
 				ctx,
 				txClient,
 				candidate.CreatedBy,
@@ -144,7 +144,7 @@ func (s *Service) Enroll(
 				return ErrUnavailable
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
 			if !usableEnrollmentToken(token, now) {
 				return ErrInvalidEnrollmentToken
@@ -194,7 +194,7 @@ func (s *Service) Enroll(
 
 			credentialID := uuid.New()
 
-			issued, err := s.authority.Issue(
+			issued, err := s.guard.Authority.Issue(
 				request.CSR,
 				agentpki.CertificateIdentity{
 					Identity:     identity,
@@ -250,28 +250,28 @@ func (s *Service) Enroll(
 			}
 
 			events = []audit.Event{
-				systemAgentAuditEvent(
+				access.SystemAuditEvent(
 					audit.ActionAgentEnrollmentTokenConsumed,
 					audit.ResourceAgentEnrollmentToken,
 					target.WorkspaceID,
 					token.ID,
 					requestID,
 				),
-				systemAgentAuditEvent(
+				access.SystemAuditEvent(
 					audit.ActionAgentEnrolled,
 					audit.ResourceAgent,
 					target.WorkspaceID,
 					identity.AgentID,
 					requestID,
 				),
-				systemAgentAuditEvent(
+				access.SystemAuditEvent(
 					audit.ActionAgentCredentialIssued,
 					audit.ResourceAgentCredential,
 					target.WorkspaceID,
 					credentialID,
 					requestID,
 				),
-				systemAgentAuditEvent(
+				access.SystemAuditEvent(
 					audit.ActionAgentCredentialActivated,
 					audit.ResourceAgentCredential,
 					target.WorkspaceID,
@@ -281,7 +281,7 @@ func (s *Service) Enroll(
 			}
 
 			for _, event := range events {
-				if err := recordAudit(
+				if err := access.RecordAudit(
 					ctx,
 					txClient,
 					event,
@@ -297,7 +297,7 @@ func (s *Service) Enroll(
 					ID: credentialID,
 					CertificateChain: [][]byte{
 						issued.CertificateDER,
-						s.authority.CertificateDER(),
+						s.guard.Authority.CertificateDER(),
 					},
 					ExpiresAt: issued.ExpiresAt,
 				},
@@ -311,11 +311,11 @@ func (s *Service) Enroll(
 		},
 	)
 	if err != nil {
-		return protocol.EnrollmentResponse{}, sanitizeError(err)
+		return protocol.EnrollmentResponse{}, access.SanitizeError(err)
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
@@ -346,22 +346,4 @@ func csrPublicKeyFingerprint(
 	}
 
 	return sha256.Sum256(der), nil
-}
-
-func systemAgentAuditEvent(
-	action audit.Action,
-	resourceType audit.ResourceType,
-	workspaceID uuid.UUID,
-	resourceID uuid.UUID,
-	requestID uuid.UUID,
-) audit.Event {
-	return audit.Event{
-		WorkspaceID:  workspaceID,
-		ActorType:    auditevent.ActorTypeSystem,
-		Action:       action,
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
-		Outcome:      auditevent.OutcomeSuccess,
-		RequestID:    requestID,
-	}
 }

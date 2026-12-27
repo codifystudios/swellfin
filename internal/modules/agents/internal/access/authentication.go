@@ -1,4 +1,4 @@
-package agents
+package access
 
 import (
 	"bytes"
@@ -13,26 +13,27 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
-type authenticatedAgent struct {
-	target      *ent.DeploymentTarget
-	agent       *ent.Agent
-	credential  *ent.AgentCredential
-	certificate agentpki.VerifiedCredential
-	now         time.Time
+// Authenticated is the locked state of an agent that proved its identity.
+type Authenticated struct {
+	Target      *ent.DeploymentTarget
+	Agent       *ent.Agent
+	Credential  *ent.AgentCredential
+	Certificate agentpki.VerifiedCredential
+	Now         time.Time
 }
 
-// withAuthenticatedAgent must only receive connection state
+// WithAuthenticatedAgent must only receive connection state
 // originating from the server's trusted TLS transport.
-func (s *Service) withAuthenticatedAgent(
+func (s *Guard) WithAuthenticatedAgent(
 	ctx context.Context,
 	connection *tls.ConnectionState,
 	allowPending bool,
-	fn func(*ent.Client, authenticatedAgent) error,
+	fn func(*ent.Client, Authenticated) error,
 ) error {
 	if s == nil ||
-		s.client == nil ||
-		s.authority == nil ||
-		s.now == nil {
+		s.Client == nil ||
+		s.Authority == nil ||
+		s.Now == nil {
 		return ErrUnavailable
 	}
 
@@ -42,7 +43,7 @@ func (s *Service) withAuthenticatedAgent(
 
 	verified, err := s.verifyTLSConnection(
 		connection,
-		s.now().UTC(),
+		s.Now().UTC(),
 	)
 	if err != nil {
 		return err
@@ -52,9 +53,9 @@ func (s *Service) withAuthenticatedAgent(
 
 	err = database.WithTx(
 		ctx,
-		s.client,
+		s.Client,
 		func(client *ent.Client) error {
-			target, err := lockTarget(
+			target, err := LockTarget(
 				ctx,
 				client,
 				identity.Identity.WorkspaceID,
@@ -108,7 +109,7 @@ func (s *Service) withAuthenticatedAgent(
 				return ErrUnavailable
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.Now().UTC().Truncate(time.Microsecond)
 
 			verified, err := s.verifyTLSConnection(
 				connection,
@@ -118,7 +119,7 @@ func (s *Service) withAuthenticatedAgent(
 				return err
 			}
 
-			if !validStoredCredential(
+			if !ValidStoredCredential(
 				credential,
 				verified,
 				connection.PeerCertificates[0].Raw,
@@ -130,21 +131,21 @@ func (s *Service) withAuthenticatedAgent(
 
 			return fn(
 				client,
-				authenticatedAgent{
-					target:      target,
-					agent:       record,
-					credential:  credential,
-					certificate: verified,
-					now:         now,
+				Authenticated{
+					Target:      target,
+					Agent:       record,
+					Credential:  credential,
+					Certificate: verified,
+					Now:         now,
 				},
 			)
 		},
 	)
 
-	return sanitizeError(err)
+	return SanitizeError(err)
 }
 
-func (s *Service) verifyTLSConnection(
+func (s *Guard) verifyTLSConnection(
 	connection *tls.ConnectionState,
 	now time.Time,
 ) (agentpki.VerifiedCredential, error) {
@@ -158,7 +159,7 @@ func (s *Service) verifyTLSConnection(
 	}
 
 	certificate := connection.PeerCertificates[0]
-	authorityDER := s.authority.CertificateDER()
+	authorityDER := s.Authority.CertificateDER()
 
 	trusted := false
 
@@ -177,7 +178,7 @@ func (s *Service) verifyTLSConnection(
 		return agentpki.VerifiedCredential{}, ErrInvalidCredential
 	}
 
-	verified, err := s.authority.VerifyClientCertificate(
+	verified, err := s.Authority.VerifyClientCertificate(
 		certificate.Raw,
 		now,
 	)
@@ -188,7 +189,8 @@ func (s *Service) verifyTLSConnection(
 	return verified, nil
 }
 
-func validStoredCredential(
+// ValidStoredCredential checks a stored credential against the presented one.
+func ValidStoredCredential(
 	credential *ent.AgentCredential,
 	verified agentpki.VerifiedCredential,
 	certificateDER []byte,

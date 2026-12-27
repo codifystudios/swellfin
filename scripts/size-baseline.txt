@@ -1,10 +1,9 @@
 lines 810 apps/web/src/components/environments/project-environments.tsx
 lines 660 apps/web/src/components/ui/sidebar.tsx
 lines 518 apps/web/src/pages/projects/details.tsx
-files 16 internal/modules/agents
 lines 611 internal/modules/agents/enrollment_test.go
 lines 505 internal/modules/agents/enrollment_token_test.go
-lines 616 internal/modules/agents/revocation_test.go
+lines 591 internal/modules/agents/revocation_test.go
 lines 635 internal/modules/agents/rotation_test.go
 lines 604 internal/modules/agents/session_test.go
 lines 518 internal/modules/agents/target_lifecycle_test.go

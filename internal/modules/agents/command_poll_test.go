@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 )
 
@@ -31,7 +32,7 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -52,7 +53,7 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 
 			<-start
 
-			response, err := service.pollCommandOnce(
+			response, err := service.commands.PollOnce(
 				f.ctx,
 				connection,
 				session,
@@ -225,7 +226,7 @@ func TestAgentCommandDeliveryLongPolling(t *testing.T) {
 		t,
 		f,
 		enrollment.Identity,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)

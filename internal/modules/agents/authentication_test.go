@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
@@ -156,13 +157,13 @@ func requireAgentAuthenticationRejected(
 
 	called := false
 
-	err := f.service.withAuthenticatedAgent(
+	err := f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		allowPending,
 		func(
 			_ *ent.Client,
-			_ authenticatedAgent,
+			_ access.Authenticated,
 		) error {
 			called = true
 			return nil
@@ -191,30 +192,30 @@ func TestAgentAuthenticationIntegration(t *testing.T) {
 
 	called := false
 
-	err := f.service.withAuthenticatedAgent(
+	err := f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		false,
 		func(
 			_ *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
 			called = true
 
-			if auth.target.ID != f.targetID ||
-				auth.target.WorkspaceID != f.workspaceID {
+			if auth.Target.ID != f.targetID ||
+				auth.Target.WorkspaceID != f.workspaceID {
 				t.Fatal("unexpected authenticated target")
 			}
 
-			if auth.agent.ID != response.Identity.AgentID {
+			if auth.Agent.ID != response.Identity.AgentID {
 				t.Fatal("unexpected authenticated agent")
 			}
 
-			if auth.credential.ID != response.Credential.ID {
+			if auth.Credential.ID != response.Credential.ID {
 				t.Fatal("unexpected authenticated credential")
 			}
 
-			if auth.certificate.Identity.Identity !=
+			if auth.Certificate.Identity.Identity !=
 				response.Identity {
 				t.Fatal("unexpected certificate identity")
 			}
@@ -319,15 +320,15 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 
 	t.Log("allowing pending credentials for activation")
 
-	err = f.service.withAuthenticatedAgent(
+	err = f.service.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		true,
 		func(
 			_ *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if auth.credential.State !=
+			if auth.Credential.State !=
 				agentcredential.StatePending {
 				t.Fatal("expected pending credential")
 			}

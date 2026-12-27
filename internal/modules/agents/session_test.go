@@ -142,7 +142,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 

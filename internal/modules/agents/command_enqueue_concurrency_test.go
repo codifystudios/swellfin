@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -29,11 +30,11 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 	initialNow := time.Now().UTC().Truncate(time.Microsecond)
 	now := initialNow
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
-	enqueue := func(ttl time.Duration) CommandSummary {
+	enqueue := func(ttl time.Duration) commands.CommandSummary {
 		t.Helper()
 
 		result, err := f.service.EnqueueCommand(
@@ -42,7 +43,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			EnqueueCommandInput{
+			commands.EnqueueCommandInput{
 				Kind: protocol.CommandNoop,
 				TTL:  ttl,
 			},
@@ -58,14 +59,14 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 
 	expiring := enqueue(time.Second)
 
-	for i := 1; i < MaxPendingCommandsPerAgent-1; i++ {
-		enqueue(DefaultCommandTTL)
+	for i := 1; i < commands.MaxPendingCommandsPerAgent-1; i++ {
+		enqueue(commands.DefaultCommandTTL)
 	}
 
 	const workers = 8
 
 	type enqueueResult struct {
-		command CommandSummary
+		command commands.CommandSummary
 		err     error
 	}
 
@@ -81,7 +82,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 				f.authority,
 			)
 
-			service.now = func() time.Time {
+			service.guard.Now = func() time.Time {
 				return initialNow
 			}
 
@@ -93,7 +94,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 				f.workspaceID,
 				f.targetID,
 				agentID,
-				EnqueueCommandInput{
+				commands.EnqueueCommandInput{
 					Kind: protocol.CommandNoop,
 				},
 			)
@@ -119,7 +120,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 			successes++
 
 			if result.command.ID == uuid.Nil ||
-				result.command.State != CommandQueued {
+				result.command.State != commands.CommandQueued {
 				t.Error("successful enqueue returned invalid command")
 			}
 
@@ -158,7 +159,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		t,
 		f,
 		agentID,
-		MaxPendingCommandsPerAgent,
+		commands.MaxPendingCommandsPerAgent,
 	)
 
 	t.Log("rejecting new commands while the queue is full")
@@ -169,7 +170,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		f.workspaceID,
 		f.targetID,
 		agentID,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -181,7 +182,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 
 	now = now.Add(2 * time.Second)
 
-	replacement := enqueue(DefaultCommandTTL)
+	replacement := enqueue(commands.DefaultCommandTTL)
 
 	if replacement.ID == expiring.ID {
 		t.Fatal("replacement reused expired command ID")
@@ -205,7 +206,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		t,
 		f,
 		agentID,
-		MaxPendingCommandsPerAgent,
+		commands.MaxPendingCommandsPerAgent,
 	)
 
 	t.Log("verifying audit entries for committed commands only")
@@ -226,7 +227,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expected := MaxPendingCommandsPerAgent + 1
+	expected := commands.MaxPendingCommandsPerAgent + 1
 
 	if count != expected {
 		t.Fatalf(

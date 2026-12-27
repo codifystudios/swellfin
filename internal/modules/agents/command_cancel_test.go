@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -30,7 +31,7 @@ func (f commandResultFixture) revoke(t *testing.T) error {
 func (f commandResultFixture) enqueue(
 	t *testing.T,
 	ttl time.Duration,
-) CommandSummary {
+) commands.CommandSummary {
 	t.Helper()
 
 	*f.now = f.now.Add(time.Microsecond)
@@ -39,18 +40,18 @@ func (f commandResultFixture) enqueue(
 		t,
 		f.agentFixture,
 		f.identity,
-		EnqueueCommandInput{Kind: protocol.CommandNoop, TTL: ttl},
+		commands.EnqueueCommandInput{Kind: protocol.CommandNoop, TTL: ttl},
 	)
 }
 
 func TestAgentCommandCancelOnRevocation(t *testing.T) {
 	f := newCommandResultFixture(t)
 
-	finished := f.deliver(t, EnqueueCommandInput{})
+	finished := f.deliver(t, commands.EnqueueCommandInput{})
 	f.submit(t, f.result(finished, protocol.CommandErrorNone), nil)
 
 	*f.now = f.now.Add(time.Microsecond)
-	leased := f.deliver(t, EnqueueCommandInput{})
+	leased := f.deliver(t, commands.EnqueueCommandInput{})
 	queued := f.enqueue(t, 0)
 	expired := f.enqueue(t, time.Second)
 
@@ -66,8 +67,8 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 		errorCode string
 	}{
 		{f.record(t, finished.ID), agentcommand.StateSucceeded, ""},
-		{f.record(t, leased.ID), agentcommand.StateCanceled, CommandErrorAgentRevoked},
-		{f.record(t, queued.ID), agentcommand.StateCanceled, CommandErrorAgentRevoked},
+		{f.record(t, leased.ID), agentcommand.StateCanceled, commands.CommandErrorAgentRevoked},
+		{f.record(t, queued.ID), agentcommand.StateCanceled, commands.CommandErrorAgentRevoked},
 		{f.record(t, expired.ID), agentcommand.StateExpired, string(protocol.CommandErrorExpired)},
 	} {
 		if id.record.State != id.state ||
@@ -108,7 +109,7 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 
 func TestAgentCommandCancelAuditRollback(t *testing.T) {
 	f := newCommandResultFixture(t)
-	leased := f.deliver(t, EnqueueCommandInput{})
+	leased := f.deliver(t, commands.EnqueueCommandInput{})
 	queued := f.enqueue(t, 0)
 
 	failing := true
@@ -184,7 +185,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 				f.workspaceID,
 				f.targetID,
 				f.identity.AgentID,
-				EnqueueCommandInput{Kind: protocol.CommandNoop},
+				commands.EnqueueCommandInput{Kind: protocol.CommandNoop},
 			)
 
 			results <- err

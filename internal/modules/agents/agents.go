@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -59,3 +60,25 @@ type CredentialSummary struct {
 	ActivatedAt *time.Time      `json:"activatedAt"`
 	RevokedAt   *time.Time      `json:"revokedAt"`
 }
+
+// SessionIdleTimeout ends a session that stopped sending heartbeats.
+const SessionIdleTimeout = access.SessionIdleTimeout
+
+// Errors of the module, shared with its command queue.
+var (
+	ErrInvalidInput              = access.ErrInvalidInput
+	ErrAccessDenied              = access.ErrAccessDenied
+	ErrTargetNotFound            = access.ErrTargetNotFound
+	ErrTargetArchived            = access.ErrTargetArchived
+	ErrAgentNotFound             = access.ErrAgentNotFound
+	ErrAgentAlreadyEnrolled      = access.ErrAgentAlreadyEnrolled
+	ErrAgentRevoked              = access.ErrAgentRevoked
+	ErrInvalidEnrollmentToken    = access.ErrInvalidEnrollmentToken
+	ErrInvalidCredential         = access.ErrInvalidCredential
+	ErrInvalidSession            = access.ErrInvalidSession
+	ErrCredentialRotationPending = access.ErrCredentialRotationPending
+	ErrCommandNotFound           = access.ErrCommandNotFound
+	ErrCommandConflict           = access.ErrCommandConflict
+	ErrCommandQueueFull          = access.ErrCommandQueueFull
+	ErrUnavailable               = access.ErrUnavailable
+)
