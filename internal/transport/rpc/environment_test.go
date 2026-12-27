@@ -1471,8 +1471,8 @@ func requireRPCEnvironmentLogs(
 			continue
 		}
 
-		switch {
-		case entry.Message == "environment mutation committed":
+		switch entry.Message {
+		case "environment mutation committed":
 			if entry.Action != string(eventType) ||
 				entry.EnvironmentID != environmentID.String() {
 				t.Fatal("unexpected environment mutation log")
@@ -1480,14 +1480,14 @@ func requireRPCEnvironmentLogs(
 
 			mutationFound = true
 
-		case entry.Message == "workspace event published":
+		case "workspace event published":
 			if entry.EventType != string(eventType) {
 				t.Fatal("unexpected workspace event log")
 			}
 
 			publicationFound = true
 
-		case entry.Message == "rpc completed":
+		case "rpc completed":
 			if entry.Method != method ||
 				entry.Status != "success" {
 				t.Fatal("unexpected RPC completion log")

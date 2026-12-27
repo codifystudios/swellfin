@@ -49,9 +49,10 @@ tasks:
       - '@group(backend)'
 
   lint:
-    command: 'go vet ./...'
+    command: 'golangci-lint run ./...'
     inputs:
       - '@group(backend)'
+      - '.golangci.yaml'
 
   format:
     command: 'go fmt ./...'

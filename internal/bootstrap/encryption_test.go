@@ -170,12 +170,12 @@ func TestNewSecretEncryption(t *testing.T) {
 		}
 	})
 
-	t.Run("cancelled initialization", func(t *testing.T) {
-		cancelled, cancel := context.WithCancel(ctx)
+	t.Run("canceled initialization", func(t *testing.T) {
+		canceled, cancel := context.WithCancel(ctx)
 		cancel()
 
 		service, cleanup, err := newSecretEncryption(
-			cancelled,
+			canceled,
 			config.SecretsConfig{
 				Provider:    "local",
 				KeyringFile: keyringPath,

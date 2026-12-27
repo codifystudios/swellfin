@@ -68,7 +68,8 @@ func TestAgentHandlerCommandRoutes(t *testing.T) {
 				connection *tls.ConnectionState,
 				body string,
 			) *httptest.ResponseRecorder {
-				request := httptest.NewRequest(
+				request := httptest.NewRequestWithContext(
+					t.Context(),
 					http.MethodPost,
 					path,
 					strings.NewReader(body),

@@ -112,7 +112,7 @@ func ParseCSR(
 	}
 
 	if len(request.Extensions) != 0 ||
-		len(request.Attributes) != 0 ||
+		len(request.Attributes) != 0 || //nolint:staticcheck // reject the legacy field too
 		len(request.DNSNames) != 0 ||
 		len(request.EmailAddresses) != 0 ||
 		len(request.IPAddresses) != 0 ||

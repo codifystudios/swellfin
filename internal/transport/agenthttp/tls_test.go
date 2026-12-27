@@ -465,7 +465,12 @@ func TestAgentTLSHandshakes(t *testing.T) {
 				Timeout:   5 * time.Second,
 			}
 
-			response, err := client.Get(server.URL)
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			response, err := client.Do(request)
 
 			if test.rejected {
 				if response != nil {

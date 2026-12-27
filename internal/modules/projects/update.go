@@ -83,7 +83,6 @@ func (s *Service) Update(
 			if record.Name == validated.Name &&
 				record.Slug == validated.Slug &&
 				record.Description == validated.Description {
-
 				result = UpdateResult{
 					Project: toSummary(record),
 					Changed: false,

@@ -20,6 +20,8 @@ type workspaceEventPublisher interface {
 	) error
 }
 
+const methodSecretDisable = "secret.disable"
+
 type secretEventPublisher interface {
 	PublishSecretChanged(
 		workspaceID uuid.UUID,

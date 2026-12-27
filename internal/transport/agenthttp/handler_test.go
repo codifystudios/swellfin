@@ -385,7 +385,8 @@ func TestAgentHandlerRejections(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(
+			request := httptest.NewRequestWithContext(
+				t.Context(),
 				http.MethodPost,
 				test.path,
 				strings.NewReader(`{"unknown":"value"}`),
@@ -450,7 +451,8 @@ func postAgentTestRequest(
 		t.Fatal(err)
 	}
 
-	request, err := http.NewRequest(
+	request, err := http.NewRequestWithContext(
+		t.Context(),
 		http.MethodPost,
 		serverURL+path,
 		bytes.NewReader(data),
@@ -688,7 +690,8 @@ func TestAgentHandlerEnrollmentLimit(t *testing.T) {
 		handler.enrollmentSlots <- struct{}{}
 	}
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		t.Context(),
 		http.MethodPost,
 		protocol.EnrollmentPath,
 		strings.NewReader(

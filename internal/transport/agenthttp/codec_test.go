@@ -49,7 +49,8 @@ func TestDecodeAgentRequest(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(
+			request := httptest.NewRequestWithContext(
+				t.Context(),
 				http.MethodPost,
 				protocol.HelloPath,
 				strings.NewReader(test.body),
@@ -245,7 +246,8 @@ func TestDecodeAgentRequestRejection(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(
+			request := httptest.NewRequestWithContext(
+				t.Context(),
 				http.MethodPost,
 				protocol.HelloPath,
 				strings.NewReader(test.body),
@@ -302,7 +304,8 @@ func TestDecodeAgentNestedDuplicateMember(t *testing.T) {
 		}
 	}`
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		t.Context(),
 		http.MethodPost,
 		protocol.HeartbeatPath,
 		strings.NewReader(body),
