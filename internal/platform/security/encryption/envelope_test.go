@@ -335,11 +335,11 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			t.Fatal("invalid context accepted")
 		}
 
-		cancelled, cancel := context.WithCancel(ctx)
+		canceled, cancel := context.WithCancel(ctx)
 		cancel()
 
 		_, err = service.Seal(
-			cancelled,
+			canceled,
 			binding,
 			nil,
 		)

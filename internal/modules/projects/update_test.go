@@ -120,7 +120,6 @@ func TestProjectUpdate(t *testing.T) {
 					updated.Name != strings.TrimSpace(input.Name) ||
 					updated.Slug != strings.ToLower(input.Slug) ||
 					updated.Description != strings.TrimSpace(input.Description) {
-
 					t.Errorf("unexpected project: %+v", updated)
 				}
 
@@ -173,7 +172,6 @@ func TestProjectUpdate(t *testing.T) {
 					event.Outcome != auditevent.OutcomeSuccess ||
 					event.RequestID == nil ||
 					*event.RequestID != requestID {
-
 					t.Errorf("unexpected audit event: %+v", event)
 				}
 
@@ -623,7 +621,6 @@ func TestProjectUpdate(t *testing.T) {
 		if !result.Changed ||
 			result.Project.Slug != "foreign-slug" ||
 			result.Project.Description != "" {
-
 			t.Errorf("unexpected update result: %+v", result)
 		}
 
@@ -803,7 +800,6 @@ func requireUnchangedProject(
 		actual.Description != expected.Description ||
 		!actual.CreatedAt.Equal(expected.CreatedAt) ||
 		!actual.UpdatedAt.Equal(expected.UpdatedAt) {
-
 		t.Errorf(
 			"expected project %+v, got %+v",
 			expected,

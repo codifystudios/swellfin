@@ -733,7 +733,6 @@ func requireProjectGetReply(
 		result.Name != expected.Name ||
 		result.Slug != expected.Slug ||
 		result.Description != expected.Description {
-
 		t.Errorf(
 			"expected project %+v, got %+v",
 			expected,
@@ -743,7 +742,6 @@ func requireProjectGetReply(
 
 	if result.CreatedAt.IsZero() ||
 		result.UpdatedAt.IsZero() {
-
 		t.Error("project timestamps are missing")
 	}
 }
@@ -808,7 +806,6 @@ func requireProjectGetLog(
 
 		if entry.DurationMS == nil ||
 			*entry.DurationMS < 0 {
-
 			t.Error("invalid RPC duration")
 		}
 

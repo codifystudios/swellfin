@@ -125,7 +125,6 @@ func TestProjectGet(t *testing.T) {
 					result.Name != primary.Name ||
 					result.Slug != primary.Slug ||
 					result.Description != primary.Description {
-
 					t.Errorf(
 						"unexpected project metadata: %+v",
 						result,
@@ -134,7 +133,6 @@ func TestProjectGet(t *testing.T) {
 
 				if result.CreatedAt.IsZero() ||
 					result.UpdatedAt.IsZero() {
-
 					t.Error("project timestamps are missing")
 				}
 			})
@@ -154,7 +152,6 @@ func TestProjectGet(t *testing.T) {
 
 		if result.ID != secondary.ID ||
 			result.WorkspaceID != secondary.WorkspaceID {
-
 			t.Errorf("unexpected project: %+v", result)
 		}
 	})
@@ -180,7 +177,6 @@ func TestProjectGet(t *testing.T) {
 
 		if !result.CreatedAt.Equal(record.CreatedAt) ||
 			!result.UpdatedAt.Equal(record.UpdatedAt) {
-
 			t.Error("project timestamps do not match persisted values")
 		}
 	})

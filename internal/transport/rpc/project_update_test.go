@@ -261,7 +261,6 @@ func TestProjectUpdateRPC(t *testing.T) {
 			if record.Name != input.Name ||
 				record.Slug != input.Slug ||
 				record.Description != input.Description {
-
 				t.Error("updated metadata was not committed before publication")
 			}
 
@@ -283,7 +282,6 @@ func TestProjectUpdateRPC(t *testing.T) {
 				event.ActorID == nil ||
 				*event.ActorID != owner.ID ||
 				event.Outcome != auditevent.OutcomeSuccess {
-
 				t.Errorf("unexpected audit event: %+v", event)
 			}
 
@@ -676,7 +674,6 @@ func TestProjectUpdateRPC(t *testing.T) {
 		if record.Name != "Committed Project" ||
 			record.Slug != "committed-project" ||
 			record.Description != "" {
-
 			t.Error("project update was not rolled back")
 		}
 

@@ -60,7 +60,7 @@ func (r *Router) handleRPC(
 		"secret.versions",
 		"secret.create",
 		"secret.updateValue",
-		"secret.disable",
+		methodSecretDisable,
 		"secret.enable",
 		"secret.delete":
 
@@ -323,7 +323,7 @@ func (r *Router) handleRPC(
 		"secret.versions",
 		"secret.create",
 		"secret.updateValue",
-		"secret.disable",
+		methodSecretDisable,
 		"secret.enable",
 		"secret.delete":
 

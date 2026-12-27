@@ -77,7 +77,7 @@ func Setup(
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	exists, err := tx.User.Query().Exist(ctx)
 	if err != nil {

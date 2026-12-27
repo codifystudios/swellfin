@@ -25,7 +25,8 @@ func TestRequestIDMiddleware(t *testing.T) {
 	)
 
 	t.Run("generates request ID", func(t *testing.T) {
-		request := httptest.NewRequest(
+		request := httptest.NewRequestWithContext(
+			t.Context(),
 			http.MethodGet,
 			"/healthz",
 			nil,
@@ -54,7 +55,8 @@ func TestRequestIDMiddleware(t *testing.T) {
 	t.Run("ignores client supplied request ID", func(t *testing.T) {
 		spoofedID := uuid.New()
 
-		request := httptest.NewRequest(
+		request := httptest.NewRequestWithContext(
+			t.Context(),
 			http.MethodGet,
 			"/healthz",
 			nil,
@@ -93,7 +95,8 @@ func TestRequestIDMiddleware(t *testing.T) {
 		seen := make(map[uuid.UUID]struct{})
 
 		for range 10 {
-			request := httptest.NewRequest(
+			request := httptest.NewRequestWithContext(
+				t.Context(),
 				http.MethodGet,
 				"/healthz",
 				nil,

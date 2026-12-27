@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/codify-studios/swellfin/actions/workflows/ci.yml"><img src="https://github.com/codify-studios/swellfin/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/codifystudios/swellfin/actions/workflows/ci.yml"><img src="https://github.com/codifystudios/swellfin/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
 </p>
 
 <p align="center">
   <a href="docs/development.md">Documentation</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
-  <a href="https://github.com/codify-studios/swellfin/issues">Issues</a> ·
+  <a href="https://github.com/codifystudios/swellfin/issues">Issues</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="LICENSE">AGPL-3.0</a>
 </p>
@@ -100,7 +100,7 @@ Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, 
 ### Quick start
 
 ```bash
-git clone https://github.com/codify-studios/swellfin.git
+git clone https://github.com/codifystudios/swellfin.git
 cd swellfin
 
 go mod download
@@ -200,7 +200,7 @@ Integration tests requiring PostgreSQL or Valkey can be skipped if their environ
 
 See the [full roadmap](ROADMAP.md) for individual issues and planned outcomes.
 
-Detailed acceptance criteria and current progress are tracked in [GitHub Issues](https://github.com/codify-studios/swellfin/issues) and [Milestones](https://github.com/codify-studios/swellfin/milestones).
+Detailed acceptance criteria and current progress are tracked in [GitHub Issues](https://github.com/codifystudios/swellfin/issues) and [Milestones](https://github.com/codifystudios/swellfin/milestones).
 
 ## Documentation
 

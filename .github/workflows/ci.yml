@@ -94,6 +94,15 @@ jobs:
             exit 1
           fi
 
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          install-only: true
+
+      - name: Check size limits
+        run: moon run backend:check-size
+
       - name: Lint backend
         run: moon run backend:lint
 

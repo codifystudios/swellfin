@@ -10,9 +10,9 @@ swellfin is currently in early development and has no supported production relea
 
 Please use GitHub's private vulnerability reporting feature:
 
-**[Report a vulnerability privately](https://github.com/codify-studios/swellfin/security/advisories/new)**
+**[Report a vulnerability privately](https://github.com/codifystudios/swellfin/security/advisories/new)**
 
-If the form is not available, visit the [repository security page](https://github.com/codify-studios/swellfin/security) and request a private reporting channel from the maintainers without disclosing sensitive details publicly.
+If the form is not available, visit the [repository security page](https://github.com/codifystudios/swellfin/security) and request a private reporting channel from the maintainers without disclosing sensitive details publicly.
 
 Do not disclose vulnerabilities, exploit details, credentials or sensitive information through public GitHub issues, pull requests or discussions.
 
@@ -41,6 +41,6 @@ The project is designed around the following principles:
 - Review dependencies with Dependabot, Go vulnerability checks and pnpm audits.
 - Require protected-branch CI checks for changes to `main`.
 
-These practices reduce risk but do not constitute a security certification or guarantee that all vulnerabilities are detected. Consult the [roadmap](ROADMAP.md) and [issues](https://github.com/codify-studios/swellfin/issues) for planned security hardening.
+These practices reduce risk but do not constitute a security certification or guarantee that all vulnerabilities are detected. Consult the [roadmap](ROADMAP.md) and [issues](https://github.com/codifystudios/swellfin/issues) for planned security hardening.
 
 Thank you for helping improve the security of swellfin.

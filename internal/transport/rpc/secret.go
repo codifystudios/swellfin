@@ -142,7 +142,7 @@ func (r *Router) handleSecretRPC(
 
 	case "secret.get",
 		"secret.versions",
-		"secret.disable",
+		methodSecretDisable,
 		"secret.enable":
 
 		return r.handleSecretLookup(
@@ -262,10 +262,10 @@ func (r *Router) handleSecretLookup(
 			},
 		)
 
-	case "secret.disable", "secret.enable":
+	case methodSecretDisable, "secret.enable":
 		var result secrets.MutationResult
 
-		if method == "secret.disable" {
+		if method == methodSecretDisable {
 			result, err = r.secretService.Disable(
 				ctx,
 				actorID,

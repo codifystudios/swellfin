@@ -173,11 +173,12 @@ func (f *authFixture) request(
 	body []byte,
 	cookie *http.Cookie,
 ) *httptest.ResponseRecorder {
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		f.ctx,
 		method,
 		"http://example.test/api/auth"+path,
 		bytes.NewReader(body),
-	).WithContext(f.ctx)
+	)
 
 	if body != nil {
 		request.Header.Set(

@@ -98,7 +98,8 @@ func TestWorkerHealthHandler(t *testing.T) {
 				},
 			)
 
-			request := httptest.NewRequest(
+			request := httptest.NewRequestWithContext(
+				t.Context(),
 				tt.method,
 				tt.path,
 				nil,
@@ -161,7 +162,8 @@ func TestWorkerReadinessDuringShutdown(t *testing.T) {
 
 	handler.ServeHTTP(
 		response,
-		httptest.NewRequest(
+		httptest.NewRequestWithContext(
+			t.Context(),
 			http.MethodGet,
 			"/readyz",
 			nil,

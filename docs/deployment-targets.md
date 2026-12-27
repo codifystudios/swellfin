@@ -199,9 +199,9 @@ Podman connectivity.
 
 ## Next Steps
 
-- [Encrypted secret management (#11)](https://github.com/codify-studios/swellfin/issues/11)
-- [Secure agent enrollment and protocol (#35)](https://github.com/codify-studios/swellfin/issues/35)
-- [Persisted health history and capability probes (#36)](https://github.com/codify-studios/swellfin/issues/36)
-- [Compose workload deployment and rollback (#44)](https://github.com/codify-studios/swellfin/issues/44)
+- [Encrypted secret management (#11)](https://github.com/codifystudios/swellfin/issues/11)
+- [Secure agent enrollment and protocol (#35)](https://github.com/codifystudios/swellfin/issues/35)
+- [Persisted health history and capability probes (#36)](https://github.com/codifystudios/swellfin/issues/36)
+- [Compose workload deployment and rollback (#44)](https://github.com/codifystudios/swellfin/issues/44)
 
 See [Architecture](architecture.md) and the [Roadmap](../ROADMAP.md).

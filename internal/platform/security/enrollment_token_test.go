@@ -216,7 +216,7 @@ func TestEnrollmentTokenRedaction(t *testing.T) {
 	})
 
 	t.Run("accidental JSON encoding", func(t *testing.T) {
-		encoded, err := json.Marshal(token)
+		encoded, err := json.Marshal(token) //nolint:staticcheck // proves that encoding leaks nothing
 		if err != nil {
 			t.Fatal("token encoding failed")
 		}

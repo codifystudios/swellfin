@@ -7,7 +7,7 @@ swellfin is an early-stage, open-source application delivery and operations plat
 ## Before you start
 
 - Read the [README](README.md), [development guide](docs/development.md) and [roadmap](ROADMAP.md).
-- Check the existing [issues](https://github.com/codify-studios/swellfin/issues) and [milestones](https://github.com/codify-studios/swellfin/milestones).
+- Check the existing [issues](https://github.com/codifystudios/swellfin/issues) and [milestones](https://github.com/codifystudios/swellfin/milestones).
 - Discuss substantial changes, new dependencies or architectural decisions in an issue before implementing them.
 - Report vulnerabilities privately, as described in the [security policy](SECURITY.md), rather than in public issues.
 
@@ -27,12 +27,12 @@ The main branch is protected. Pull requests must pass the Backend, Web and Depen
 
 ### Backend
 
-- Keep domain logic in `internal/modules/`, shared infrastructure in `internal/platform/` and protocol-specific behavior in `internal/transport/`.
+- Follow the [style guide](docs/style-guide.md) for layout, size limits and code. Domain logic lives in `internal/modules/`, shared infrastructure in `internal/platform/`; `internal/transport/` is being folded into the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)).
 - Enforce session validation, workspace isolation and role-based permissions on the server. Never trust a client-supplied actor identity or frontend permission check.
 - Use context-aware operations and structured logging; avoid logging credentials, tokens or secret values.
 - Persist required audit events in the same transaction as the corresponding state change.
 - Publish realtime change notifications after a successful database commit.
-- Generate Ent code from schema definitions rather than manually editing generated files. Commit the generated changes and versioned Atlas migrations with schema changes.
+- While Ent is in use, generate its code from the schema definitions instead of editing it, and commit it with the versioned Atlas migrations.
 
 ### Web application
 
@@ -55,6 +55,7 @@ From the repository root:
 ```bash
 moon run backend:format
 moon run backend:lint
+moon run backend:check-size
 moon run backend:test
 pnpm --dir apps/web check
 ```
