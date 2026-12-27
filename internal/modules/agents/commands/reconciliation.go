@@ -1,4 +1,4 @@
-package agents
+package commands
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
@@ -16,9 +17,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 )
 
-// reconcileAgentCommands requires the caller to hold the target
+// Reconcile requires the caller to hold the target
 // and agent row locks within the current transaction.
-func reconcileAgentCommands(
+func Reconcile(
 	ctx context.Context,
 	client *ent.Client,
 	workspaceID uuid.UUID,
@@ -38,7 +39,7 @@ func reconcileAgentCommands(
 		ForUpdate().
 		All(ctx)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, access.ErrUnavailable
 	}
 
 	events := make([]audit.Event, 0)
@@ -74,10 +75,10 @@ func reconcileAgentCommands(
 			SetFinishedAt(now).
 			SetUpdatedAt(now).
 			Exec(ctx); err != nil {
-			return nil, ErrUnavailable
+			return nil, access.ErrUnavailable
 		}
 
-		event := systemAgentAuditEvent(
+		event := access.SystemAuditEvent(
 			action,
 			audit.ResourceAgentCommand,
 			workspaceID,
@@ -85,7 +86,7 @@ func reconcileAgentCommands(
 			requestID,
 		)
 
-		if err := recordAudit(
+		if err := access.RecordAudit(
 			ctx,
 			client,
 			event,
@@ -99,9 +100,9 @@ func reconcileAgentCommands(
 	return events, nil
 }
 
-// cancelAgentCommands closes every open command of a revoked agent. The caller
+// Cancel closes every open command of a revoked agent. The caller
 // holds the target and agent row locks and has reconciled the commands.
-func cancelAgentCommands(
+func Cancel(
 	ctx context.Context,
 	client *ent.Client,
 	workspaceID uuid.UUID,
@@ -122,7 +123,7 @@ func cancelAgentCommands(
 		ForUpdate().
 		All(ctx)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, access.ErrUnavailable
 	}
 
 	events := make([]audit.Event, 0, len(records))
@@ -141,10 +142,10 @@ func cancelAgentCommands(
 			SetFinishedAt(finishedAt).
 			SetUpdatedAt(finishedAt).
 			Exec(ctx); err != nil {
-			return nil, ErrUnavailable
+			return nil, access.ErrUnavailable
 		}
 
-		event := userAgentAuditEvent(
+		event := access.UserAuditEvent(
 			audit.ActionAgentCommandCanceled,
 			audit.ResourceAgentCommand,
 			workspaceID,
@@ -153,7 +154,7 @@ func cancelAgentCommands(
 			requestID,
 		)
 
-		if err := recordAudit(ctx, client, event); err != nil {
+		if err := access.RecordAudit(ctx, client, event); err != nil {
 			return nil, err
 		}
 
@@ -169,23 +170,23 @@ const (
 	MaxCommandReconciliationBatch = 100
 )
 
-// CommandReconciler finishes commands of agents that no longer reach the
+// Reconciler finishes commands of agents that no longer reach the
 // queue. It needs no certificate authority, so the worker can run it.
-type CommandReconciler struct {
+type Reconciler struct {
 	client *ent.Client
-	now    func() time.Time
+	Now    func() time.Time
 }
 
-// NewCommandReconciler returns a reconciler on the given database.
-func NewCommandReconciler(client *ent.Client) *CommandReconciler {
-	return &CommandReconciler{
+// NewReconciler returns a reconciler on the given database.
+func NewReconciler(client *ent.Client) *Reconciler {
+	return &Reconciler{
 		client: client,
-		now:    time.Now,
+		Now:    time.Now,
 	}
 }
 
-// CommandReconciliationResult describes one batch of agents.
-type CommandReconciliationResult struct {
+// ReconciliationResult describes one batch of agents.
+type ReconciliationResult struct {
 	Scanned    int
 	Changed    int
 	NextCursor uuid.UUID
@@ -194,16 +195,16 @@ type CommandReconciliationResult struct {
 
 // ReconcileBatch processes agents with due commands, ordered by ID after the
 // cursor. A failing agent is reported but does not hold back the others.
-func (r *CommandReconciler) ReconcileBatch(
+func (r *Reconciler) ReconcileBatch(
 	ctx context.Context,
 	afterID uuid.UUID,
 	limit int,
-) (CommandReconciliationResult, error) {
+) (ReconciliationResult, error) {
 	if limit < 1 || limit > MaxCommandReconciliationBatch {
-		return CommandReconciliationResult{}, ErrInvalidInput
+		return ReconciliationResult{}, access.ErrInvalidInput
 	}
 
-	now := r.now().UTC().Truncate(time.Microsecond)
+	now := r.Now().UTC().Truncate(time.Microsecond)
 
 	records, err := r.client.Agent.
 		Query().
@@ -216,10 +217,10 @@ func (r *CommandReconciler) ReconcileBatch(
 		WithTarget().
 		All(ctx)
 	if err != nil {
-		return CommandReconciliationResult{}, ErrUnavailable
+		return ReconciliationResult{}, access.ErrUnavailable
 	}
 
-	result := CommandReconciliationResult{
+	result := ReconciliationResult{
 		NextCursor: afterID,
 		HasMore:    len(records) == limit,
 	}
@@ -244,13 +245,13 @@ func (r *CommandReconciler) ReconcileBatch(
 	return result, failure
 }
 
-func (r *CommandReconciler) reconcileAgent(
+func (r *Reconciler) reconcileAgent(
 	ctx context.Context,
 	record *ent.Agent,
 ) (int, error) {
 	target := record.Edges.Target
 	if target == nil {
-		return 0, ErrUnavailable
+		return 0, access.ErrUnavailable
 	}
 
 	var events []audit.Event
@@ -259,7 +260,7 @@ func (r *CommandReconciler) reconcileAgent(
 		ctx,
 		r.client,
 		func(client *ent.Client) error {
-			if _, err := lockTarget(
+			if _, err := access.LockTarget(
 				ctx,
 				client,
 				target.WorkspaceID,
@@ -273,15 +274,15 @@ func (r *CommandReconciler) reconcileAgent(
 				Where(agent.IDEQ(record.ID)).
 				ForUpdate().
 				Only(ctx); err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
-			reconciled, err := reconcileAgentCommands(
+			reconciled, err := Reconcile(
 				ctx,
 				client,
 				target.WorkspaceID,
 				record.ID,
-				r.now().UTC().Truncate(time.Microsecond),
+				r.Now().UTC().Truncate(time.Microsecond),
 				uuid.New(),
 			)
 			events = reconciled
@@ -290,17 +291,17 @@ func (r *CommandReconciler) reconcileAgent(
 		},
 	)
 	if err != nil {
-		return 0, sanitizeError(err)
+		return 0, access.SanitizeError(err)
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return len(events), nil
 }
 
-// dueCommands matches what reconcileAgentCommands would finish.
+// dueCommands matches what Reconcile would finish.
 func dueCommands(now time.Time) predicate.AgentCommand {
 	return agentcommand.And(
 		agentcommand.StateIn(

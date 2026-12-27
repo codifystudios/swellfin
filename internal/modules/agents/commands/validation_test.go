@@ -1,4 +1,4 @@
-package agents
+package commands
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 )
 
 func TestNormalizeCommandInput(t *testing.T) {
@@ -163,7 +164,7 @@ func TestNormalizeCommandInputRejection(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := normalizeCommandInput(test.input)
 
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, access.ErrInvalidInput) {
 				t.Fatalf(
 					"expected invalid input error, got %v",
 					err,

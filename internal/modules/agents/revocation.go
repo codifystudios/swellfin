@@ -7,12 +7,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 )
 
 func (s *Service) RevokeAgent(
@@ -29,9 +30,9 @@ func (s *Service) RevokeAgent(
 	var result AgentSummary
 	var events []audit.Event
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
-	err := s.withTargetMutation(
+	err := s.g().WithTargetMutation(
 		ctx,
 		userID,
 		workspaceID,
@@ -60,7 +61,7 @@ func (s *Service) RevokeAgent(
 				return nil
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
 			credentials, err := client.AgentCredential.
 				Query().
@@ -86,7 +87,7 @@ func (s *Service) RevokeAgent(
 					return ErrUnavailable
 				}
 
-				event := userAgentAuditEvent(
+				event := access.UserAuditEvent(
 					audit.ActionAgentCredentialRevoked,
 					audit.ResourceAgentCredential,
 					workspaceID,
@@ -95,7 +96,7 @@ func (s *Service) RevokeAgent(
 					requestID,
 				)
 
-				if err := recordAudit(
+				if err := access.RecordAudit(
 					ctx,
 					client,
 					event,
@@ -127,7 +128,7 @@ func (s *Service) RevokeAgent(
 					return ErrUnavailable
 				}
 
-				event := userAgentAuditEvent(
+				event := access.UserAuditEvent(
 					audit.ActionAgentEnrollmentTokenRevoked,
 					audit.ResourceAgentEnrollmentToken,
 					workspaceID,
@@ -136,7 +137,7 @@ func (s *Service) RevokeAgent(
 					requestID,
 				)
 
-				if err := recordAudit(
+				if err := access.RecordAudit(
 					ctx,
 					client,
 					event,
@@ -148,7 +149,7 @@ func (s *Service) RevokeAgent(
 			}
 
 			// Commands that already ran out keep their own final state.
-			reconciled, err := reconcileAgentCommands(
+			reconciled, err := commands.Reconcile(
 				ctx,
 				client,
 				workspaceID,
@@ -160,7 +161,7 @@ func (s *Service) RevokeAgent(
 				return err
 			}
 
-			canceled, err := cancelAgentCommands(
+			canceled, err := commands.Cancel(
 				ctx,
 				client,
 				workspaceID,
@@ -188,7 +189,7 @@ func (s *Service) RevokeAgent(
 				return ErrUnavailable
 			}
 
-			event := userAgentAuditEvent(
+			event := access.UserAuditEvent(
 				audit.ActionAgentRevoked,
 				audit.ResourceAgent,
 				workspaceID,
@@ -197,7 +198,7 @@ func (s *Service) RevokeAgent(
 				requestID,
 			)
 
-			if err := recordAudit(
+			if err := access.RecordAudit(
 				ctx,
 				client,
 				event,
@@ -217,7 +218,7 @@ func (s *Service) RevokeAgent(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
@@ -247,25 +248,5 @@ func summarizeAgent(
 		CreatedAt:        record.CreatedAt,
 		UpdatedAt:        record.UpdatedAt,
 		RevokedAt:        record.RevokedAt,
-	}
-}
-
-func userAgentAuditEvent(
-	action audit.Action,
-	resourceType audit.ResourceType,
-	workspaceID uuid.UUID,
-	resourceID uuid.UUID,
-	userID uuid.UUID,
-	requestID uuid.UUID,
-) audit.Event {
-	return audit.Event{
-		Action:       action,
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
-		WorkspaceID:  workspaceID,
-		ActorType:    auditevent.ActorTypeUser,
-		ActorID:      userID,
-		RequestID:    requestID,
-		Outcome:      auditevent.OutcomeSuccess,
 	}
 }

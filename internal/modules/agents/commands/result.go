@@ -1,10 +1,11 @@
-package agents
+package commands
 
 import (
 	"context"
 	"crypto/tls"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -18,22 +19,22 @@ func (s *Service) SubmitCommandResult(
 	request protocol.CommandResultRequest,
 ) (protocol.CommandResultResponse, error) {
 	if err := request.Validate(); err != nil {
-		return protocol.CommandResultResponse{}, ErrInvalidInput
+		return protocol.CommandResultResponse{}, access.ErrInvalidInput
 	}
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
 	var committed *audit.Event
 
-	err := s.withAuthenticatedAgent(
+	err := s.g().WithAuthenticatedAgent(
 		ctx,
 		connection,
 		false,
 		func(
 			txClient *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if err := requireSession(auth, request.Session); err != nil {
+			if err := access.RequireSession(auth, request.Session); err != nil {
 				return err
 			}
 
@@ -41,22 +42,22 @@ func (s *Service) SubmitCommandResult(
 				Query().
 				Where(
 					agentcommand.IDEQ(request.CommandID),
-					agentcommand.AgentIDEQ(auth.agent.ID),
+					agentcommand.AgentIDEQ(auth.Agent.ID),
 				).
 				ForUpdate().
 				Only(ctx)
 
 			if ent.IsNotFound(err) {
-				return ErrCommandNotFound
+				return access.ErrCommandNotFound
 			}
 
 			if err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			if record.DeliveryID == nil ||
 				*record.DeliveryID != request.DeliveryID {
-				return ErrCommandConflict
+				return access.ErrCommandConflict
 			}
 
 			state, action := commandResultTransition(request.Outcome)
@@ -66,48 +67,48 @@ func (s *Service) SubmitCommandResult(
 			if CommandState(record.State).IsTerminal() {
 				if record.State != state ||
 					record.ErrorCode != string(request.ErrorCode) {
-					return ErrCommandConflict
+					return access.ErrCommandConflict
 				}
 
 				return nil
 			}
 
 			if record.State != agentcommand.StateLeased {
-				return ErrCommandConflict
+				return access.ErrCommandConflict
 			}
 
 			if record.DeliverySessionID == nil ||
 				record.LeaseExpiresAt == nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
 			// The lease never outlives the command, so this also rejects
 			// results for expired commands.
 			if *record.DeliverySessionID != request.Session.SessionID ||
-				auth.now.Before(record.CreatedAt) ||
-				!auth.now.Before(*record.LeaseExpiresAt) {
-				return ErrCommandConflict
+				auth.Now.Before(record.CreatedAt) ||
+				!auth.Now.Before(*record.LeaseExpiresAt) {
+				return access.ErrCommandConflict
 			}
 
 			if err := txClient.AgentCommand.
 				UpdateOne(record).
 				SetState(state).
 				SetErrorCode(string(request.ErrorCode)).
-				SetFinishedAt(auth.now).
-				SetUpdatedAt(auth.now).
+				SetFinishedAt(auth.Now).
+				SetUpdatedAt(auth.Now).
 				Exec(ctx); err != nil {
-				return ErrUnavailable
+				return access.ErrUnavailable
 			}
 
-			event := systemAgentAuditEvent(
+			event := access.SystemAuditEvent(
 				action,
 				audit.ResourceAgentCommand,
-				auth.target.WorkspaceID,
+				auth.Target.WorkspaceID,
 				record.ID,
 				requestID,
 			)
 
-			if err := recordAudit(ctx, txClient, event); err != nil {
+			if err := access.RecordAudit(ctx, txClient, event); err != nil {
 				return err
 			}
 
@@ -121,7 +122,7 @@ func (s *Service) SubmitCommandResult(
 	}
 
 	if committed != nil {
-		logCommittedMutation(ctx, *committed)
+		access.LogCommittedMutation(ctx, *committed)
 	}
 
 	return protocol.CommandResultResponse{Accepted: true}, nil

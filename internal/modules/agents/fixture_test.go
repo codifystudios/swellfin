@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
@@ -385,4 +386,30 @@ func cleanupAgentFixture(
 
 func TestAgentFixture(t *testing.T) {
 	_ = newAgentFixture(t)
+}
+
+func setTestAgentSession(
+	t *testing.T,
+	f agentFixture,
+	agentID uuid.UUID,
+) uuid.UUID {
+	t.Helper()
+
+	sessionID := uuid.New()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	err := f.store.Client.Agent.
+		UpdateOneID(agentID).
+		SetSessionID(sessionID).
+		SetProtocolVersion(int(protocol.CurrentVersion)).
+		SetAgentVersion("test").
+		SetSessionStartedAt(now).
+		SetLastSeenAt(now).
+		SetUpdatedAt(now).
+		Exec(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return sessionID
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -157,14 +158,14 @@ func TestAgentHTTPCommandIntegration(t *testing.T) {
 	f := newAgentHTTPFixture(t)
 	a := newAgentHTTPSession(t, f)
 
-	enqueue := func() agents.CommandSummary {
+	enqueue := func() commands.CommandSummary {
 		command, err := f.service.EnqueueCommand(
 			f.ctx,
 			f.ownerID,
 			f.workspaceID,
 			f.targetID,
 			a.identity.AgentID,
-			agents.EnqueueCommandInput{Kind: protocol.CommandNoop},
+			commands.EnqueueCommandInput{Kind: protocol.CommandNoop},
 		)
 		if err != nil {
 			t.Error(err)
@@ -237,7 +238,7 @@ func TestAgentHTTPCommandIntegration(t *testing.T) {
 
 	t.Log("completing a waiting long poll")
 
-	queued := make(chan agents.CommandSummary, 1)
+	queued := make(chan commands.CommandSummary, 1)
 
 	timer := time.AfterFunc(time.Second, func() {
 		queued <- enqueue()

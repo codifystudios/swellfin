@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -165,7 +166,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 				test.workspaceID,
 				test.targetID,
 				test.agentID,
-				EnqueueCommandInput{
+				commands.EnqueueCommandInput{
 					Kind: protocol.CommandNoop,
 				},
 			)
@@ -202,7 +203,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 		f.workspaceID,
 		f.targetID,
 		agentID,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -254,7 +255,7 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 		f.workspaceID,
 		f.targetID,
 		enrollment.Identity.AgentID,
-		EnqueueCommandInput{
+		commands.EnqueueCommandInput{
 			Kind: protocol.CommandNoop,
 		},
 	)
@@ -266,19 +267,19 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 		result.Identity != enrollment.Identity ||
 		result.RequestedBy != f.adminID ||
 		result.Kind != protocol.CommandNoop ||
-		result.State != CommandQueued {
+		result.State != commands.CommandQueued {
 		t.Fatalf("unexpected command summary: %+v", result)
 	}
 
 	if result.AttemptCount != 0 ||
-		result.MaxAttempts != DefaultCommandMaxAttempts ||
+		result.MaxAttempts != commands.DefaultCommandMaxAttempts ||
 		result.ErrorCode != "" ||
 		result.LeaseExpiresAt != nil ||
 		result.FinishedAt != nil {
 		t.Fatalf("unexpected initial command state: %+v", result)
 	}
 
-	if result.ExpiresAt.Sub(result.CreatedAt) != DefaultCommandTTL {
+	if result.ExpiresAt.Sub(result.CreatedAt) != commands.DefaultCommandTTL {
 		t.Fatal("unexpected command expiration")
 	}
 
@@ -297,7 +298,7 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 		record.Kind != agentcommand.KindNoop ||
 		record.State != agentcommand.StateQueued ||
 		record.AttemptCount != 0 ||
-		record.MaxAttempts != DefaultCommandMaxAttempts ||
+		record.MaxAttempts != commands.DefaultCommandMaxAttempts ||
 		record.DeliveryID != nil ||
 		record.DeliverySessionID != nil ||
 		record.LeaseExpiresAt != nil ||
@@ -356,14 +357,14 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return now
 	}
 
 	enqueue := func(
 		ttl time.Duration,
 		maxAttempts int,
-	) CommandSummary {
+	) commands.CommandSummary {
 		t.Helper()
 
 		result, err := f.service.EnqueueCommand(
@@ -372,7 +373,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			EnqueueCommandInput{
+			commands.EnqueueCommandInput{
 				Kind:        protocol.CommandNoop,
 				TTL:         ttl,
 				MaxAttempts: maxAttempts,
@@ -388,7 +389,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 	expiring := enqueue(time.Second, 3)
 
 	exhausted := enqueue(
-		DefaultCommandTTL,
+		commands.DefaultCommandTTL,
 		1,
 	)
 
@@ -410,9 +411,9 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	t.Log("reconciling previous commands during enqueue")
 
-	replacement := enqueue(DefaultCommandTTL, 3)
+	replacement := enqueue(commands.DefaultCommandTTL, 3)
 
-	if replacement.State != CommandQueued {
+	if replacement.State != commands.CommandQueued {
 		t.Fatal("replacement command is not queued")
 	}
 
@@ -431,7 +432,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 		{
 			exhausted.ID,
 			agentcommand.StateFailed,
-			CommandErrorDeliveryExhausted,
+			commands.CommandErrorDeliveryExhausted,
 			audit.ActionAgentCommandFailed,
 		},
 	}

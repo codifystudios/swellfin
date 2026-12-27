@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
@@ -32,9 +33,9 @@ func (s *Service) CreateEnrollmentToken(
 	var result CreateEnrollmentTokenResult
 
 	events := make([]audit.Event, 0, 2)
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
-	err := s.withTargetMutation(
+	err := s.g().WithTargetMutation(
 		ctx,
 		userID,
 		workspaceID,
@@ -58,7 +59,7 @@ func (s *Service) CreateEnrollmentToken(
 				return ErrAgentAlreadyEnrolled
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
 			previous, err := txClient.AgentEnrollmentToken.
 				Query().
@@ -92,7 +93,7 @@ func (s *Service) CreateEnrollmentToken(
 					requestID,
 				)
 
-				if err := recordAudit(
+				if err := access.RecordAudit(
 					ctx,
 					txClient,
 					event,
@@ -125,7 +126,7 @@ func (s *Service) CreateEnrollmentToken(
 				requestID,
 			)
 
-			if err := recordAudit(
+			if err := access.RecordAudit(
 				ctx,
 				txClient,
 				event,
@@ -151,7 +152,7 @@ func (s *Service) CreateEnrollmentToken(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
@@ -171,9 +172,9 @@ func (s *Service) RevokeEnrollmentToken(
 	var result EnrollmentTokenSummary
 	var event *audit.Event
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
-	err := s.withTargetMutation(
+	err := s.g().WithTargetMutation(
 		ctx,
 		userID,
 		workspaceID,
@@ -212,7 +213,7 @@ func (s *Service) RevokeEnrollmentToken(
 				return nil
 			}
 
-			now := s.now().UTC().Truncate(time.Microsecond)
+			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
 			record, err = revokeToken(
 				ctx,
@@ -232,7 +233,7 @@ func (s *Service) RevokeEnrollmentToken(
 				requestID,
 			)
 
-			if err := recordAudit(
+			if err := access.RecordAudit(
 				ctx,
 				txClient,
 				auditEvent,
@@ -255,7 +256,7 @@ func (s *Service) RevokeEnrollmentToken(
 	}
 
 	if event != nil {
-		logCommittedMutation(ctx, *event)
+		access.LogCommittedMutation(ctx, *event)
 	}
 
 	return result, nil

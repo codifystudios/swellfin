@@ -410,7 +410,7 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 		time.Minute,
 	)
 
-	f.service.now = func() time.Time {
+	f.service.guard.Now = func() time.Time {
 		return expiring.Metadata.ExpiresAt
 	}
 
@@ -422,7 +422,7 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 		ErrInvalidEnrollmentToken,
 	)
 
-	f.service.now = time.Now
+	f.service.guard.Now = time.Now
 
 	t.Log("rejecting enrollment after issuer role downgrade")
 

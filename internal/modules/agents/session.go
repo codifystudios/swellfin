@@ -7,12 +7,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 )
-
-const SessionIdleTimeout = 3 * protocol.HeartbeatInterval
 
 func (s *Service) Hello(
 	ctx context.Context,
@@ -33,22 +32,22 @@ func (s *Service) Hello(
 	var result protocol.HelloResponse
 	var events []audit.Event
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
-	err = s.withAuthenticatedAgent(
+	err = s.g().WithAuthenticatedAgent(
 		ctx,
 		connection,
 		true,
 		func(
 			client *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if auth.agent.LastSeenAt != nil &&
-				auth.now.Before(*auth.agent.LastSeenAt) {
+			if auth.Agent.LastSeenAt != nil &&
+				auth.Now.Before(*auth.Agent.LastSeenAt) {
 				return ErrUnavailable
 			}
 
-			if auth.credential.State ==
+			if auth.Credential.State ==
 				agentcredential.StatePending {
 				activationEvents, err := activatePendingCredential(
 					ctx,
@@ -66,13 +65,13 @@ func (s *Service) Hello(
 			sessionID := uuid.New()
 
 			err := client.Agent.
-				UpdateOneID(auth.agent.ID).
+				UpdateOneID(auth.Agent.ID).
 				SetSessionID(sessionID).
 				SetProtocolVersion(int(version)).
 				SetAgentVersion(request.AgentVersion).
-				SetSessionStartedAt(auth.now).
-				SetLastSeenAt(auth.now).
-				SetUpdatedAt(auth.now).
+				SetSessionStartedAt(auth.Now).
+				SetLastSeenAt(auth.Now).
+				SetUpdatedAt(auth.Now).
 				Exec(ctx)
 			if err != nil {
 				return ErrUnavailable
@@ -81,7 +80,7 @@ func (s *Service) Hello(
 			result = protocol.HelloResponse{
 				Version:   version,
 				SessionID: sessionID,
-				Identity:  auth.certificate.Identity.Identity,
+				Identity:  auth.Certificate.Identity.Identity,
 				HeartbeatIntervalSeconds: int(
 					protocol.HeartbeatInterval.Seconds(),
 				),
@@ -100,7 +99,7 @@ func (s *Service) Hello(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
@@ -117,15 +116,15 @@ func (s *Service) Heartbeat(
 
 	var result protocol.HeartbeatResponse
 
-	err := s.withAuthenticatedAgent(
+	err := s.g().WithAuthenticatedAgent(
 		ctx,
 		connection,
 		false,
 		func(
 			client *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if err := requireSession(
+			if err := access.RequireSession(
 				auth,
 				request.Session,
 			); err != nil {
@@ -133,16 +132,16 @@ func (s *Service) Heartbeat(
 			}
 
 			err := client.Agent.
-				UpdateOneID(auth.agent.ID).
-				SetLastSeenAt(auth.now).
-				SetUpdatedAt(auth.now).
+				UpdateOneID(auth.Agent.ID).
+				SetLastSeenAt(auth.Now).
+				SetUpdatedAt(auth.Now).
 				Exec(ctx)
 			if err != nil {
 				return ErrUnavailable
 			}
 
 			result = protocol.HeartbeatResponse{
-				ServerTime: auth.now,
+				ServerTime: auth.Now,
 				Transport:  transportInfo(connection),
 			}
 
@@ -156,57 +155,20 @@ func (s *Service) Heartbeat(
 	return result, nil
 }
 
-func requireSession(
-	auth authenticatedAgent,
-	session protocol.SessionRef,
-) error {
-	if err := session.Validate(); err != nil {
-		return ErrInvalidSession
-	}
-
-	record := auth.agent
-
-	if record == nil ||
-		record.SessionID == nil ||
-		record.ProtocolVersion == nil ||
-		record.SessionStartedAt == nil ||
-		record.LastSeenAt == nil {
-		return ErrInvalidSession
-	}
-
-	if *record.SessionID != session.SessionID ||
-		*record.ProtocolVersion != int(session.Version) {
-		return ErrInvalidSession
-	}
-
-	if record.LastSeenAt.Before(*record.SessionStartedAt) ||
-		auth.now.Before(*record.LastSeenAt) {
-		return ErrInvalidSession
-	}
-
-	if !auth.now.Before(
-		record.LastSeenAt.Add(SessionIdleTimeout),
-	) {
-		return ErrInvalidSession
-	}
-
-	return nil
-}
-
 func activatePendingCredential(
 	ctx context.Context,
 	client *ent.Client,
-	auth authenticatedAgent,
+	auth access.Authenticated,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
-	if auth.credential.State != agentcredential.StatePending {
+	if auth.Credential.State != agentcredential.StatePending {
 		return nil, ErrInvalidCredential
 	}
 
 	active, err := client.AgentCredential.
 		Query().
 		Where(
-			agentcredential.AgentIDEQ(auth.agent.ID),
+			agentcredential.AgentIDEQ(auth.Agent.ID),
 			agentcredential.StateEQ(agentcredential.StateActive),
 		).
 		ForUpdate().
@@ -218,40 +180,40 @@ func activatePendingCredential(
 	err = client.AgentCredential.
 		UpdateOneID(active.ID).
 		SetState(agentcredential.StateRevoked).
-		SetRevokedAt(auth.now).
+		SetRevokedAt(auth.Now).
 		Exec(ctx)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
 
 	err = client.AgentCredential.
-		UpdateOneID(auth.credential.ID).
+		UpdateOneID(auth.Credential.ID).
 		SetState(agentcredential.StateActive).
-		SetActivatedAt(auth.now).
+		SetActivatedAt(auth.Now).
 		Exec(ctx)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
 
 	events := []audit.Event{
-		systemAgentAuditEvent(
+		access.SystemAuditEvent(
 			audit.ActionAgentCredentialRevoked,
 			audit.ResourceAgentCredential,
-			auth.target.WorkspaceID,
+			auth.Target.WorkspaceID,
 			active.ID,
 			requestID,
 		),
-		systemAgentAuditEvent(
+		access.SystemAuditEvent(
 			audit.ActionAgentCredentialActivated,
 			audit.ResourceAgentCredential,
-			auth.target.WorkspaceID,
-			auth.credential.ID,
+			auth.Target.WorkspaceID,
+			auth.Credential.ID,
 			requestID,
 		),
 	}
 
 	for _, event := range events {
-		if err := recordAudit(
+		if err := access.RecordAudit(
 			ctx,
 			client,
 			event,

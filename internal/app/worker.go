@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
-	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -167,7 +167,7 @@ func RunWorker(
 		loops.Go(func() {
 			runCommandReconciliation(
 				reconciliationCtx,
-				agents.NewCommandReconciler(store.Client),
+				commands.NewReconciler(store.Client),
 			)
 		})
 
@@ -408,10 +408,10 @@ func runWorkerReconciliation(
 
 func runCommandReconciliation(
 	ctx context.Context,
-	reconciler *agents.CommandReconciler,
+	reconciler *commands.Reconciler,
 ) {
 	ticker := time.NewTicker(
-		agents.CommandReconciliationInterval,
+		commands.CommandReconciliationInterval,
 	)
 	defer ticker.Stop()
 
@@ -430,7 +430,7 @@ func runCommandReconciliation(
 		result, err := reconciler.ReconcileBatch(
 			batchCtx,
 			cursor,
-			agents.CommandReconciliationBatch,
+			commands.CommandReconciliationBatch,
 		)
 
 		cancel()

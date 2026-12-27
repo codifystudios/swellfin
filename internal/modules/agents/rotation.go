@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
@@ -32,17 +33,17 @@ func (s *Service) RotateCredential(
 	var result protocol.RotateCredentialResponse
 	var events []audit.Event
 
-	requestID := auditRequestID(ctx)
+	requestID := access.AuditRequestID(ctx)
 
-	err = s.withAuthenticatedAgent(
+	err = s.g().WithAuthenticatedAgent(
 		ctx,
 		connection,
 		false,
 		func(
 			client *ent.Client,
-			auth authenticatedAgent,
+			auth access.Authenticated,
 		) error {
-			if err := requireSession(
+			if err := access.RequireSession(
 				auth,
 				request.Session,
 			); err != nil {
@@ -50,7 +51,7 @@ func (s *Service) RotateCredential(
 			}
 
 			if bytes.Equal(
-				auth.credential.PublicKeyFingerprint,
+				auth.Credential.PublicKeyFingerprint,
 				fingerprint[:],
 			) {
 				return ErrInvalidCredential
@@ -59,7 +60,7 @@ func (s *Service) RotateCredential(
 			pending, err := client.AgentCredential.
 				Query().
 				Where(
-					agentcredential.AgentIDEQ(auth.agent.ID),
+					agentcredential.AgentIDEQ(auth.Agent.ID),
 					agentcredential.StateEQ(
 						agentcredential.StatePending,
 					),
@@ -72,7 +73,7 @@ func (s *Service) RotateCredential(
 			}
 
 			if pending != nil {
-				if auth.now.Before(pending.ExpiresAt) {
+				if auth.Now.Before(pending.ExpiresAt) {
 					if !bytes.Equal(
 						pending.PublicKeyFingerprint,
 						fingerprint[:],
@@ -117,21 +118,21 @@ func (s *Service) RotateCredential(
 				err := client.AgentCredential.
 					UpdateOneID(pending.ID).
 					SetState(agentcredential.StateRevoked).
-					SetRevokedAt(auth.now).
+					SetRevokedAt(auth.Now).
 					Exec(ctx)
 				if err != nil {
 					return ErrUnavailable
 				}
 
-				event := systemAgentAuditEvent(
+				event := access.SystemAuditEvent(
 					audit.ActionAgentCredentialRevoked,
 					audit.ResourceAgentCredential,
-					auth.target.WorkspaceID,
+					auth.Target.WorkspaceID,
 					pending.ID,
 					requestID,
 				)
 
-				if err := recordAudit(
+				if err := access.RecordAudit(
 					ctx,
 					client,
 					event,
@@ -145,14 +146,14 @@ func (s *Service) RotateCredential(
 			credentialID := uuid.New()
 
 			identity := agentpki.CertificateIdentity{
-				Identity:     auth.certificate.Identity.Identity,
+				Identity:     auth.Certificate.Identity.Identity,
 				CredentialID: credentialID,
 			}
 
-			issued, err := s.authority.Issue(
+			issued, err := s.guard.Authority.Issue(
 				request.CSR,
 				identity,
-				auth.now,
+				auth.Now,
 			)
 			if err != nil {
 				return ErrUnavailable
@@ -165,7 +166,7 @@ func (s *Service) RotateCredential(
 			err = client.AgentCredential.
 				Create().
 				SetID(credentialID).
-				SetAgentID(auth.agent.ID).
+				SetAgentID(auth.Agent.ID).
 				SetState(agentcredential.StatePending).
 				SetCertificateDer(issued.CertificateDER).
 				SetFingerprint(issued.Fingerprint[:]).
@@ -177,21 +178,21 @@ func (s *Service) RotateCredential(
 				).
 				SetNotBefore(issued.NotBefore).
 				SetExpiresAt(issued.ExpiresAt).
-				SetCreatedAt(auth.now).
+				SetCreatedAt(auth.Now).
 				Exec(ctx)
 			if err != nil {
 				return ErrUnavailable
 			}
 
-			event := systemAgentAuditEvent(
+			event := access.SystemAuditEvent(
 				audit.ActionAgentCredentialIssued,
 				audit.ResourceAgentCredential,
-				auth.target.WorkspaceID,
+				auth.Target.WorkspaceID,
 				credentialID,
 				requestID,
 			)
 
-			if err := recordAudit(
+			if err := access.RecordAudit(
 				ctx,
 				client,
 				event,
@@ -206,7 +207,7 @@ func (s *Service) RotateCredential(
 					ID: credentialID,
 					CertificateChain: [][]byte{
 						issued.CertificateDER,
-						s.authority.CertificateDER(),
+						s.guard.Authority.CertificateDER(),
 					},
 					ExpiresAt: issued.ExpiresAt,
 				},
@@ -224,34 +225,34 @@ func (s *Service) RotateCredential(
 	}
 
 	for _, event := range events {
-		logCommittedMutation(ctx, event)
+		access.LogCommittedMutation(ctx, event)
 	}
 
 	return result, nil
 }
 
 func (s *Service) pendingCredentialResponse(
-	auth authenticatedAgent,
+	auth access.Authenticated,
 	pending *ent.AgentCredential,
 ) (protocol.RotateCredentialResponse, error) {
-	verified, err := s.authority.VerifyClientCertificate(
+	verified, err := s.guard.Authority.VerifyClientCertificate(
 		pending.CertificateDer,
-		auth.now,
+		auth.Now,
 	)
 	if err != nil {
 		return protocol.RotateCredentialResponse{}, ErrUnavailable
 	}
 
 	if verified.Identity.Identity !=
-		auth.certificate.Identity.Identity {
+		auth.Certificate.Identity.Identity {
 		return protocol.RotateCredentialResponse{}, ErrUnavailable
 	}
 
-	if !validStoredCredential(
+	if !access.ValidStoredCredential(
 		pending,
 		verified,
 		pending.CertificateDer,
-		auth.now,
+		auth.Now,
 		true,
 	) {
 		return protocol.RotateCredentialResponse{}, ErrUnavailable
@@ -262,7 +263,7 @@ func (s *Service) pendingCredentialResponse(
 			ID: pending.ID,
 			CertificateChain: [][]byte{
 				bytes.Clone(pending.CertificateDer),
-				s.authority.CertificateDER(),
+				s.guard.Authority.CertificateDER(),
 			},
 			ExpiresAt: pending.ExpiresAt,
 		},

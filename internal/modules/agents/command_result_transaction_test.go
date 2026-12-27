@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -35,7 +36,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			f := newCommandResultFixture(t)
-			delivery := f.deliver(t, EnqueueCommandInput{})
+			delivery := f.deliver(t, commands.EnqueueCommandInput{})
 
 			const workers = 8
 
@@ -46,7 +47,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 				request := f.result(delivery, test.codes[i%len(test.codes)])
 
 				service := NewService(f.store.Client, f.authority)
-				service.now = f.service.now
+				service.guard.Now = f.service.guard.Now
 
 				go func() {
 					<-start
@@ -99,7 +100,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 
 func TestAgentCommandResultAuditRollback(t *testing.T) {
 	f := newCommandResultFixture(t)
-	delivery := f.deliver(t, EnqueueCommandInput{})
+	delivery := f.deliver(t, commands.EnqueueCommandInput{})
 	request := f.result(delivery, protocol.CommandErrorNone)
 
 	injectedErr := errors.New("injected result audit failure")
