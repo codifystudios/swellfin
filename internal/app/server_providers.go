@@ -61,6 +61,7 @@ func serverOptions(
 			newEntClient,
 			newSessionManager,
 			newRPCRouter,
+			newAPI,
 			newRealtime,
 			newHTTPServer,
 		),
@@ -139,6 +140,7 @@ func newHTTPServer(
 	auditService *audit.Service,
 	router *rpc.Router,
 	realtimeService *realtime.Service,
+	api apiHandler,
 	served serveErrors,
 ) *http.Server {
 	ready := func(ctx context.Context) error {
@@ -155,6 +157,7 @@ func newHTTPServer(
 			ready,
 			router.Authenticate(realtimeService.Handler()),
 			httptransport.NewAuthHandler(authService, sessions, auditService),
+			api,
 		),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,

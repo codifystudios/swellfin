@@ -60,7 +60,7 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | For | Today | Planned |
 | --- | --- | --- |
 | Wiring | Uber Fx in server and worker, by hand in the CLI | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
-| API | Centrifuge RPC; HTTP for authentication and health | Huma and OpenAPI for business functions ([#66](https://github.com/codifystudios/swellfin/issues/66)) |
+| API | Centrifuge RPC; HTTP for authentication, health and, one area at a time, business functions under `/api/v1` with the document at `/api/openapi.json` | Huma and OpenAPI for business functions ([#66](https://github.com/codifystudios/swellfin/issues/66)) |
 | Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |

@@ -5,10 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
-	"github.com/codify-studios/swellfin/internal/platform/session"
 )
 
 type sessionTokenKey struct{}
@@ -61,33 +59,12 @@ func (r *Router) validateSession(
 	ctx context.Context,
 	token string,
 ) (string, error) {
-	if token == "" || len(token) > 128 {
-		return "", auth.ErrInvalidCredentials
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	sessionCtx, err := r.sessions.Load(ctx, token)
+	userID, err := r.authService.SessionUser(ctx, r.sessions, token)
 	if err != nil {
 		return "", err
 	}
 
-	userID := r.sessions.GetString(
-		sessionCtx,
-		session.UserIDKey,
-	)
-
-	if userID == "" {
-		return "", auth.ErrInvalidCredentials
-	}
-
-	account, err := r.authService.CurrentUser(ctx, userID)
-	if err != nil {
-		return "", err
-	}
-
-	return account.ID.String(), nil
+	return userID.String(), nil
 }
 
 func sessionToken(ctx context.Context) string {
