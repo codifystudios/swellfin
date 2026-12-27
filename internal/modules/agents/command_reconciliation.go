@@ -94,3 +94,67 @@ func reconcileAgentCommands(
 
 	return events, nil
 }
+
+// cancelAgentCommands closes every open command of a revoked agent. The caller
+// holds the target and agent row locks and has reconciled the commands.
+func cancelAgentCommands(
+	ctx context.Context,
+	client *ent.Client,
+	workspaceID uuid.UUID,
+	agentID uuid.UUID,
+	userID uuid.UUID,
+	now time.Time,
+	requestID uuid.UUID,
+) ([]audit.Event, error) {
+	records, err := client.AgentCommand.
+		Query().
+		Where(
+			agentcommand.AgentIDEQ(agentID),
+			agentcommand.StateIn(
+				agentcommand.StateQueued,
+				agentcommand.StateLeased,
+			),
+		).
+		ForUpdate().
+		All(ctx)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+
+	events := make([]audit.Event, 0, len(records))
+
+	for _, record := range records {
+		// Clock skew between instances must not block a revocation.
+		finishedAt := now
+		if finishedAt.Before(record.CreatedAt) {
+			finishedAt = record.CreatedAt
+		}
+
+		if err := client.AgentCommand.
+			UpdateOne(record).
+			SetState(agentcommand.StateCanceled).
+			SetErrorCode(CommandErrorAgentRevoked).
+			SetFinishedAt(finishedAt).
+			SetUpdatedAt(finishedAt).
+			Exec(ctx); err != nil {
+			return nil, ErrUnavailable
+		}
+
+		event := userAgentAuditEvent(
+			audit.ActionAgentCommandCanceled,
+			audit.ResourceAgentCommand,
+			workspaceID,
+			record.ID,
+			userID,
+			requestID,
+		)
+
+		if err := recordAudit(ctx, client, event); err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+	}
+
+	return events, nil
+}
