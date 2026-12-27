@@ -11,7 +11,6 @@ lines 520 internal/modules/environments/fixture_test.go
 lines 1191 internal/modules/environments/lifecycle_test.go
 lines 734 internal/modules/environments/service_test.go
 lines 632 internal/modules/environments/target_service_test.go
-files 9 internal/modules/operations
 lines 501 internal/modules/operations/reconciliation_test.go
 lines 1066 internal/modules/projects/delete_test.go
 lines 1200 internal/modules/projects/lifecycle_test.go
