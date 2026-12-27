@@ -2,7 +2,7 @@ package agentpki
 
 import (
 	"bytes"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -185,11 +185,10 @@ func decodeAuthority(
 		return nil, ErrInvalidAuthority
 	}
 
-	privateKey, ok := parsedKey.(ed25519.PrivateKey)
+	privateKey, ok := parsedKey.(*mldsa.PrivateKey)
 	if !ok {
 		return nil, ErrInvalidAuthority
 	}
-	defer clear(privateKey)
 
 	return NewAuthority(
 		certificate.Bytes,
@@ -219,14 +218,6 @@ func InitAuthorityFile(
 	if err != nil {
 		return nil, err
 	}
-
-	success := false
-
-	defer func() {
-		if !success {
-			clear(authority.privateKey)
-		}
-	}()
 
 	data, err := encodeAuthority(authority)
 	if err != nil {
@@ -286,8 +277,6 @@ func InitAuthorityFile(
 	if err := directory.Sync(); err != nil {
 		return nil, ErrAuthorityFile
 	}
-
-	success = true
 
 	return authority, nil
 }

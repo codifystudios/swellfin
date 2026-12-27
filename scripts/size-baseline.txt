@@ -2,7 +2,7 @@ lines 810 apps/web/src/components/environments/project-environments.tsx
 lines 660 apps/web/src/components/ui/sidebar.tsx
 lines 518 apps/web/src/pages/projects/details.tsx
 files 16 internal/modules/agents
-lines 615 internal/modules/agents/enrollment_test.go
+lines 611 internal/modules/agents/enrollment_test.go
 lines 505 internal/modules/agents/enrollment_token_test.go
 lines 616 internal/modules/agents/revocation_test.go
 lines 635 internal/modules/agents/rotation_test.go
@@ -29,8 +29,8 @@ lines 591 internal/platform/security/encryption/openbao.go
 lines 617 internal/platform/security/encryption/openbao_test.go
 lines 533 internal/transport/agenthttp/codec_test.go
 lines 728 internal/transport/agenthttp/handler_test.go
-lines 744 internal/transport/agenthttp/integration_test.go
-lines 518 internal/transport/agenthttp/tls_test.go
+lines 741 internal/transport/agenthttp/integration_test.go
+lines 509 internal/transport/agenthttp/tls_test.go
 lines 721 internal/transport/cli/secret_maintenance_test.go
 lines 766 internal/transport/http/auth_test.go
 files 12 internal/transport/rpc

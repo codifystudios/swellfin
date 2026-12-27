@@ -71,11 +71,10 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 
 	t.Log("issuing a certificate after reloading the CA")
 
-	privateKey, csr, err := GenerateKeyAndCSR()
+	_, csr, err := GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	issued, err := loaded.Issue(
 		csr,

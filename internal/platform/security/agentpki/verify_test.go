@@ -1,7 +1,7 @@
 package agentpki
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -20,11 +20,10 @@ func TestVerifyClientCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	privateKey, csr, err := GenerateKeyAndCSR()
+	_, csr, err := GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	identity := testCertificateIdentity()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -79,11 +78,10 @@ func TestVerifyClientCertificateRejection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	privateKey, csr, err := GenerateKeyAndCSR()
+	_, csr, err := GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	identity := testCertificateIdentity()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -211,11 +209,12 @@ func TestVerifyClientCertificateProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
+
+	publicKey := privateKey.PublicKey()
 
 	identity := testCertificateIdentity()
 
@@ -321,7 +320,7 @@ func TestVerifyClientCertificateProfile(t *testing.T) {
 				SerialNumber: new(big.Int).SetBytes(
 					identity.CredentialID[:],
 				),
-				SignatureAlgorithm:    x509.PureEd25519,
+				SignatureAlgorithm:    x509.MLDSA65,
 				NotBefore:             notBefore,
 				NotAfter:              notBefore.Add(CredentialLifetime),
 				BasicConstraintsValid: true,

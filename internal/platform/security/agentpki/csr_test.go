@@ -3,8 +3,8 @@ package agentpki
 import (
 	"bytes"
 	"crypto/ecdsa"
-	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -21,20 +21,15 @@ func TestGenerateKeyAndCSR(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
-
-	if len(privateKey) != ed25519.PrivateKeySize {
-		t.Fatal("invalid private key size")
-	}
 
 	publicKey, err := ParseCSR(der)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	expected := privateKey.Public().(ed25519.PublicKey)
+	expected := privateKey.PublicKey()
 
-	if !bytes.Equal(publicKey, expected) {
+	if !publicKey.Equal(expected) {
 		t.Fatal("CSR public key does not match private key")
 	}
 
@@ -50,24 +45,23 @@ func TestGenerateKeyAndCSR(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !bytes.Equal(publicKey, secondPublicKey) {
+	if !publicKey.Equal(secondPublicKey) {
 		t.Fatal("public key changed")
 	}
 
 	t.Log("generating a separate machine identity")
 
-	newPrivateKey, newCSR, err := GenerateKeyAndCSR()
+	_, newCSR, err := GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(newPrivateKey)
 
 	newPublicKey, err := ParseCSR(newCSR)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if bytes.Equal(publicKey, newPublicKey) {
+	if publicKey.Equal(newPublicKey) {
 		t.Fatal("generated keys must be different")
 	}
 }
@@ -96,7 +90,6 @@ func TestParseCSRValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	wrongKey, err := ecdsa.GenerateKey(
 		elliptic.P256(),
@@ -236,21 +229,14 @@ func TestParseCSRValidation(t *testing.T) {
 func TestCreateCSRInvalidKey(t *testing.T) {
 	tests := []struct {
 		name string
-		key  ed25519.PrivateKey
+		key  *mldsa.PrivateKey
 	}{
 		{
 			name: "missing private key",
 		},
 		{
-			name: "short private key",
-			key:  make(ed25519.PrivateKey, 31),
-		},
-		{
-			name: "oversized private key",
-			key: make(
-				ed25519.PrivateKey,
-				ed25519.PrivateKeySize+1,
-			),
+			name: "wrong parameter set",
+			key:  newTestKey(t, mldsa.MLDSA44()),
 		},
 	}
 

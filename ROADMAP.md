@@ -92,7 +92,7 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
 - [ ] [Implement secure deployment agent enrollment and protocol (#35)](https://github.com/codifystudios/swellfin/issues/35)
   - Outbound authenticated connectivity, single-use enrollment tokens, rotating machine credentials and revocation.
   - Typed provider operations instead of unrestricted remote shell execution.
-- [ ] [Move agent PKI and TLS to post-quantum algorithms only (#64)](https://github.com/codifystudios/swellfin/issues/64)
+- [x] [Move agent PKI and TLS to post-quantum algorithms only (#64)](https://github.com/codifystudios/swellfin/issues/64)
 - [ ] [Persist target health history and Docker/Podman capability probes (#36)](https://github.com/codifystudios/swellfin/issues/36)
   - Detect engine versions, Compose provider capabilities, platform architecture, storage, networking, registry access and runtime health.
   - Persist snapshots, meaningful changes and stale/unknown status.

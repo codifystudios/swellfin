@@ -34,10 +34,6 @@ func newTestServerCertificate(
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() {
-		clear(privateKey)
-	})
-
 	now := time.Now().UTC()
 
 	template := &x509.Certificate{
@@ -96,10 +92,6 @@ func newTestClientCertificate(
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	t.Cleanup(func() {
-		clear(privateKey)
-	})
 
 	issued, err := authority.Issue(
 		csr,
@@ -385,7 +377,7 @@ func TestAgentTLSHandshakes(t *testing.T) {
 			authenticated: true,
 		},
 		{
-			name: "classical fallback",
+			name: "reject classical key exchange",
 			configure: func(c *tls.Config) {
 				c.CurvePreferences = []tls.CurveID{
 					tls.X25519,
@@ -394,8 +386,7 @@ func TestAgentTLSHandshakes(t *testing.T) {
 					agentCertificate,
 				}
 			},
-			group:         tls.X25519,
-			authenticated: true,
+			rejected: true,
 		},
 		{
 			name: "reject TLS 1.2",
