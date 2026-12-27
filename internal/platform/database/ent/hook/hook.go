@@ -21,6 +21,18 @@ func (f AgentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentMutation", m)
 }
 
+// The AgentCommandFunc type is an adapter to allow the use of ordinary
+// function as AgentCommand mutator.
+type AgentCommandFunc func(context.Context, *ent.AgentCommandMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentCommandFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentCommandMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentCommandMutation", m)
+}
+
 // The AgentCredentialFunc type is an adapter to allow the use of ordinary
 // function as AgentCredential mutator.
 type AgentCredentialFunc func(context.Context, *ent.AgentCredentialMutation) (ent.Value, error)

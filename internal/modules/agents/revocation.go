@@ -147,6 +147,35 @@ func (s *Service) RevokeAgent(
 				events = append(events, event)
 			}
 
+			// Commands that already ran out keep their own final state.
+			reconciled, err := reconcileAgentCommands(
+				ctx,
+				client,
+				workspaceID,
+				record.ID,
+				now,
+				requestID,
+			)
+			if err != nil {
+				return err
+			}
+
+			canceled, err := cancelAgentCommands(
+				ctx,
+				client,
+				workspaceID,
+				record.ID,
+				userID,
+				now,
+				requestID,
+			)
+			if err != nil {
+				return err
+			}
+
+			events = append(events, reconciled...)
+			events = append(events, canceled...)
+
 			record, err = client.Agent.
 				UpdateOneID(record.ID).
 				SetRevokedAt(now).

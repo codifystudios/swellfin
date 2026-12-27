@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/codify-studios/swellfin/internal/config"
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
@@ -153,10 +155,23 @@ func RunWorker(
 	go func() {
 		defer close(reconciliationDone)
 
-		runWorkerReconciliation(
-			reconciliationCtx,
-			service,
-		)
+		var loops sync.WaitGroup
+
+		loops.Go(func() {
+			runWorkerReconciliation(
+				reconciliationCtx,
+				service,
+			)
+		})
+
+		loops.Go(func() {
+			runCommandReconciliation(
+				reconciliationCtx,
+				agents.NewCommandReconciler(store.Client),
+			)
+		})
+
+		loops.Wait()
 	}()
 
 	defer func() {
@@ -380,6 +395,73 @@ func runWorkerReconciliation(
 					"changed", result.Changed,
 				)
 			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+
+		case <-ticker.C:
+		}
+	}
+}
+
+func runCommandReconciliation(
+	ctx context.Context,
+	reconciler *agents.CommandReconciler,
+) {
+	ticker := time.NewTicker(
+		agents.CommandReconciliationInterval,
+	)
+	defer ticker.Stop()
+
+	cursor := uuid.Nil
+
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+
+		batchCtx, cancel := context.WithTimeout(
+			ctx,
+			workerReconciliationTimeout,
+		)
+
+		result, err := reconciler.ReconcileBatch(
+			batchCtx,
+			cursor,
+			agents.CommandReconciliationBatch,
+		)
+
+		cancel()
+
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+
+			slog.Warn(
+				"agent command reconciliation failed",
+				"error", err,
+			)
+		}
+
+		// A failed candidate query keeps the cursor; otherwise move on
+		// and start over after the last batch.
+		switch {
+		case result.HasMore:
+			cursor = result.NextCursor
+
+		case err == nil || result.Scanned > 0:
+			cursor = uuid.Nil
+		}
+
+		if result.Changed > 0 {
+			slog.Info(
+				"agent command reconciliation completed",
+				"agents", result.Scanned,
+				"changed", result.Changed,
+			)
 		}
 
 		select {

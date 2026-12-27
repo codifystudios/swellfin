@@ -49,9 +49,11 @@ type AgentEdges struct {
 	Target *DeploymentTarget `json:"target,omitempty"`
 	// Credentials holds the value of the credentials edge.
 	Credentials []*AgentCredential `json:"credentials,omitempty"`
+	// Commands holds the value of the commands edge.
+	Commands []*AgentCommand `json:"commands,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // TargetOrErr returns the Target value or an error if the edge
@@ -72,6 +74,15 @@ func (e AgentEdges) CredentialsOrErr() ([]*AgentCredential, error) {
 		return e.Credentials, nil
 	}
 	return nil, &NotLoadedError{edge: "credentials"}
+}
+
+// CommandsOrErr returns the Commands value or an error if the edge
+// was not loaded in eager-loading.
+func (e AgentEdges) CommandsOrErr() ([]*AgentCommand, error) {
+	if e.loadedTypes[2] {
+		return e.Commands, nil
+	}
+	return nil, &NotLoadedError{edge: "commands"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -190,6 +201,11 @@ func (_m *Agent) QueryTarget() *DeploymentTargetQuery {
 // QueryCredentials queries the "credentials" edge of the Agent entity.
 func (_m *Agent) QueryCredentials() *AgentCredentialQuery {
 	return NewAgentClient(_m.config).QueryCredentials(_m)
+}
+
+// QueryCommands queries the "commands" edge of the Agent entity.
+func (_m *Agent) QueryCommands() *AgentCommandQuery {
+	return NewAgentClient(_m.config).QueryCommands(_m)
 }
 
 // Update returns a builder for updating this Agent.

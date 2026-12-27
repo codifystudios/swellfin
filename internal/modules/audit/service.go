@@ -158,7 +158,12 @@ func validateEvent(event Event) error {
 		ActionAgentRevoked,
 		ActionAgentCredentialIssued,
 		ActionAgentCredentialActivated,
-		ActionAgentCredentialRevoked:
+		ActionAgentCredentialRevoked,
+		ActionAgentCommandQueued,
+		ActionAgentCommandSucceeded,
+		ActionAgentCommandFailed,
+		ActionAgentCommandExpired,
+		ActionAgentCommandCanceled:
 
 		if !validAgentEvent(event) {
 			return fmt.Errorf(
@@ -269,6 +274,17 @@ func validAgentEvent(event Event) bool {
 	case ActionAgentCredentialRevoked:
 		return (isUser || isSystem) &&
 			event.ResourceType == ResourceAgentCredential
+
+	case ActionAgentCommandQueued,
+		ActionAgentCommandCanceled:
+		return isUser &&
+			event.ResourceType == ResourceAgentCommand
+
+	case ActionAgentCommandSucceeded,
+		ActionAgentCommandFailed,
+		ActionAgentCommandExpired:
+		return isSystem &&
+			event.ResourceType == ResourceAgentCommand
 
 	default:
 		return false

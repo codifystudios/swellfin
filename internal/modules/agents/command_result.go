@@ -1,0 +1,139 @@
+package agents
+
+import (
+	"context"
+	"crypto/tls"
+
+	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+)
+
+// SubmitCommandResult records the outcome of a leased command. Repeating an
+// accepted result is acknowledged without changing anything.
+func (s *Service) SubmitCommandResult(
+	ctx context.Context,
+	connection *tls.ConnectionState,
+	request protocol.CommandResultRequest,
+) (protocol.CommandResultResponse, error) {
+	if err := request.Validate(); err != nil {
+		return protocol.CommandResultResponse{}, ErrInvalidInput
+	}
+
+	requestID := auditRequestID(ctx)
+
+	var committed *audit.Event
+
+	err := s.withAuthenticatedAgent(
+		ctx,
+		connection,
+		false,
+		func(
+			txClient *ent.Client,
+			auth authenticatedAgent,
+		) error {
+			if err := requireSession(auth, request.Session); err != nil {
+				return err
+			}
+
+			record, err := txClient.AgentCommand.
+				Query().
+				Where(
+					agentcommand.IDEQ(request.CommandID),
+					agentcommand.AgentIDEQ(auth.agent.ID),
+				).
+				ForUpdate().
+				Only(ctx)
+
+			if ent.IsNotFound(err) {
+				return ErrCommandNotFound
+			}
+
+			if err != nil {
+				return ErrUnavailable
+			}
+
+			if record.DeliveryID == nil ||
+				*record.DeliveryID != request.DeliveryID {
+				return ErrCommandConflict
+			}
+
+			state, action := commandResultTransition(request.Outcome)
+
+			// A replay is checked before the lease and session, because an
+			// agent that lost the response may retry after reconnecting.
+			if CommandState(record.State).IsTerminal() {
+				if record.State != state ||
+					record.ErrorCode != string(request.ErrorCode) {
+					return ErrCommandConflict
+				}
+
+				return nil
+			}
+
+			if record.State != agentcommand.StateLeased {
+				return ErrCommandConflict
+			}
+
+			if record.DeliverySessionID == nil ||
+				record.LeaseExpiresAt == nil {
+				return ErrUnavailable
+			}
+
+			// The lease never outlives the command, so this also rejects
+			// results for expired commands.
+			if *record.DeliverySessionID != request.Session.SessionID ||
+				auth.now.Before(record.CreatedAt) ||
+				!auth.now.Before(*record.LeaseExpiresAt) {
+				return ErrCommandConflict
+			}
+
+			if err := txClient.AgentCommand.
+				UpdateOne(record).
+				SetState(state).
+				SetErrorCode(string(request.ErrorCode)).
+				SetFinishedAt(auth.now).
+				SetUpdatedAt(auth.now).
+				Exec(ctx); err != nil {
+				return ErrUnavailable
+			}
+
+			event := systemAgentAuditEvent(
+				action,
+				audit.ResourceAgentCommand,
+				auth.target.WorkspaceID,
+				record.ID,
+				requestID,
+			)
+
+			if err := recordAudit(ctx, txClient, event); err != nil {
+				return err
+			}
+
+			committed = &event
+
+			return nil
+		},
+	)
+	if err != nil {
+		return protocol.CommandResultResponse{}, err
+	}
+
+	if committed != nil {
+		logCommittedMutation(ctx, *committed)
+	}
+
+	return protocol.CommandResultResponse{Accepted: true}, nil
+}
+
+// commandResultTransition expects a validated outcome.
+func commandResultTransition(
+	outcome protocol.CommandOutcome,
+) (agentcommand.State, audit.Action) {
+	if outcome == protocol.CommandSucceeded {
+		return agentcommand.StateSucceeded, audit.ActionAgentCommandSucceeded
+	}
+
+	return agentcommand.StateFailed, audit.ActionAgentCommandFailed
+}

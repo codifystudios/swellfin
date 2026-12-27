@@ -175,6 +175,9 @@ func sanitizeError(err error) error {
 		ErrInvalidCredential,
 		ErrInvalidSession,
 		ErrCredentialRotationPending,
+		ErrCommandNotFound,
+		ErrCommandConflict,
+		ErrCommandQueueFull,
 		ErrUnavailable,
 		context.Canceled,
 		context.DeadlineExceeded:
