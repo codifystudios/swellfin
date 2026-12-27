@@ -9,11 +9,15 @@ import (
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/google/uuid"
@@ -22,12 +26,16 @@ import (
 // WorkspaceQuery is the builder for querying Workspace entities.
 type WorkspaceQuery struct {
 	config
-	ctx             *QueryContext
-	order           []workspace.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.Workspace
-	withMemberships *WorkspaceMembershipQuery
-	withProjects    *ProjectQuery
+	ctx                   *QueryContext
+	order                 []workspace.OrderOption
+	inters                []Interceptor
+	predicates            []predicate.Workspace
+	withMemberships       *WorkspaceMembershipQuery
+	withProjects          *ProjectQuery
+	withDeploymentTargets *DeploymentTargetQuery
+	withSecrets           *SecretQuery
+	withOperations        *OperationQuery
+	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -101,6 +109,72 @@ func (_q *WorkspaceQuery) QueryProjects() *ProjectQuery {
 			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
 			sqlgraph.To(project.Table, project.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, workspace.ProjectsTable, workspace.ProjectsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDeploymentTargets chains the current query on the "deployment_targets" edge.
+func (_q *WorkspaceQuery) QueryDeploymentTargets() *DeploymentTargetQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
+			sqlgraph.To(deploymenttarget.Table, deploymenttarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.DeploymentTargetsTable, workspace.DeploymentTargetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySecrets chains the current query on the "secrets" edge.
+func (_q *WorkspaceQuery) QuerySecrets() *SecretQuery {
+	query := (&SecretClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
+			sqlgraph.To(secret.Table, secret.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.SecretsTable, workspace.SecretsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOperations chains the current query on the "operations" edge.
+func (_q *WorkspaceQuery) QueryOperations() *OperationQuery {
+	query := (&OperationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
+			sqlgraph.To(operation.Table, operation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.OperationsTable, workspace.OperationsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -295,13 +369,16 @@ func (_q *WorkspaceQuery) Clone() *WorkspaceQuery {
 		return nil
 	}
 	return &WorkspaceQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]workspace.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.Workspace{}, _q.predicates...),
-		withMemberships: _q.withMemberships.Clone(),
-		withProjects:    _q.withProjects.Clone(),
+		config:                _q.config,
+		ctx:                   _q.ctx.Clone(),
+		order:                 append([]workspace.OrderOption{}, _q.order...),
+		inters:                append([]Interceptor{}, _q.inters...),
+		predicates:            append([]predicate.Workspace{}, _q.predicates...),
+		withMemberships:       _q.withMemberships.Clone(),
+		withProjects:          _q.withProjects.Clone(),
+		withDeploymentTargets: _q.withDeploymentTargets.Clone(),
+		withSecrets:           _q.withSecrets.Clone(),
+		withOperations:        _q.withOperations.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -327,6 +404,39 @@ func (_q *WorkspaceQuery) WithProjects(opts ...func(*ProjectQuery)) *WorkspaceQu
 		opt(query)
 	}
 	_q.withProjects = query
+	return _q
+}
+
+// WithDeploymentTargets tells the query-builder to eager-load the nodes that are connected to
+// the "deployment_targets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *WorkspaceQuery) WithDeploymentTargets(opts ...func(*DeploymentTargetQuery)) *WorkspaceQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDeploymentTargets = query
+	return _q
+}
+
+// WithSecrets tells the query-builder to eager-load the nodes that are connected to
+// the "secrets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *WorkspaceQuery) WithSecrets(opts ...func(*SecretQuery)) *WorkspaceQuery {
+	query := (&SecretClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSecrets = query
+	return _q
+}
+
+// WithOperations tells the query-builder to eager-load the nodes that are connected to
+// the "operations" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *WorkspaceQuery) WithOperations(opts ...func(*OperationQuery)) *WorkspaceQuery {
+	query := (&OperationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOperations = query
 	return _q
 }
 
@@ -408,9 +518,12 @@ func (_q *WorkspaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Wo
 	var (
 		nodes       = []*Workspace{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [5]bool{
 			_q.withMemberships != nil,
 			_q.withProjects != nil,
+			_q.withDeploymentTargets != nil,
+			_q.withSecrets != nil,
+			_q.withOperations != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -421,6 +534,9 @@ func (_q *WorkspaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Wo
 		nodes = append(nodes, node)
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -442,6 +558,29 @@ func (_q *WorkspaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Wo
 		if err := _q.loadProjects(ctx, query, nodes,
 			func(n *Workspace) { n.Edges.Projects = []*Project{} },
 			func(n *Workspace, e *Project) { n.Edges.Projects = append(n.Edges.Projects, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDeploymentTargets; query != nil {
+		if err := _q.loadDeploymentTargets(ctx, query, nodes,
+			func(n *Workspace) { n.Edges.DeploymentTargets = []*DeploymentTarget{} },
+			func(n *Workspace, e *DeploymentTarget) {
+				n.Edges.DeploymentTargets = append(n.Edges.DeploymentTargets, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSecrets; query != nil {
+		if err := _q.loadSecrets(ctx, query, nodes,
+			func(n *Workspace) { n.Edges.Secrets = []*Secret{} },
+			func(n *Workspace, e *Secret) { n.Edges.Secrets = append(n.Edges.Secrets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOperations; query != nil {
+		if err := _q.loadOperations(ctx, query, nodes,
+			func(n *Workspace) { n.Edges.Operations = []*Operation{} },
+			func(n *Workspace, e *Operation) { n.Edges.Operations = append(n.Edges.Operations, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -508,9 +647,102 @@ func (_q *WorkspaceQuery) loadProjects(ctx context.Context, query *ProjectQuery,
 	}
 	return nil
 }
+func (_q *WorkspaceQuery) loadDeploymentTargets(ctx context.Context, query *DeploymentTargetQuery, nodes []*Workspace, init func(*Workspace), assign func(*Workspace, *DeploymentTarget)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Workspace)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(deploymenttarget.FieldWorkspaceID)
+	}
+	query.Where(predicate.DeploymentTarget(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(workspace.DeploymentTargetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.WorkspaceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "workspace_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *WorkspaceQuery) loadSecrets(ctx context.Context, query *SecretQuery, nodes []*Workspace, init func(*Workspace), assign func(*Workspace, *Secret)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Workspace)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(secret.FieldWorkspaceID)
+	}
+	query.Where(predicate.Secret(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(workspace.SecretsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.WorkspaceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "workspace_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *WorkspaceQuery) loadOperations(ctx context.Context, query *OperationQuery, nodes []*Workspace, init func(*Workspace), assign func(*Workspace, *Operation)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Workspace)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(operation.FieldWorkspaceID)
+	}
+	query.Where(predicate.Operation(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(workspace.OperationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.WorkspaceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "workspace_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 
 func (_q *WorkspaceQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -573,6 +805,9 @@ func (_q *WorkspaceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -588,6 +823,32 @@ func (_q *WorkspaceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *WorkspaceQuery) ForUpdate(opts ...sql.LockOption) *WorkspaceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *WorkspaceQuery) ForShare(opts ...sql.LockOption) *WorkspaceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
 }
 
 // WorkspaceGroupBy is the group-by builder for Workspace entities.

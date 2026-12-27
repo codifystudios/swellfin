@@ -3,11 +3,168 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
 
 var (
+	// AgentsColumns holds the columns for the "agents" table.
+	AgentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "session_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "protocol_version", Type: field.TypeInt, Nullable: true},
+		{Name: "agent_version", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "session_started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_seen_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "target_id", Type: field.TypeUUID},
+	}
+	// AgentsTable holds the schema information for the "agents" table.
+	AgentsTable = &schema.Table{
+		Name:       "agents",
+		Columns:    AgentsColumns,
+		PrimaryKey: []*schema.Column{AgentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agents_deployment_targets_agents",
+				Columns:    []*schema.Column{AgentsColumns[9]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agent_target_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentsColumns[9], AgentsColumns[6]},
+			},
+			{
+				Name:    "agent_target_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentsColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "revoked_at IS NULL",
+				},
+			},
+			{
+				Name:    "agent_last_seen_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentsColumns[5]},
+			},
+		},
+	}
+	// AgentCredentialsColumns holds the columns for the "agent_credentials" table.
+	AgentCredentialsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "certificate_der", Type: field.TypeBytes},
+		{Name: "fingerprint", Type: field.TypeBytes},
+		{Name: "public_key_fingerprint", Type: field.TypeBytes},
+		{Name: "issuer_fingerprint", Type: field.TypeBytes},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"pending", "active", "revoked"}, Default: "pending"},
+		{Name: "not_before", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "activated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "agent_id", Type: field.TypeUUID},
+	}
+	// AgentCredentialsTable holds the schema information for the "agent_credentials" table.
+	AgentCredentialsTable = &schema.Table{
+		Name:       "agent_credentials",
+		Columns:    AgentCredentialsColumns,
+		PrimaryKey: []*schema.Column{AgentCredentialsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_credentials_agents_credentials",
+				Columns:    []*schema.Column{AgentCredentialsColumns[11]},
+				RefColumns: []*schema.Column{AgentsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentcredential_fingerprint",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[2]},
+			},
+			{
+				Name:    "agentcredential_public_key_fingerprint",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[3]},
+			},
+			{
+				Name:    "agentcredential_agent_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCredentialsColumns[11], AgentCredentialsColumns[8]},
+			},
+			{
+				Name:    "agentcredential_agent_id_state",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[11], AgentCredentialsColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state IN ('pending', 'active')",
+				},
+			},
+			{
+				Name:    "agentcredential_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCredentialsColumns[7]},
+			},
+		},
+	}
+	// AgentEnrollmentTokensColumns holds the columns for the "agent_enrollment_tokens" table.
+	AgentEnrollmentTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_by", Type: field.TypeUUID},
+		{Name: "token_hash", Type: field.TypeBytes},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "consumed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "target_id", Type: field.TypeUUID},
+	}
+	// AgentEnrollmentTokensTable holds the schema information for the "agent_enrollment_tokens" table.
+	AgentEnrollmentTokensTable = &schema.Table{
+		Name:       "agent_enrollment_tokens",
+		Columns:    AgentEnrollmentTokensColumns,
+		PrimaryKey: []*schema.Column{AgentEnrollmentTokensColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_enrollment_tokens_deployment_targets_agent_enrollment_tokens",
+				Columns:    []*schema.Column{AgentEnrollmentTokensColumns[7]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentenrollmenttoken_token_hash",
+				Unique:  true,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[2]},
+			},
+			{
+				Name:    "agentenrollmenttoken_target_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[7], AgentEnrollmentTokensColumns[3]},
+			},
+			{
+				Name:    "agentenrollmenttoken_target_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[7]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "consumed_at IS NULL AND revoked_at IS NULL",
+				},
+			},
+			{
+				Name:    "agentenrollmenttoken_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[4]},
+			},
+		},
+	}
 	// AuditEventsColumns holds the columns for the "audit_events" table.
 	AuditEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -31,6 +188,134 @@ var (
 				Name:    "auditevent_workspace_id_created_at_id",
 				Unique:  false,
 				Columns: []*schema.Column{AuditEventsColumns[1], AuditEventsColumns[9], AuditEventsColumns[0]},
+			},
+		},
+	}
+	// DeploymentTargetsColumns holds the columns for the "deployment_targets" table.
+	DeploymentTargetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "slug", Type: field.TypeString, Size: 63},
+		{Name: "description", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"docker", "podman"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "archived_at", Type: field.TypeTime, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// DeploymentTargetsTable holds the schema information for the "deployment_targets" table.
+	DeploymentTargetsTable = &schema.Table{
+		Name:       "deployment_targets",
+		Columns:    DeploymentTargetsColumns,
+		PrimaryKey: []*schema.Column{DeploymentTargetsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "deployment_targets_workspaces_deployment_targets",
+				Columns:    []*schema.Column{DeploymentTargetsColumns[8]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "deploymenttarget_workspace_id_slug",
+				Unique:  true,
+				Columns: []*schema.Column{DeploymentTargetsColumns[8], DeploymentTargetsColumns[2]},
+			},
+		},
+	}
+	// EnvironmentsColumns holds the columns for the "environments" table.
+	EnvironmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "slug", Type: field.TypeString, Size: 63},
+		{Name: "description", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "archived_at", Type: field.TypeTime, Nullable: true},
+		{Name: "deployment_target_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "project_id", Type: field.TypeUUID},
+	}
+	// EnvironmentsTable holds the schema information for the "environments" table.
+	EnvironmentsTable = &schema.Table{
+		Name:       "environments",
+		Columns:    EnvironmentsColumns,
+		PrimaryKey: []*schema.Column{EnvironmentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "environments_deployment_targets_environments",
+				Columns:    []*schema.Column{EnvironmentsColumns[7]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "environments_projects_environments",
+				Columns:    []*schema.Column{EnvironmentsColumns[8]},
+				RefColumns: []*schema.Column{ProjectsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "environment_project_id_slug",
+				Unique:  true,
+				Columns: []*schema.Column{EnvironmentsColumns[8], EnvironmentsColumns[2]},
+			},
+			{
+				Name:    "environment_deployment_target_id",
+				Unique:  false,
+				Columns: []*schema.Column{EnvironmentsColumns[7]},
+			},
+		},
+	}
+	// OperationsColumns holds the columns for the "operations" table.
+	OperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "requested_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "kind", Type: field.TypeString, Size: 80},
+		{Name: "idempotency_key", Type: field.TypeString, Size: 128},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "running", "retrying", "cancel_requested", "succeeded", "failed", "canceled"}, Default: "queued"},
+		{Name: "river_job_id", Type: field.TypeInt64, Unique: true},
+		{Name: "attempt_count", Type: field.TypeInt, Default: 0},
+		{Name: "max_attempts", Type: field.TypeInt},
+		{Name: "timeout_seconds", Type: field.TypeInt},
+		{Name: "run_token", Type: field.TypeUUID, Nullable: true},
+		{Name: "error_code", Type: field.TypeString, Size: 80, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "cancel_requested_at", Type: field.TypeTime, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// OperationsTable holds the schema information for the "operations" table.
+	OperationsTable = &schema.Table{
+		Name:       "operations",
+		Columns:    OperationsColumns,
+		PrimaryKey: []*schema.Column{OperationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "operations_workspaces_operations",
+				Columns:    []*schema.Column{OperationsColumns[16]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "operation_workspace_id_kind_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{OperationsColumns[16], OperationsColumns[2], OperationsColumns[3]},
+			},
+			{
+				Name:    "operation_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OperationsColumns[16], OperationsColumns[11]},
+			},
+			{
+				Name:    "operation_status_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{OperationsColumns[4], OperationsColumns[12]},
 			},
 		},
 	}
@@ -63,6 +348,120 @@ var (
 				Name:    "project_workspace_id_slug",
 				Unique:  true,
 				Columns: []*schema.Column{ProjectsColumns[7], ProjectsColumns[2]},
+			},
+		},
+	}
+	// SecretsColumns holds the columns for the "secrets" table.
+	SecretsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 128},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "disabled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "environment_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "project_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// SecretsTable holds the schema information for the "secrets" table.
+	SecretsTable = &schema.Table{
+		Name:       "secrets",
+		Columns:    SecretsColumns,
+		PrimaryKey: []*schema.Column{SecretsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "secrets_environments_secrets",
+				Columns:    []*schema.Column{SecretsColumns[5]},
+				RefColumns: []*schema.Column{EnvironmentsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "secrets_projects_secrets",
+				Columns:    []*schema.Column{SecretsColumns[6]},
+				RefColumns: []*schema.Column{ProjectsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "secrets_workspaces_secrets",
+				Columns:    []*schema.Column{SecretsColumns[7]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "secret_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "project_id IS NULL AND environment_id IS NULL",
+				},
+			},
+			{
+				Name:    "secret_project_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[6], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "project_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "secret_environment_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[5], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "environment_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "secret_workspace_id_project_id",
+				Unique:  false,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[6]},
+			},
+			{
+				Name:    "secret_workspace_id_environment_id",
+				Unique:  false,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[5]},
+			},
+		},
+	}
+	// SecretVersionsColumns holds the columns for the "secret_versions" table.
+	SecretVersionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "format_version", Type: field.TypeInt},
+		{Name: "algorithm", Type: field.TypeString, Size: 64},
+		{Name: "ciphertext", Type: field.TypeBytes},
+		{Name: "key_provider", Type: field.TypeString, Size: 64},
+		{Name: "key_id", Type: field.TypeString, Size: 512},
+		{Name: "key_version", Type: field.TypeInt64},
+		{Name: "wrapped_key", Type: field.TypeBytes},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "rewrapped_at", Type: field.TypeTime, Nullable: true},
+		{Name: "secret_id", Type: field.TypeUUID},
+	}
+	// SecretVersionsTable holds the schema information for the "secret_versions" table.
+	SecretVersionsTable = &schema.Table{
+		Name:       "secret_versions",
+		Columns:    SecretVersionsColumns,
+		PrimaryKey: []*schema.Column{SecretVersionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "secret_versions_secrets_versions",
+				Columns:    []*schema.Column{SecretVersionsColumns[11]},
+				RefColumns: []*schema.Column{SecretsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "secretversion_secret_id_version",
+				Unique:  true,
+				Columns: []*schema.Column{SecretVersionsColumns[11], SecretVersionsColumns[1]},
+			},
+			{
+				Name:    "secretversion_key_provider_key_id_key_version",
+				Unique:  false,
+				Columns: []*schema.Column{SecretVersionsColumns[5], SecretVersionsColumns[6], SecretVersionsColumns[7]},
 			},
 		},
 	}
@@ -139,8 +538,16 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AgentsTable,
+		AgentCredentialsTable,
+		AgentEnrollmentTokensTable,
 		AuditEventsTable,
+		DeploymentTargetsTable,
+		EnvironmentsTable,
+		OperationsTable,
 		ProjectsTable,
+		SecretsTable,
+		SecretVersionsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembershipsTable,
@@ -148,7 +555,62 @@ var (
 )
 
 func init() {
+	AgentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	AgentsTable.Annotation = &entsql.Annotation{}
+	AgentsTable.Annotation.Checks = map[string]string{
+		"agent_protocol_version_range": "\n\t\t\t\t\tprotocol_version IS NULL OR\n\t\t\t\t\tprotocol_version BETWEEN 1 AND 65535\n\t\t\t\t",
+		"agent_revoked_session":        "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\tsession_id IS NULL\n\t\t\t\t",
+		"agent_session_consistency":    "\n\t\t\t\t\t(\n\t\t\t\t\t\tsession_id IS NULL AND\n\t\t\t\t\t\tprotocol_version IS NULL AND\n\t\t\t\t\t\tsession_started_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tsession_id IS NOT NULL AND\n\t\t\t\t\t\tprotocol_version IS NOT NULL AND\n\t\t\t\t\t\tsession_started_at IS NOT NULL AND\n\t\t\t\t\t\tlast_seen_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+	}
+	AgentCredentialsTable.ForeignKeys[0].RefTable = AgentsTable
+	AgentCredentialsTable.Annotation = &entsql.Annotation{}
+	AgentCredentialsTable.Annotation.Checks = map[string]string{
+		"agent_credential_activation_time":   "\n\t\t\t\t\tactivated_at IS NULL OR (\n\t\t\t\t\t\tactivated_at >= created_at AND\n\t\t\t\t\t\tactivated_at < expires_at\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_certificate_size":  "\n\t\t\t\t\toctet_length(certificate_der)\n\t\t\t\t\tBETWEEN 1 AND 16384\n\t\t\t\t",
+		"agent_credential_fingerprint_size":  "\n\t\t\t\t\toctet_length(fingerprint) = 32 AND\n\t\t\t\t\toctet_length(public_key_fingerprint) = 32 AND\n\t\t\t\t\toctet_length(issuer_fingerprint) = 32\n\t\t\t\t",
+		"agent_credential_revocation_time":   "\n\t\t\t\t\trevoked_at IS NULL OR (\n\t\t\t\t\t\trevoked_at >= created_at AND (\n\t\t\t\t\t\t\tactivated_at IS NULL OR\n\t\t\t\t\t\t\trevoked_at >= activated_at\n\t\t\t\t\t\t)\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_state_consistency": "\n\t\t\t\t\t(\n\t\t\t\t\t\tstate = 'pending' AND\n\t\t\t\t\t\tactivated_at IS NULL AND\n\t\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tstate = 'active' AND\n\t\t\t\t\t\tactivated_at IS NOT NULL AND\n\t\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tstate = 'revoked' AND\n\t\t\t\t\t\trevoked_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_validity":          "\n\t\t\t\t\tnot_before <= created_at AND\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= not_before + INTERVAL '24 hours'\n\t\t\t\t",
+	}
+	AgentEnrollmentTokensTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	AgentEnrollmentTokensTable.Annotation = &entsql.Annotation{}
+	AgentEnrollmentTokensTable.Annotation.Checks = map[string]string{
+		"agent_enrollment_token_consumed_at":    "\n\t\t\t\t\tconsumed_at IS NULL OR (\n\t\t\t\t\t\tconsumed_at >= created_at AND\n\t\t\t\t\t\tconsumed_at < expires_at\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_enrollment_token_expiration":     "\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= created_at + INTERVAL '15 minutes'\n\t\t\t\t",
+		"agent_enrollment_token_hash_length":    "\n\t\t\t\t\toctet_length(token_hash) = 32\n\t\t\t\t",
+		"agent_enrollment_token_revoked_at":     "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\trevoked_at >= created_at\n\t\t\t\t",
+		"agent_enrollment_token_terminal_state": "\n\t\t\t\t\tconsumed_at IS NULL OR\n\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t",
+	}
+	DeploymentTargetsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable
+	OperationsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	OperationsTable.Annotation = &entsql.Annotation{}
+	OperationsTable.Annotation.Checks = map[string]string{
+		"operation_attempt_bounds":          "\n\t\t\t\tmax_attempts BETWEEN 1 AND 10\n\t\t\t\tAND attempt_count BETWEEN 0 AND max_attempts\n\t\t\t",
+		"operation_finished_at_consistency": "\n\t\t\t\t(\n\t\t\t\t\tstatus IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NOT NULL\n\t\t\t\t)\n\t\t\t\tOR\n\t\t\t\t(\n\t\t\t\t\tstatus NOT IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NULL\n\t\t\t\t)\n\t\t\t",
+		"operation_job_id_positive":         "\n\t\t\t\triver_job_id > 0\n\t\t\t",
+		"operation_status_valid":            "\n\t\t\t\tstatus IN (\n\t\t\t\t\t'queued',\n\t\t\t\t\t'running',\n\t\t\t\t\t'retrying',\n\t\t\t\t\t'cancel_requested',\n\t\t\t\t\t'succeeded',\n\t\t\t\t\t'failed',\n\t\t\t\t\t'canceled'\n\t\t\t\t)\n\t\t\t",
+		"operation_timeout_bounds":          "\n\t\t\t\ttimeout_seconds BETWEEN 1 AND 86400\n\t\t\t",
+	}
 	ProjectsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	SecretsTable.ForeignKeys[0].RefTable = EnvironmentsTable
+	SecretsTable.ForeignKeys[1].RefTable = ProjectsTable
+	SecretsTable.ForeignKeys[2].RefTable = WorkspacesTable
+	SecretsTable.Annotation = &entsql.Annotation{}
+	SecretsTable.Annotation.Checks = map[string]string{
+		"secret_name_format":     "name ~ '^[A-Z_][A-Z0-9_]{0,127}$'",
+		"secret_scope_exclusive": "project_id IS NULL OR environment_id IS NULL",
+	}
+	SecretVersionsTable.ForeignKeys[0].RefTable = SecretsTable
+	SecretVersionsTable.Annotation = &entsql.Annotation{}
+	SecretVersionsTable.Annotation.Checks = map[string]string{
+		"secret_ciphertext_size":         "octet_length(ciphertext) BETWEEN 28 AND 65564",
+		"secret_format_version_positive": "format_version > 0",
+		"secret_key_version_range":       "key_version BETWEEN 1 AND 4294967295",
+		"secret_version_positive":        "version > 0",
+		"secret_wrapped_key_size":        "octet_length(wrapped_key) BETWEEN 1 AND 16384",
+	}
 	WorkspaceMembershipsTable.ForeignKeys[0].RefTable = UsersTable
 	WorkspaceMembershipsTable.ForeignKeys[1].RefTable = WorkspacesTable
 }

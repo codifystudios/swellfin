@@ -11,7 +11,10 @@ import (
 	"github.com/codify-studios/swellfin/internal/config"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -90,12 +93,60 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("project service initialized")
 
+	// Environments
+	environmentService := environments.NewService(
+		store.Client,
+		workspaceService,
+	)
+
+	slog.Info("environment service initialized")
+
+	// Deployment targets
+	targetService := targets.NewService(
+		store.Client,
+		workspaceService,
+	)
+
+	slog.Info("deployment target service initialized")
+
+	// Secret encryption infrastructure
+	encryptionCtx, encryptionCancel := context.WithTimeout(
+		ctx,
+		20*time.Second,
+	)
+
+	secretEncryption, closeEncryption, err := newSecretEncryption(
+		encryptionCtx,
+		cfg.Secrets,
+	)
+
+	encryptionCancel()
+
+	if err != nil {
+		return fmt.Errorf(
+			"secret encryption initialization failed: %w",
+			err,
+		)
+	}
+
+	defer closeEncryption()
+
+	secretService := secrets.NewService(
+		store.Client,
+		secretEncryption,
+	)
+
+	slog.Info("secret service initialized")
+
 	// RPC Router
 	rpcRouter := rpc.NewRouter(
 		authService,
 		sessionManager,
 		workspaceService,
 		projectService,
+		environmentService,
+		targetService,
+		rpc.WithSecretService(secretService),
 	)
 
 	// Centrifuge
@@ -117,8 +168,7 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		if err := realtimeService.Close(shutdownCtx); err != nil {
 			slog.Error(
 				"centrifuge shutdown failed",
-				"error",
-				err,
+				"error", err,
 			)
 		}
 	}()

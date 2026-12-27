@@ -6,13 +6,16 @@ import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
+import { ProjectEnvironments } from "@/components/environments/project-environments";
 import { DeleteProjectDialog } from "@/components/projects/delete-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { ProjectLifecycleDialog } from "@/components/projects/project-lifecycle-dialog";
+import { SecretsPanel } from "@/components/secrets/secrets-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Identity } from "@/lib/auth";
+import { environmentProjectQueryKey } from "@/lib/environments";
 import {
   deleteProject,
   getProject,
@@ -23,6 +26,8 @@ import {
   type DeleteProjectInput,
   type Project,
 } from "@/lib/projects";
+import { secretQueryKey } from "@/lib/secrets";
+import { targetQueryKey } from "@/lib/targets";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
@@ -306,6 +311,10 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
         queryKey: projectQueryKey(userId, input.workspaceId),
       });
 
+      void queryClient.invalidateQueries({
+        queryKey: environmentProjectQueryKey(userId, input.workspaceId, input.projectId),
+      });
+
       toast.success("Project permanently deleted.");
     },
 
@@ -375,7 +384,30 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
   } else if (query.isPending || !query.data) {
     content = <ProjectDetailsSkeleton />;
   } else {
-    content = <ProjectDetails project={query.data} workspaceName={workspace.name} />;
+    content = (
+      <>
+        <ProjectDetails project={query.data} workspaceName={workspace.name} />
+
+        {canManageLifecycle && (
+          <SecretsPanel
+            userId={userId}
+            scope={{ workspaceId: query.data.workspaceId, projectId: query.data.id }}
+            title="Project secrets"
+            readOnly={query.data.archivedAt !== null}
+            canDelete={canDelete}
+          />
+        )}
+
+        <ProjectEnvironments
+          userId={userId}
+          project={query.data}
+          canEdit={canEdit}
+          canManageLifecycle={canManageLifecycle}
+          canDelete={canDelete}
+          refreshing={query.isFetching || deletion.isPending}
+        />
+      </>
+    );
   }
 
   return (
@@ -436,6 +468,18 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
             disabled={!enabled || query.isFetching || deletion.isPending}
             onClick={() => {
               void query.refetch();
+
+              void queryClient.invalidateQueries({
+                queryKey: environmentProjectQueryKey(userId, workspaceId, projectId),
+              });
+
+              void queryClient.invalidateQueries({
+                queryKey: targetQueryKey(userId, workspaceId),
+              });
+
+              void queryClient.invalidateQueries({
+                queryKey: secretQueryKey(userId, workspaceId),
+              });
             }}
             className="rounded-md"
           >

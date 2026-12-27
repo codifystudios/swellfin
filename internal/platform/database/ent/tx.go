@@ -12,10 +12,26 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// Agent is the client for interacting with the Agent builders.
+	Agent *AgentClient
+	// AgentCredential is the client for interacting with the AgentCredential builders.
+	AgentCredential *AgentCredentialClient
+	// AgentEnrollmentToken is the client for interacting with the AgentEnrollmentToken builders.
+	AgentEnrollmentToken *AgentEnrollmentTokenClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// DeploymentTarget is the client for interacting with the DeploymentTarget builders.
+	DeploymentTarget *DeploymentTargetClient
+	// Environment is the client for interacting with the Environment builders.
+	Environment *EnvironmentClient
+	// Operation is the client for interacting with the Operation builders.
+	Operation *OperationClient
 	// Project is the client for interacting with the Project builders.
 	Project *ProjectClient
+	// Secret is the client for interacting with the Secret builders.
+	Secret *SecretClient
+	// SecretVersion is the client for interacting with the SecretVersion builders.
+	SecretVersion *SecretVersionClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -153,8 +169,16 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.Agent = NewAgentClient(tx.config)
+	tx.AgentCredential = NewAgentCredentialClient(tx.config)
+	tx.AgentEnrollmentToken = NewAgentEnrollmentTokenClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
+	tx.DeploymentTarget = NewDeploymentTargetClient(tx.config)
+	tx.Environment = NewEnvironmentClient(tx.config)
+	tx.Operation = NewOperationClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)
+	tx.Secret = NewSecretClient(tx.config)
+	tx.SecretVersion = NewSecretVersionClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMembership = NewWorkspaceMembershipClient(tx.config)
@@ -167,7 +191,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: AuditEvent.QueryXXX(), the query will be executed
+// applies a query, for example: Agent.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

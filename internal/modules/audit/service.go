@@ -76,14 +76,93 @@ func validateEvent(event Event) error {
 		ActionProjectRestored,
 		ActionProjectDeleted:
 
-		if event.ActorType != auditevent.ActorTypeUser ||
-			event.ActorID == uuid.Nil ||
-			event.WorkspaceID == uuid.Nil ||
-			event.ResourceType != ResourceProject ||
-			event.ResourceID == uuid.Nil ||
-			event.Outcome != auditevent.OutcomeSuccess {
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceProject,
+		) {
 			return fmt.Errorf(
 				"%w: invalid project event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionEnvironmentCreated,
+		ActionEnvironmentUpdated,
+		ActionEnvironmentArchived,
+		ActionEnvironmentRestored,
+		ActionEnvironmentDeleted,
+		ActionEnvironmentTargetBound,
+		ActionEnvironmentTargetUnbound:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceEnvironment,
+		) {
+			return fmt.Errorf(
+				"%w: invalid environment event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionTargetCreated,
+		ActionTargetUpdated,
+		ActionTargetArchived,
+		ActionTargetRestored:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceTarget,
+		) {
+			return fmt.Errorf(
+				"%w: invalid deployment target event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionSecretCreated,
+		ActionSecretValueUpdated,
+		ActionSecretDisabled,
+		ActionSecretEnabled,
+		ActionSecretDeleted:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceSecret,
+		) || event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid secret event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionSecretKeyRewrapped:
+		validUser := validWorkspaceResourceEvent(
+			event,
+			ResourceSecretVersion,
+		)
+
+		validSystem := validSystemSecretKeyEvent(event)
+
+		if (!validUser && !validSystem) ||
+			event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid secret key event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionAgentEnrollmentTokenCreated,
+		ActionAgentEnrollmentTokenRevoked,
+		ActionAgentEnrollmentTokenConsumed,
+		ActionAgentEnrolled,
+		ActionAgentRevoked,
+		ActionAgentCredentialIssued,
+		ActionAgentCredentialActivated,
+		ActionAgentCredentialRevoked:
+
+		if !validAgentEvent(event) {
+			return fmt.Errorf(
+				"%w: invalid agent event",
 				ErrInvalidEvent,
 			)
 		}
@@ -124,4 +203,74 @@ func validateEvent(event Event) error {
 	}
 
 	return nil
+}
+
+func validWorkspaceResourceEvent(
+	event Event,
+	resourceType ResourceType,
+) bool {
+	return event.ActorType == auditevent.ActorTypeUser &&
+		event.ActorID != uuid.Nil &&
+		event.WorkspaceID != uuid.Nil &&
+		event.ResourceType == resourceType &&
+		event.ResourceID != uuid.Nil &&
+		event.Outcome == auditevent.OutcomeSuccess
+}
+
+func validSystemSecretKeyEvent(event Event) bool {
+	return event.ActorType == auditevent.ActorTypeSystem &&
+		event.ActorID == uuid.Nil &&
+		event.WorkspaceID != uuid.Nil &&
+		event.ResourceType == ResourceSecretVersion &&
+		event.ResourceID != uuid.Nil &&
+		event.Outcome == auditevent.OutcomeSuccess
+}
+
+func validAgentEvent(event Event) bool {
+	if event.WorkspaceID == uuid.Nil ||
+		event.ResourceID == uuid.Nil ||
+		event.RequestID == uuid.Nil ||
+		event.Outcome != auditevent.OutcomeSuccess {
+		return false
+	}
+
+	isUser := event.ActorType == auditevent.ActorTypeUser &&
+		event.ActorID != uuid.Nil
+
+	isSystem := event.ActorType == auditevent.ActorTypeSystem &&
+		event.ActorID == uuid.Nil
+
+	switch event.Action {
+	case ActionAgentEnrollmentTokenCreated:
+		return isUser &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrollmentTokenRevoked:
+		return (isUser || isSystem) &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrollmentTokenConsumed:
+		return isSystem &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrolled:
+		return isSystem &&
+			event.ResourceType == ResourceAgent
+
+	case ActionAgentRevoked:
+		return isUser &&
+			event.ResourceType == ResourceAgent
+
+	case ActionAgentCredentialIssued,
+		ActionAgentCredentialActivated:
+		return isSystem &&
+			event.ResourceType == ResourceAgentCredential
+
+	case ActionAgentCredentialRevoked:
+		return (isUser || isSystem) &&
+			event.ResourceType == ResourceAgentCredential
+
+	default:
+		return false
+	}
 }

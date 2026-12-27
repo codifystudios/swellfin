@@ -12,7 +12,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
 
@@ -35,7 +37,9 @@ func (s *Service) Delete(
 		ctx,
 		s.client,
 		func(txClient *ent.Client) error {
-			workspaceService := workspaces.NewService(txClient)
+			workspaceService := workspaces.NewService(
+				txClient,
+			)
 
 			err := workspaceService.RequireRole(
 				ctx,
@@ -53,6 +57,7 @@ func (s *Service) Delete(
 					project.IDEQ(projectID),
 					project.WorkspaceIDEQ(workspaceID),
 				).
+				ForUpdate().
 				Only(ctx)
 
 			if ent.IsNotFound(err) {
@@ -80,6 +85,46 @@ func (s *Service) Delete(
 				)
 			}
 
+			hasEnvironments, err := txClient.Environment.
+				Query().
+				Where(
+					environment.ProjectIDEQ(projectID),
+				).
+				Exist(ctx)
+			if err != nil {
+				return fmt.Errorf(
+					"check project environments: %w",
+					err,
+				)
+			}
+
+			if hasEnvironments {
+				return fmt.Errorf(
+					"%w: project still contains environments",
+					ErrConflict,
+				)
+			}
+
+			hasSecrets, err := txClient.Secret.
+				Query().
+				Where(
+					secret.ProjectIDEQ(projectID),
+				).
+				Exist(ctx)
+			if err != nil {
+				return fmt.Errorf(
+					"check project secrets: %w",
+					err,
+				)
+			}
+
+			if hasSecrets {
+				return fmt.Errorf(
+					"%w: project still contains secrets",
+					ErrConflict,
+				)
+			}
+
 			count, err := txClient.Project.
 				Delete().
 				Where(
@@ -87,11 +132,13 @@ func (s *Service) Delete(
 					project.WorkspaceIDEQ(workspaceID),
 					project.SlugEQ(record.Slug),
 					project.UpdatedAtEQ(record.UpdatedAt),
-					project.ArchivedAtEQ(*record.ArchivedAt),
+					project.ArchivedAtEQ(
+						*record.ArchivedAt,
+					),
 				).
 				Exec(ctx)
 
-			if ent.IsConstraintError(err) {
+			if database.IsConstraintError(err) {
 				return fmt.Errorf(
 					"%w: database constraint violated",
 					ErrConflict,

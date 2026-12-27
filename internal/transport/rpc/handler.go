@@ -38,7 +38,31 @@ func (r *Router) handleRPC(
 		"project.update",
 		"project.archive",
 		"project.restore",
-		"project.delete":
+		"project.delete",
+		"environment.list",
+		"environment.get",
+		"environment.create",
+		"environment.update",
+		"environment.archive",
+		"environment.restore",
+		"environment.delete",
+		"target.providers",
+		"target.list",
+		"target.get",
+		"target.create",
+		"target.update",
+		"target.archive",
+		"target.restore",
+		"environment.bindTarget",
+		"environment.unbindTarget",
+		"secret.list",
+		"secret.get",
+		"secret.versions",
+		"secret.create",
+		"secret.updateValue",
+		"secret.disable",
+		"secret.enable",
+		"secret.delete":
 
 		method = event.Method
 	}
@@ -66,11 +90,21 @@ func (r *Router) handleRPC(
 		case errors.Is(err, centrifuge.ErrorMethodNotFound):
 			status = "method_not_found"
 
-		case errors.Is(err, errProjectNotFound):
+		case errors.Is(err, errProjectNotFound),
+			errors.Is(err, errEnvironmentNotFound),
+			errors.Is(err, errTargetNotFound),
+			errors.Is(err, errSecretNotFound):
 			status = "not_found"
 
-		case errors.Is(err, errProjectConflict):
+		case errors.Is(err, errProjectConflict),
+			errors.Is(err, errEnvironmentConflict),
+			errors.Is(err, errTargetConflict),
+			errors.Is(err, errSecretConflict):
 			status = "conflict"
+
+		case errors.Is(err, errSecretEncryptionUnavailable):
+			level = slog.LevelWarn
+			status = "encryption_unavailable"
 
 		case err != nil:
 			level = slog.LevelWarn
@@ -165,6 +199,138 @@ func (r *Router) handleRPC(
 		return r.deleteProject(
 			ctx,
 			userID,
+			event.Data,
+		)
+
+	case "environment.list":
+		return r.listEnvironments(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.get":
+		return r.getEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.create":
+		return r.createEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.update":
+		return r.updateEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.archive":
+		return r.setEnvironmentArchived(
+			ctx,
+			userID,
+			event.Data,
+			true,
+		)
+
+	case "environment.restore":
+		return r.setEnvironmentArchived(
+			ctx,
+			userID,
+			event.Data,
+			false,
+		)
+
+	case "environment.delete":
+		return r.deleteEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.providers":
+		return r.listTargetProviders(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.list":
+		return r.listTargets(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.get":
+		return r.getTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.create":
+		return r.createTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.update":
+		return r.updateTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.archive":
+		return r.setTargetArchived(
+			ctx,
+			userID,
+			event.Data,
+			true,
+		)
+
+	case "target.restore":
+		return r.setTargetArchived(
+			ctx,
+			userID,
+			event.Data,
+			false,
+		)
+
+	case "environment.bindTarget":
+		return r.bindEnvironmentTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.unbindTarget":
+		return r.unbindEnvironmentTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "secret.list",
+		"secret.get",
+		"secret.versions",
+		"secret.create",
+		"secret.updateValue",
+		"secret.disable",
+		"secret.enable",
+		"secret.delete":
+
+		return r.handleSecretRPC(
+			ctx,
+			userID,
+			method,
 			event.Data,
 		)
 

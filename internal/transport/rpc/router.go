@@ -5,7 +5,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
@@ -17,12 +20,32 @@ type workspaceEventPublisher interface {
 	) error
 }
 
+type secretEventPublisher interface {
+	PublishSecretChanged(
+		workspaceID uuid.UUID,
+	) error
+}
+
 type Router struct {
-	authService      *auth.Service
-	sessions         *scs.SessionManager
-	workspaceService *workspaces.Service
-	projectService   *projects.Service
-	publisher        workspaceEventPublisher
+	authService        *auth.Service
+	sessions           *scs.SessionManager
+	workspaceService   *workspaces.Service
+	projectService     *projects.Service
+	environmentService *environments.Service
+	targetService      *targets.Service
+	secretService      *secrets.Service
+	publisher          workspaceEventPublisher
+	secretPublisher    secretEventPublisher
+}
+
+type RouterOption func(*Router)
+
+func WithSecretService(
+	service *secrets.Service,
+) RouterOption {
+	return func(router *Router) {
+		router.secretService = service
+	}
 }
 
 func NewRouter(
@@ -30,11 +53,22 @@ func NewRouter(
 	sessions *scs.SessionManager,
 	workspaceService *workspaces.Service,
 	projectService *projects.Service,
+	environmentService *environments.Service,
+	targetService *targets.Service,
+	options ...RouterOption,
 ) *Router {
-	return &Router{
-		authService:      authService,
-		sessions:         sessions,
-		workspaceService: workspaceService,
-		projectService:   projectService,
+	router := &Router{
+		authService:        authService,
+		sessions:           sessions,
+		workspaceService:   workspaceService,
+		projectService:     projectService,
+		environmentService: environmentService,
+		targetService:      targetService,
 	}
+
+	for _, option := range options {
+		option(router)
+	}
+
+	return router
 }

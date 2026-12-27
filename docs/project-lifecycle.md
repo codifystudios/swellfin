@@ -12,7 +12,7 @@ Archival allows authorized workspace administrators to remove projects
 from active use while preserving their metadata and audit history.
 
 Permanent deletion is restricted to workspace owners and requires
-the project to be archived first.
+the project to be archived first and contain no environments or directly associated secrets.
 
 ## Lifecycle States
 
@@ -48,7 +48,8 @@ stateDiagram-v2
 
 Active projects cannot be deleted directly.
 
-Archived projects may be restored or permanently deleted.
+Archived projects may be restored or, if they contain no environments or
+directly associated secrets, permanently deleted.
 
 Deleted projects cannot be restored through application operations.
 
@@ -68,7 +69,10 @@ membership in the associated workspace.
 | Restore projects | Yes | Yes | No | No |
 | Permanently delete archived projects | Yes | No | No | No |
 
-Archived projects cannot be edited by any workspace role.
+Archived projects cannot be edited by any workspace role. All
+environment mutations also require an active parent project. Scoped secret
+metadata remains available to owners/admins, but application secret mutations
+require active parents.
 
 Authorization is enforced by the backend independently of frontend
 navigation, button visibility or cached workspace information.
@@ -84,11 +88,12 @@ Archiving a project:
 - Updates its modification timestamp.
 - Preserves its identifier, workspace, name, slug and description.
 - Removes it from the active project list.
-- Makes its metadata read-only.
+- Makes its metadata, contained environments and project/environment secret management read-only.
 - Records a `project.archived` audit event.
 - Publishes a `project.archived` workspace notification after commit.
 
-Archival does not remove the project from PostgreSQL.
+Archival does not remove the project from PostgreSQL and does not
+change the archival timestamps of its environments.
 
 Archiving an already archived project is an idempotent no-op.
 
@@ -104,6 +109,7 @@ Restoring a project:
 - Publishes a `project.restored` workspace notification after commit.
 
 Restoration preserves the original project identifier and metadata.
+Each environment retains its own archival state.
 
 Restoring an already active project is an idempotent no-op.
 
@@ -119,9 +125,27 @@ The following requirements must be satisfied:
 3. The project belongs to that workspace.
 4. The project is currently archived.
 5. The supplied confirmation slug exactly matches the project slug.
+6. The project contains no active or archived environments.
+7. The project contains no project-scoped secrets, including disabled secrets.
 
 The confirmation slug is case-sensitive and must not be normalized,
 trimmed or otherwise modified.
+
+The database enforces environment-to-project and secret-to-project
+foreign keys using `ON DELETE RESTRICT`. Backend dependency validation,
+parent row locks and database constraints prevent cascading deletion
+and protect against concurrent dependent resource creation.
+
+To remove a project with dependent resources, restore the project first.
+Restore any archived environments with secrets, disable and explicitly
+delete those environment secrets, then archive and delete each environment.
+Disable and explicitly delete all direct project secrets while the project
+is active. Finally archive and permanently delete the project. Only a
+workspace owner may permanently delete these resources. Existing audit
+records are retained. Workspace-scoped secrets are not deleted.
+
+See [Environment Lifecycle](environment-lifecycle.md) and
+[Secret Management](secret-management.md) for details.
 
 Successful deletion:
 
@@ -289,8 +313,8 @@ the previous project metadata.
 | `409` | Project lifecycle conflict or database constraint violation. |
 | `100` | Internal operation failure. |
 
-An active project cannot be permanently deleted and returns a
-conflict error.
+An active project or a project with remaining environments or directly
+associated secrets cannot be permanently deleted and returns a conflict error.
 
 A failed request returns no successful project mutation result.
 
@@ -320,7 +344,10 @@ modification timestamp and archival timestamp observed during
 the operation.
 
 This protects the deletion against concurrent changes between
-project validation and the database mutation.
+project validation and the database mutation. Project deletion locks
+the project row; dependent environment and secret mutations also
+coordinate through parent locks. Restrictive foreign keys prevent
+deletion of a referenced project.
 
 Concurrent deletion requests cannot both successfully remove the
 same project.
@@ -401,6 +428,9 @@ This includes:
 - Archived project lists.
 - Project detail queries.
 
+Project archival, restoration and deletion notifications also
+invalidate environment queries within the workspace.
+
 A deleted project is absent from subsequent project lists.
 
 A subsequent detail request for the deleted project returns a
@@ -432,13 +462,16 @@ Owners and administrators can archive or restore projects through
 confirmation dialogs.
 
 Archived project detail pages do not provide metadata editing
-controls.
+controls. Their environments remain visible but are read-only. Scoped
+secret management is visible only to owners/admins and becomes read-only
+when its parent is archived.
 
 Only workspace owners may access the permanent deletion dialog
 for an archived project.
 
 The deletion dialog requires explicit entry of the exact project
-slug and explains the irreversible nature of the operation.
+slug and explains the irreversible nature of the operation and
+the requirement to delete dependent environments and project secrets first.
 
 The editing and lifecycle confirmation dialogs detect observed
 changes to project metadata or lifecycle state and prevent
@@ -469,6 +502,8 @@ Integration coverage includes:
 - Role-based archival and restoration permissions.
 - Owner-only permanent deletion.
 - Rejection of active project deletion.
+- Rejection of project deletion with active or archived environments.
+- Rejection of project deletion with directly associated secrets, including disabled secrets.
 - Exact slug confirmation.
 - Workspace and project ownership boundaries.
 - Active and archived project list filtering.
@@ -511,17 +546,17 @@ go test -count=1 -v ./internal/transport/rpc \
 
 ## Future Considerations
 
-Application builds, deployments, environments and runtime workload
-management are not currently implemented.
+Environment management is implemented, but application builds,
+deployments and runtime workload management are not yet implemented.
 
-Project archival therefore does not currently stop workloads,
-remove containers or delete deployment resources.
+Project archival blocks changes to existing environments but does
+not currently stop workloads, remove containers or delete deployment
+resources.
 
-Permanent deletion currently removes only the existing project
-record and its metadata.
-
-The current data model does not yet contain project-owned
-deployment or runtime resources.
+Permanent project deletion requires that all environments and directly
+associated secrets have been removed explicitly. Secret storage is
+implemented, with immutable scope and separate deletion safeguards.
+The current data model does not yet contain deployment or runtime resources.
 
 Future project-dependent resources must introduce explicit
 dependency rules before they are connected to the project
@@ -534,5 +569,5 @@ Future resource schemas must enforce appropriate deletion
 constraints, supported by backend validation and integration tests.
 
 The platform must explicitly define how archival, restoration
-and permanent deletion interact with environments, deployments,
-secrets, build artifacts and running workloads.
+and permanent deletion interact with future deployments, secret usage,
+build artifacts and running workloads.

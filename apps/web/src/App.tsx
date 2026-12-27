@@ -1,6 +1,6 @@
 import { Authenticated, Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
-import { LayoutDashboardIcon, FolderIcon } from "lucide-react";
+import { LayoutDashboardIcon, FolderIcon, ServerIcon, KeyRoundIcon } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { AppLayout } from "@/components/app-layout";
@@ -11,6 +11,8 @@ import DashboardPage from "@/pages/dashboard";
 import LoginPage from "@/pages/login";
 import ProjectsPage from "@/pages/projects";
 import ProjectDetailsPage from "@/pages/projects/details";
+import SecretsPage from "@/pages/secrets";
+import TargetsPage from "@/pages/targets";
 import { authProvider } from "@/providers/auth-provider";
 import { RealtimeProvider } from "@/providers/realtime-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
@@ -31,6 +33,22 @@ const resources = [
     meta: {
       label: "Projects",
       icon: <FolderIcon />,
+    },
+  },
+  {
+    name: "targets",
+    list: "/targets",
+    meta: {
+      label: "Deployment Targets",
+      icon: <ServerIcon />,
+    },
+  },
+  {
+    name: "secrets",
+    list: "/secrets",
+    meta: {
+      label: "Secrets",
+      icon: <KeyRoundIcon />,
     },
   },
 ];
@@ -77,6 +95,8 @@ export default function App() {
             >
               <Route index element={<DashboardPage />} />
               <Route path="projects" element={<ProjectsPage />} />
+              <Route path="targets" element={<TargetsPage />} />
+              <Route path="secrets" element={<SecretsPage />} />
               <Route path="projects/:workspaceId/:id" element={<ProjectDetailsPage />} />
             </Route>
 

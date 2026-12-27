@@ -5,9 +5,17 @@ package ent
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -18,6 +26,66 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	agentFields := schema.Agent{}.Fields()
+	_ = agentFields
+	// agentDescProtocolVersion is the schema descriptor for protocol_version field.
+	agentDescProtocolVersion := agentFields[3].Descriptor()
+	// agent.ProtocolVersionValidator is a validator for the "protocol_version" field. It is called by the builders before save.
+	agent.ProtocolVersionValidator = func() func(int) error {
+		validators := agentDescProtocolVersion.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(protocol_version int) error {
+			for _, fn := range fns {
+				if err := fn(protocol_version); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// agentDescAgentVersion is the schema descriptor for agent_version field.
+	agentDescAgentVersion := agentFields[4].Descriptor()
+	// agent.DefaultAgentVersion holds the default value on creation for the agent_version field.
+	agent.DefaultAgentVersion = agentDescAgentVersion.Default.(string)
+	// agent.AgentVersionValidator is a validator for the "agent_version" field. It is called by the builders before save.
+	agent.AgentVersionValidator = agentDescAgentVersion.Validators[0].(func(string) error)
+	// agentDescCreatedAt is the schema descriptor for created_at field.
+	agentDescCreatedAt := agentFields[7].Descriptor()
+	// agent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agent.DefaultCreatedAt = agentDescCreatedAt.Default.(func() time.Time)
+	// agentDescUpdatedAt is the schema descriptor for updated_at field.
+	agentDescUpdatedAt := agentFields[8].Descriptor()
+	// agent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	agent.DefaultUpdatedAt = agentDescUpdatedAt.Default.(func() time.Time)
+	// agent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	agent.UpdateDefaultUpdatedAt = agentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// agentDescID is the schema descriptor for id field.
+	agentDescID := agentFields[0].Descriptor()
+	// agent.DefaultID holds the default value on creation for the id field.
+	agent.DefaultID = agentDescID.Default.(func() uuid.UUID)
+	agentcredentialFields := schema.AgentCredential{}.Fields()
+	_ = agentcredentialFields
+	// agentcredentialDescCreatedAt is the schema descriptor for created_at field.
+	agentcredentialDescCreatedAt := agentcredentialFields[9].Descriptor()
+	// agentcredential.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentcredential.DefaultCreatedAt = agentcredentialDescCreatedAt.Default.(func() time.Time)
+	// agentcredentialDescID is the schema descriptor for id field.
+	agentcredentialDescID := agentcredentialFields[0].Descriptor()
+	// agentcredential.DefaultID holds the default value on creation for the id field.
+	agentcredential.DefaultID = agentcredentialDescID.Default.(func() uuid.UUID)
+	agentenrollmenttokenFields := schema.AgentEnrollmentToken{}.Fields()
+	_ = agentenrollmenttokenFields
+	// agentenrollmenttokenDescCreatedAt is the schema descriptor for created_at field.
+	agentenrollmenttokenDescCreatedAt := agentenrollmenttokenFields[4].Descriptor()
+	// agentenrollmenttoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentenrollmenttoken.DefaultCreatedAt = agentenrollmenttokenDescCreatedAt.Default.(func() time.Time)
+	// agentenrollmenttokenDescID is the schema descriptor for id field.
+	agentenrollmenttokenDescID := agentenrollmenttokenFields[0].Descriptor()
+	// agentenrollmenttoken.DefaultID holds the default value on creation for the id field.
+	agentenrollmenttoken.DefaultID = agentenrollmenttokenDescID.Default.(func() uuid.UUID)
 	auditeventFields := schema.AuditEvent{}.Fields()
 	_ = auditeventFields
 	// auditeventDescAction is the schema descriptor for action field.
@@ -64,6 +132,198 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.DefaultID holds the default value on creation for the id field.
 	auditevent.DefaultID = auditeventDescID.Default.(func() uuid.UUID)
+	deploymenttargetFields := schema.DeploymentTarget{}.Fields()
+	_ = deploymenttargetFields
+	// deploymenttargetDescName is the schema descriptor for name field.
+	deploymenttargetDescName := deploymenttargetFields[2].Descriptor()
+	// deploymenttarget.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	deploymenttarget.NameValidator = func() func(string) error {
+		validators := deploymenttargetDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// deploymenttargetDescSlug is the schema descriptor for slug field.
+	deploymenttargetDescSlug := deploymenttargetFields[3].Descriptor()
+	// deploymenttarget.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	deploymenttarget.SlugValidator = func() func(string) error {
+		validators := deploymenttargetDescSlug.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slug string) error {
+			for _, fn := range fns {
+				if err := fn(slug); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// deploymenttargetDescDescription is the schema descriptor for description field.
+	deploymenttargetDescDescription := deploymenttargetFields[4].Descriptor()
+	// deploymenttarget.DefaultDescription holds the default value on creation for the description field.
+	deploymenttarget.DefaultDescription = deploymenttargetDescDescription.Default.(string)
+	// deploymenttarget.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	deploymenttarget.DescriptionValidator = deploymenttargetDescDescription.Validators[0].(func(string) error)
+	// deploymenttargetDescCreatedAt is the schema descriptor for created_at field.
+	deploymenttargetDescCreatedAt := deploymenttargetFields[6].Descriptor()
+	// deploymenttarget.DefaultCreatedAt holds the default value on creation for the created_at field.
+	deploymenttarget.DefaultCreatedAt = deploymenttargetDescCreatedAt.Default.(func() time.Time)
+	// deploymenttargetDescUpdatedAt is the schema descriptor for updated_at field.
+	deploymenttargetDescUpdatedAt := deploymenttargetFields[7].Descriptor()
+	// deploymenttarget.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	deploymenttarget.DefaultUpdatedAt = deploymenttargetDescUpdatedAt.Default.(func() time.Time)
+	// deploymenttarget.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	deploymenttarget.UpdateDefaultUpdatedAt = deploymenttargetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// deploymenttargetDescID is the schema descriptor for id field.
+	deploymenttargetDescID := deploymenttargetFields[0].Descriptor()
+	// deploymenttarget.DefaultID holds the default value on creation for the id field.
+	deploymenttarget.DefaultID = deploymenttargetDescID.Default.(func() uuid.UUID)
+	environmentFields := schema.Environment{}.Fields()
+	_ = environmentFields
+	// environmentDescName is the schema descriptor for name field.
+	environmentDescName := environmentFields[3].Descriptor()
+	// environment.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	environment.NameValidator = func() func(string) error {
+		validators := environmentDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// environmentDescSlug is the schema descriptor for slug field.
+	environmentDescSlug := environmentFields[4].Descriptor()
+	// environment.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	environment.SlugValidator = func() func(string) error {
+		validators := environmentDescSlug.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slug string) error {
+			for _, fn := range fns {
+				if err := fn(slug); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// environmentDescDescription is the schema descriptor for description field.
+	environmentDescDescription := environmentFields[5].Descriptor()
+	// environment.DefaultDescription holds the default value on creation for the description field.
+	environment.DefaultDescription = environmentDescDescription.Default.(string)
+	// environment.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	environment.DescriptionValidator = environmentDescDescription.Validators[0].(func(string) error)
+	// environmentDescCreatedAt is the schema descriptor for created_at field.
+	environmentDescCreatedAt := environmentFields[6].Descriptor()
+	// environment.DefaultCreatedAt holds the default value on creation for the created_at field.
+	environment.DefaultCreatedAt = environmentDescCreatedAt.Default.(func() time.Time)
+	// environmentDescUpdatedAt is the schema descriptor for updated_at field.
+	environmentDescUpdatedAt := environmentFields[7].Descriptor()
+	// environment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	environment.DefaultUpdatedAt = environmentDescUpdatedAt.Default.(func() time.Time)
+	// environment.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	environment.UpdateDefaultUpdatedAt = environmentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// environmentDescID is the schema descriptor for id field.
+	environmentDescID := environmentFields[0].Descriptor()
+	// environment.DefaultID holds the default value on creation for the id field.
+	environment.DefaultID = environmentDescID.Default.(func() uuid.UUID)
+	operationFields := schema.Operation{}.Fields()
+	_ = operationFields
+	// operationDescKind is the schema descriptor for kind field.
+	operationDescKind := operationFields[3].Descriptor()
+	// operation.KindValidator is a validator for the "kind" field. It is called by the builders before save.
+	operation.KindValidator = func() func(string) error {
+		validators := operationDescKind.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(kind string) error {
+			for _, fn := range fns {
+				if err := fn(kind); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// operationDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	operationDescIdempotencyKey := operationFields[4].Descriptor()
+	// operation.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	operation.IdempotencyKeyValidator = func() func(string) error {
+		validators := operationDescIdempotencyKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(idempotency_key string) error {
+			for _, fn := range fns {
+				if err := fn(idempotency_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// operationDescRiverJobID is the schema descriptor for river_job_id field.
+	operationDescRiverJobID := operationFields[6].Descriptor()
+	// operation.RiverJobIDValidator is a validator for the "river_job_id" field. It is called by the builders before save.
+	operation.RiverJobIDValidator = operationDescRiverJobID.Validators[0].(func(int64) error)
+	// operationDescAttemptCount is the schema descriptor for attempt_count field.
+	operationDescAttemptCount := operationFields[7].Descriptor()
+	// operation.DefaultAttemptCount holds the default value on creation for the attempt_count field.
+	operation.DefaultAttemptCount = operationDescAttemptCount.Default.(int)
+	// operation.AttemptCountValidator is a validator for the "attempt_count" field. It is called by the builders before save.
+	operation.AttemptCountValidator = operationDescAttemptCount.Validators[0].(func(int) error)
+	// operationDescMaxAttempts is the schema descriptor for max_attempts field.
+	operationDescMaxAttempts := operationFields[8].Descriptor()
+	// operation.MaxAttemptsValidator is a validator for the "max_attempts" field. It is called by the builders before save.
+	operation.MaxAttemptsValidator = operationDescMaxAttempts.Validators[0].(func(int) error)
+	// operationDescTimeoutSeconds is the schema descriptor for timeout_seconds field.
+	operationDescTimeoutSeconds := operationFields[9].Descriptor()
+	// operation.TimeoutSecondsValidator is a validator for the "timeout_seconds" field. It is called by the builders before save.
+	operation.TimeoutSecondsValidator = operationDescTimeoutSeconds.Validators[0].(func(int) error)
+	// operationDescErrorCode is the schema descriptor for error_code field.
+	operationDescErrorCode := operationFields[11].Descriptor()
+	// operation.DefaultErrorCode holds the default value on creation for the error_code field.
+	operation.DefaultErrorCode = operationDescErrorCode.Default.(string)
+	// operation.ErrorCodeValidator is a validator for the "error_code" field. It is called by the builders before save.
+	operation.ErrorCodeValidator = operationDescErrorCode.Validators[0].(func(string) error)
+	// operationDescCreatedAt is the schema descriptor for created_at field.
+	operationDescCreatedAt := operationFields[12].Descriptor()
+	// operation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	operation.DefaultCreatedAt = operationDescCreatedAt.Default.(func() time.Time)
+	// operationDescUpdatedAt is the schema descriptor for updated_at field.
+	operationDescUpdatedAt := operationFields[13].Descriptor()
+	// operation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	operation.DefaultUpdatedAt = operationDescUpdatedAt.Default.(func() time.Time)
+	// operation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	operation.UpdateDefaultUpdatedAt = operationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// operationDescID is the schema descriptor for id field.
+	operationDescID := operationFields[0].Descriptor()
+	// operation.DefaultID holds the default value on creation for the id field.
+	operation.DefaultID = operationDescID.Default.(func() uuid.UUID)
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescName is the schema descriptor for name field.
@@ -122,6 +382,117 @@ func init() {
 	projectDescID := projectFields[0].Descriptor()
 	// project.DefaultID holds the default value on creation for the id field.
 	project.DefaultID = projectDescID.Default.(func() uuid.UUID)
+	secretFields := schema.Secret{}.Fields()
+	_ = secretFields
+	// secretDescName is the schema descriptor for name field.
+	secretDescName := secretFields[4].Descriptor()
+	// secret.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	secret.NameValidator = func() func(string) error {
+		validators := secretDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+			validators[2].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretDescCreatedAt is the schema descriptor for created_at field.
+	secretDescCreatedAt := secretFields[5].Descriptor()
+	// secret.DefaultCreatedAt holds the default value on creation for the created_at field.
+	secret.DefaultCreatedAt = secretDescCreatedAt.Default.(func() time.Time)
+	// secretDescUpdatedAt is the schema descriptor for updated_at field.
+	secretDescUpdatedAt := secretFields[6].Descriptor()
+	// secret.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	secret.DefaultUpdatedAt = secretDescUpdatedAt.Default.(func() time.Time)
+	// secret.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	secret.UpdateDefaultUpdatedAt = secretDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// secretDescID is the schema descriptor for id field.
+	secretDescID := secretFields[0].Descriptor()
+	// secret.DefaultID holds the default value on creation for the id field.
+	secret.DefaultID = secretDescID.Default.(func() uuid.UUID)
+	secretversionFields := schema.SecretVersion{}.Fields()
+	_ = secretversionFields
+	// secretversionDescVersion is the schema descriptor for version field.
+	secretversionDescVersion := secretversionFields[2].Descriptor()
+	// secretversion.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	secretversion.VersionValidator = secretversionDescVersion.Validators[0].(func(int64) error)
+	// secretversionDescFormatVersion is the schema descriptor for format_version field.
+	secretversionDescFormatVersion := secretversionFields[3].Descriptor()
+	// secretversion.FormatVersionValidator is a validator for the "format_version" field. It is called by the builders before save.
+	secretversion.FormatVersionValidator = secretversionDescFormatVersion.Validators[0].(func(int) error)
+	// secretversionDescAlgorithm is the schema descriptor for algorithm field.
+	secretversionDescAlgorithm := secretversionFields[4].Descriptor()
+	// secretversion.AlgorithmValidator is a validator for the "algorithm" field. It is called by the builders before save.
+	secretversion.AlgorithmValidator = func() func(string) error {
+		validators := secretversionDescAlgorithm.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(algorithm string) error {
+			for _, fn := range fns {
+				if err := fn(algorithm); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyProvider is the schema descriptor for key_provider field.
+	secretversionDescKeyProvider := secretversionFields[6].Descriptor()
+	// secretversion.KeyProviderValidator is a validator for the "key_provider" field. It is called by the builders before save.
+	secretversion.KeyProviderValidator = func() func(string) error {
+		validators := secretversionDescKeyProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key_provider string) error {
+			for _, fn := range fns {
+				if err := fn(key_provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyID is the schema descriptor for key_id field.
+	secretversionDescKeyID := secretversionFields[7].Descriptor()
+	// secretversion.KeyIDValidator is a validator for the "key_id" field. It is called by the builders before save.
+	secretversion.KeyIDValidator = func() func(string) error {
+		validators := secretversionDescKeyID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key_id string) error {
+			for _, fn := range fns {
+				if err := fn(key_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyVersion is the schema descriptor for key_version field.
+	secretversionDescKeyVersion := secretversionFields[8].Descriptor()
+	// secretversion.KeyVersionValidator is a validator for the "key_version" field. It is called by the builders before save.
+	secretversion.KeyVersionValidator = secretversionDescKeyVersion.Validators[0].(func(int64) error)
+	// secretversionDescCreatedAt is the schema descriptor for created_at field.
+	secretversionDescCreatedAt := secretversionFields[10].Descriptor()
+	// secretversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	secretversion.DefaultCreatedAt = secretversionDescCreatedAt.Default.(func() time.Time)
+	// secretversionDescID is the schema descriptor for id field.
+	secretversionDescID := secretversionFields[0].Descriptor()
+	// secretversion.DefaultID holds the default value on creation for the id field.
+	secretversion.DefaultID = secretversionDescID.Default.(func() uuid.UUID)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescEmail is the schema descriptor for email field.

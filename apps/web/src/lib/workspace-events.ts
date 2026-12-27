@@ -3,7 +3,18 @@ export type WorkspaceEventType =
   | "project.updated"
   | "project.archived"
   | "project.restored"
-  | "project.deleted";
+  | "project.deleted"
+  | "environment.created"
+  | "environment.updated"
+  | "environment.archived"
+  | "environment.restored"
+  | "environment.deleted"
+  | "target.created"
+  | "target.updated"
+  | "target.archived"
+  | "target.restored"
+  | "environment.target.bound"
+  | "environment.target.unbound";
 
 export type WorkspaceEvent = {
   type: WorkspaceEventType;
@@ -22,6 +33,17 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
       value.type === "project.updated" ||
       value.type === "project.archived" ||
       value.type === "project.restored" ||
-      value.type === "project.deleted")
+      value.type === "project.deleted" ||
+      value.type === "environment.created" ||
+      value.type === "environment.updated" ||
+      value.type === "environment.archived" ||
+      value.type === "environment.restored" ||
+      value.type === "environment.deleted" ||
+      value.type === "target.created" ||
+      value.type === "target.updated" ||
+      value.type === "target.archived" ||
+      value.type === "target.restored" ||
+      value.type === "environment.target.bound" ||
+      value.type === "environment.target.unbound")
   );
 }

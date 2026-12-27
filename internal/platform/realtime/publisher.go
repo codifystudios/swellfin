@@ -17,6 +17,20 @@ const (
 	EventProjectArchived WorkspaceEventType = "project.archived"
 	EventProjectRestored WorkspaceEventType = "project.restored"
 	EventProjectDeleted  WorkspaceEventType = "project.deleted"
+
+	EventEnvironmentCreated  WorkspaceEventType = "environment.created"
+	EventEnvironmentUpdated  WorkspaceEventType = "environment.updated"
+	EventEnvironmentArchived WorkspaceEventType = "environment.archived"
+	EventEnvironmentRestored WorkspaceEventType = "environment.restored"
+	EventEnvironmentDeleted  WorkspaceEventType = "environment.deleted"
+
+	EventTargetCreated  WorkspaceEventType = "target.created"
+	EventTargetUpdated  WorkspaceEventType = "target.updated"
+	EventTargetArchived WorkspaceEventType = "target.archived"
+	EventTargetRestored WorkspaceEventType = "target.restored"
+
+	EventEnvironmentTargetBound   WorkspaceEventType = "environment.target.bound"
+	EventEnvironmentTargetUnbound WorkspaceEventType = "environment.target.unbound"
 )
 
 var ErrUnsupportedWorkspaceEvent = errors.New(
@@ -50,7 +64,18 @@ func (p *Publisher) PublishWorkspaceEvent(
 		EventProjectUpdated,
 		EventProjectArchived,
 		EventProjectRestored,
-		EventProjectDeleted:
+		EventProjectDeleted,
+		EventEnvironmentCreated,
+		EventEnvironmentUpdated,
+		EventEnvironmentArchived,
+		EventEnvironmentRestored,
+		EventEnvironmentDeleted,
+		EventTargetCreated,
+		EventTargetUpdated,
+		EventTargetArchived,
+		EventTargetRestored,
+		EventEnvironmentTargetBound,
+		EventEnvironmentTargetUnbound:
 
 	default:
 		return ErrUnsupportedWorkspaceEvent

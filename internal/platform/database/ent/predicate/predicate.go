@@ -6,11 +6,35 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Agent is the predicate function for agent builders.
+type Agent func(*sql.Selector)
+
+// AgentCredential is the predicate function for agentcredential builders.
+type AgentCredential func(*sql.Selector)
+
+// AgentEnrollmentToken is the predicate function for agentenrollmenttoken builders.
+type AgentEnrollmentToken func(*sql.Selector)
+
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
+// DeploymentTarget is the predicate function for deploymenttarget builders.
+type DeploymentTarget func(*sql.Selector)
+
+// Environment is the predicate function for environment builders.
+type Environment func(*sql.Selector)
+
+// Operation is the predicate function for operation builders.
+type Operation func(*sql.Selector)
+
 // Project is the predicate function for project builders.
 type Project func(*sql.Selector)
+
+// Secret is the predicate function for secret builders.
+type Secret func(*sql.Selector)
+
+// SecretVersion is the predicate function for secretversion builders.
+type SecretVersion func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
