@@ -16,7 +16,6 @@ lines 1066 internal/modules/projects/delete_test.go
 lines 1200 internal/modules/projects/lifecycle_test.go
 lines 514 internal/modules/projects/service_test.go
 lines 840 internal/modules/projects/update_test.go
-files 12 internal/modules/secrets
 lines 624 internal/modules/secrets/fixture_test.go
 lines 749 internal/modules/secrets/mutation_test.go
 lines 631 internal/modules/secrets/rewrap_test.go
