@@ -211,7 +211,14 @@ func mapServiceError(err error) *httpFailure {
 			code:   protocol.TransportErrorRotationPending,
 		}
 
-	case errors.Is(err, agents.ErrAgentAlreadyEnrolled):
+	case errors.Is(err, agents.ErrCommandNotFound):
+		return &httpFailure{
+			status: http.StatusNotFound,
+			code:   protocol.TransportErrorNotFound,
+		}
+
+	case errors.Is(err, agents.ErrAgentAlreadyEnrolled),
+		errors.Is(err, agents.ErrCommandConflict):
 		return &httpFailure{
 			status: http.StatusConflict,
 			code:   protocol.TransportErrorConflict,

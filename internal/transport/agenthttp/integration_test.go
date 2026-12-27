@@ -20,6 +20,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -179,6 +180,21 @@ func cleanupAgentHTTPFixture(
 		name string
 		run  func() error
 	}{
+		{
+			"commands",
+			func() error {
+				_, err := client.AgentCommand.
+					Delete().
+					Where(
+						agentcommand.HasAgentWith(
+							agent.TargetIDEQ(f.targetID),
+						),
+					).
+					Exec(ctx)
+
+				return err
+			},
+		},
 		{
 			"credentials",
 			func() error {

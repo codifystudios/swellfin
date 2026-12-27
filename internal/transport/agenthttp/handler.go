@@ -44,6 +44,18 @@ type AgentService interface {
 		*tls.ConnectionState,
 		protocol.RotateCredentialRequest,
 	) (protocol.RotateCredentialResponse, error)
+
+	Poll(
+		context.Context,
+		*tls.ConnectionState,
+		protocol.PollRequest,
+	) (protocol.PollResponse, error)
+
+	SubmitCommandResult(
+		context.Context,
+		*tls.ConnectionState,
+		protocol.CommandResultRequest,
+	) (protocol.CommandResultResponse, error)
 }
 
 type Handler struct {
@@ -110,7 +122,9 @@ func (h *Handler) ServeHTTP(
 	case protocol.EnrollmentPath,
 		protocol.HelloPath,
 		protocol.HeartbeatPath,
-		protocol.RotateCredentialPath:
+		protocol.RotateCredentialPath,
+		protocol.PollPath,
+		protocol.CommandResultPath:
 		// Supported routes.
 
 	default:
@@ -171,6 +185,20 @@ func (h *Handler) ServeHTTP(
 			w,
 			r,
 			h.service.RotateCredential,
+		)
+
+	case protocol.PollPath:
+		handleAuthenticatedRequest(
+			w,
+			r,
+			h.service.Poll,
+		)
+
+	case protocol.CommandResultPath:
+		handleAuthenticatedRequest(
+			w,
+			r,
+			h.service.SubmitCommandResult,
 		)
 	}
 }
