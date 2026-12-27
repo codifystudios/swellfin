@@ -54,6 +54,11 @@ tasks:
       - '@group(backend)'
       - '.golangci.yaml'
 
+  check-size:
+    command: 'bash scripts/check-size.sh'
+    options:
+      cache: false
+
   format:
     command: 'go fmt ./...'
     inputs:

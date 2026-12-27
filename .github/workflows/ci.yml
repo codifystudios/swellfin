@@ -100,6 +100,9 @@ jobs:
           version: v2.16.0
           install-only: true
 
+      - name: Check size limits
+        run: moon run backend:check-size
+
       - name: Lint backend
         run: moon run backend:lint
 
