@@ -302,7 +302,7 @@ go test -count=1 -v \
   ./internal/platform/database \
   ./internal/platform/jobs \
   ./internal/modules/operations \
-  ./internal/bootstrap
+  ./internal/app
 ```
 
 Run concurrency-sensitive tests with the race detector:
@@ -312,7 +312,7 @@ go test -race -count=1 -v \
   ./internal/platform/database \
   ./internal/platform/jobs \
   ./internal/modules/operations \
-  ./internal/bootstrap
+  ./internal/app
 ```
 
 Tests cover transactional enqueueing, rollback, authorization, duplicate

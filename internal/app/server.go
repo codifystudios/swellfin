@@ -1,4 +1,4 @@
-package bootstrap
+package app
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/config"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
@@ -17,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
+	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/session"

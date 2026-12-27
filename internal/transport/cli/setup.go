@@ -11,8 +11,8 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/codify-studios/swellfin/internal/config"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 )
 

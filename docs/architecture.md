@@ -59,10 +59,10 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 
 | For | Today | Planned |
 | --- | --- | --- |
-| Wiring | by hand in `internal/bootstrap` | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Wiring | by hand in `internal/app` | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | API | Centrifuge RPC; HTTP for authentication and health | Huma and OpenAPI for business functions ([#66](https://github.com/codifystudios/swellfin/issues/66)) |
 | Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
-| Layout | `internal/bootstrap`, `internal/config`, `internal/transport` | `internal/app`, `internal/platform/config`, handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 
 ## 3. Resource model and authorization
