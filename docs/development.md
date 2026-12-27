@@ -13,14 +13,14 @@ The repository's [`.prototools`](../.prototools) file is the source of truth for
 | pnpm | 12.30.1 |
 | Moon | 2.6.6 |
 
-The CI workflow also uses Atlas v1.4.0. Install Atlas and Docker with a Compose version supporting `up --wait`. PostgreSQL and Valkey are provided by the repository's Compose configuration; no standalone host installations of these services are required.
+The CI workflow also uses Atlas v1.4.0 and golangci-lint v2.16.0. Install Atlas, golangci-lint and Docker with a Compose version supporting `up --wait`. PostgreSQL and Valkey are provided by the repository's Compose configuration; no standalone host installations of these services are required.
 
 If using proto, install the configured toolchain from the repository root with `proto install`. An equivalent local version manager is fine if it supplies the same versions.
 
 ## Clone and install dependencies
 
 ```bash
-git clone https://github.com/codify-studios/swellfin.git
+git clone https://github.com/codifystudios/swellfin.git
 cd swellfin
 
 go mod download
@@ -189,6 +189,7 @@ Run backend formatting, linting and tests:
 ```bash
 moon run backend:format
 moon run backend:lint
+moon run backend:check-size
 moon run backend:test
 ```
 

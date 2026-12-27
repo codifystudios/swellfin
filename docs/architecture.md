@@ -53,6 +53,19 @@ remote shell sessions. Runtime adapters necessarily speak runtime-specific
 APIs; the source build infrastructure must remain independent of Docker
 Engine and Podman.
 
+### Stack
+
+New code follows the [style guide](style-guide.md). Today and planned differ here:
+
+| For | Today | Planned |
+| --- | --- | --- |
+| Wiring | by hand in `internal/bootstrap` | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| API | Centrifuge RPC; HTTP for authentication and health | Huma and OpenAPI for business functions ([#66](https://github.com/codifystudios/swellfin/issues/66)) |
+| Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Layout | `internal/bootstrap`, `internal/config`, `internal/transport` | `internal/app`, `internal/platform/config`, handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Agent cryptography | Ed25519, X25519MLKEM768 with X25519 fallback | ML-DSA-65, X25519MLKEM768 only ([#64](https://github.com/codifystudios/swellfin/issues/64)) |
+
 ## 3. Resource model and authorization
 
 Workspaces own deployment target records and scoped secret records. Projects own environments. Secrets have an immutable workspace, direct project or environment scope; each value version has an independent encrypted envelope.
@@ -256,7 +269,8 @@ redaction and backpressure. Audit events remain separate from telemetry.
 7. Kubernetes, Flux, CNB, external providers and stronger isolation as later milestones.
 
 Complete remaining membership/administration audit work (#3) before public
-release. Every schema change uses Ent/Atlas versioned migrations. All
+release. Every schema change uses versioned Atlas migrations, generated from Ent
+until [#65](https://github.com/codifystudios/swellfin/issues/65) replaces it. All
 automated application tests are in Go; frontend quality uses existing
 format/lint/build checks. Validate real providers under integration tests
 with isolated resources. Release requirements include backup/restore,
