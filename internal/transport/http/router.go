@@ -14,6 +14,7 @@ func NewRouter(
 	ready func(context.Context) error,
 	websocket http.Handler,
 	authHandler http.Handler,
+	apiHandler http.Handler,
 ) http.Handler {
 	router := chi.NewRouter()
 
@@ -54,6 +55,13 @@ func NewRouter(
 
 	// Authentication
 	router.Mount("/api/auth", authHandler)
+
+	// HTTP API and its OpenAPI document
+	if apiHandler != nil {
+		router.Handle("/api/v1/*", apiHandler)
+		router.Handle("/api/openapi.json", apiHandler)
+		router.Handle("/api/openapi.yaml", apiHandler)
+	}
 
 	// Centrifuge
 	router.Method(http.MethodGet, "/ws", websocket)

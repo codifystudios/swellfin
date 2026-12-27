@@ -163,7 +163,7 @@ func (f *authFixture) setAuditRecorder(
 			f.service,
 			f.sessions,
 			recorder,
-		),
+		), nil,
 	)
 }
 

@@ -171,7 +171,7 @@ func newDistributedTestNode(
 		router.Authenticate(
 			realtimeService.Handler(),
 		),
-		authHandler,
+		authHandler, nil,
 	)
 
 	server := httptest.NewServer(handler)
