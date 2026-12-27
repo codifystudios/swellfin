@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
+	// AgentCommand is the client for interacting with the AgentCommand builders.
+	AgentCommand *AgentCommandClient
 	// AgentCredential is the client for interacting with the AgentCredential builders.
 	AgentCredential *AgentCredentialClient
 	// AgentEnrollmentToken is the client for interacting with the AgentEnrollmentToken builders.
@@ -170,6 +172,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Agent = NewAgentClient(tx.config)
+	tx.AgentCommand = NewAgentCommandClient(tx.config)
 	tx.AgentCredential = NewAgentCredentialClient(tx.config)
 	tx.AgentEnrollmentToken = NewAgentEnrollmentTokenClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)

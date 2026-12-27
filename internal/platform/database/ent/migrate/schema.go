@@ -56,6 +56,73 @@ var (
 			},
 		},
 	}
+	// AgentCommandsColumns holds the columns for the "agent_commands" table.
+	AgentCommandsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "requested_by", Type: field.TypeUUID},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"noop"}},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "leased", "succeeded", "failed", "expired", "canceled"}, Default: "queued"},
+		{Name: "attempt_count", Type: field.TypeInt, Default: 0},
+		{Name: "max_attempts", Type: field.TypeInt, Default: 3},
+		{Name: "delivery_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "delivery_session_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "error_code", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "agent_id", Type: field.TypeUUID},
+	}
+	// AgentCommandsTable holds the schema information for the "agent_commands" table.
+	AgentCommandsTable = &schema.Table{
+		Name:       "agent_commands",
+		Columns:    AgentCommandsColumns,
+		PrimaryKey: []*schema.Column{AgentCommandsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_commands_agents_commands",
+				Columns:    []*schema.Column{AgentCommandsColumns[14]},
+				RefColumns: []*schema.Column{AgentsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentcommand_agent_id_state_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCommandsColumns[14], AgentCommandsColumns[3], AgentCommandsColumns[10], AgentCommandsColumns[0]},
+			},
+			{
+				Name:    "agentcommand_agent_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCommandsColumns[14], AgentCommandsColumns[10]},
+			},
+			{
+				Name:    "agentcommand_agent_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCommandsColumns[14]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state = 'leased'",
+				},
+			},
+			{
+				Name:    "agentcommand_delivery_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCommandsColumns[6]},
+			},
+			{
+				Name:    "agentcommand_state_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCommandsColumns[3], AgentCommandsColumns[12]},
+			},
+			{
+				Name:    "agentcommand_state_lease_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCommandsColumns[3], AgentCommandsColumns[8]},
+			},
+		},
+	}
 	// AgentCredentialsColumns holds the columns for the "agent_credentials" table.
 	AgentCredentialsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -539,6 +606,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AgentsTable,
+		AgentCommandsTable,
 		AgentCredentialsTable,
 		AgentEnrollmentTokensTable,
 		AuditEventsTable,
@@ -561,6 +629,21 @@ func init() {
 		"agent_protocol_version_range": "\n\t\t\t\t\tprotocol_version IS NULL OR\n\t\t\t\t\tprotocol_version BETWEEN 1 AND 65535\n\t\t\t\t",
 		"agent_revoked_session":        "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\tsession_id IS NULL\n\t\t\t\t",
 		"agent_session_consistency":    "\n\t\t\t\t\t(\n\t\t\t\t\t\tsession_id IS NULL AND\n\t\t\t\t\t\tprotocol_version IS NULL AND\n\t\t\t\t\t\tsession_started_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tsession_id IS NOT NULL AND\n\t\t\t\t\t\tprotocol_version IS NOT NULL AND\n\t\t\t\t\t\tsession_started_at IS NOT NULL AND\n\t\t\t\t\t\tlast_seen_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+	}
+	AgentCommandsTable.ForeignKeys[0].RefTable = AgentsTable
+	AgentCommandsTable.Annotation = &entsql.Annotation{
+		Table: "agent_commands",
+	}
+	AgentCommandsTable.Annotation.Checks = map[string]string{
+		"agent_command_attempt_bounds":       "\n                    max_attempts BETWEEN 1 AND 5\n                    AND attempt_count BETWEEN 0 AND max_attempts\n                ",
+		"agent_command_delivery_consistency": "\n                    (\n                        attempt_count = 0\n                        AND delivery_id IS NULL\n                        AND delivery_session_id IS NULL\n                        AND lease_expires_at IS NULL\n                    )\n                    OR\n                    (\n                        attempt_count > 0\n                        AND delivery_id IS NOT NULL\n                        AND delivery_session_id IS NOT NULL\n                        AND lease_expires_at IS NOT NULL\n                    )\n                ",
+		"agent_command_delivery_state":       "\n                    (\n                        state = 'queued'\n                        AND attempt_count = 0\n                    )\n                    OR\n                    (\n                        state IN ('leased', 'succeeded', 'failed')\n                        AND attempt_count > 0\n                    )\n                    OR\n                    state IN ('expired', 'canceled')\n                ",
+		"agent_command_error_consistency":    "\n                    (\n                        state IN ('queued', 'leased', 'succeeded')\n                        AND error_code = ''\n                    )\n                    OR\n                    (\n                        state = 'failed'\n                        AND error_code IN (\n                            'execution_failed',\n                            'unsupported_command',\n                            'command_expired',\n                            'delivery_exhausted'\n                        )\n                    )\n                    OR\n                    (\n                        state = 'expired'\n                        AND error_code = 'command_expired'\n                    )\n                    OR\n                    (\n                        state = 'canceled'\n                        AND error_code = 'agent_revoked'\n                    )\n                ",
+		"agent_command_expiration":           "\n                    expires_at > created_at\n                    AND expires_at <= created_at + INTERVAL '15 minutes'\n                ",
+		"agent_command_finished_at":          "\n                    (\n                        state IN (\n                            'succeeded',\n                            'failed',\n                            'expired',\n                            'canceled'\n                        )\n                        AND finished_at IS NOT NULL\n                        AND finished_at >= created_at\n                    )\n                    OR\n                    (\n                        state IN ('queued', 'leased')\n                        AND finished_at IS NULL\n                    )\n                ",
+		"agent_command_kind_valid":           "\n                    kind IN ('noop')\n                ",
+		"agent_command_lease_bounds":         "\n                    lease_expires_at IS NULL\n                    OR\n                    (\n                        lease_expires_at > created_at\n                        AND lease_expires_at <= expires_at\n                    )\n                ",
+		"agent_command_state_valid":          "\n                    state IN (\n                        'queued',\n                        'leased',\n                        'succeeded',\n                        'failed',\n                        'expired',\n                        'canceled'\n                    )\n                ",
 	}
 	AgentCredentialsTable.ForeignKeys[0].RefTable = AgentsTable
 	AgentCredentialsTable.Annotation = &entsql.Annotation{}

@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
@@ -29,6 +30,7 @@ type AgentQuery struct {
 	predicates      []predicate.Agent
 	withTarget      *DeploymentTargetQuery
 	withCredentials *AgentCredentialQuery
+	withCommands    *AgentCommandQuery
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -103,6 +105,28 @@ func (_q *AgentQuery) QueryCredentials() *AgentCredentialQuery {
 			sqlgraph.From(agent.Table, agent.FieldID, selector),
 			sqlgraph.To(agentcredential.Table, agentcredential.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, agent.CredentialsTable, agent.CredentialsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCommands chains the current query on the "commands" edge.
+func (_q *AgentQuery) QueryCommands() *AgentCommandQuery {
+	query := (&AgentCommandClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agent.Table, agent.FieldID, selector),
+			sqlgraph.To(agentcommand.Table, agentcommand.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, agent.CommandsTable, agent.CommandsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -304,6 +328,7 @@ func (_q *AgentQuery) Clone() *AgentQuery {
 		predicates:      append([]predicate.Agent{}, _q.predicates...),
 		withTarget:      _q.withTarget.Clone(),
 		withCredentials: _q.withCredentials.Clone(),
+		withCommands:    _q.withCommands.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -329,6 +354,17 @@ func (_q *AgentQuery) WithCredentials(opts ...func(*AgentCredentialQuery)) *Agen
 		opt(query)
 	}
 	_q.withCredentials = query
+	return _q
+}
+
+// WithCommands tells the query-builder to eager-load the nodes that are connected to
+// the "commands" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AgentQuery) WithCommands(opts ...func(*AgentCommandQuery)) *AgentQuery {
+	query := (&AgentCommandClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCommands = query
 	return _q
 }
 
@@ -410,9 +446,10 @@ func (_q *AgentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Agent,
 	var (
 		nodes       = []*Agent{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withTarget != nil,
 			_q.withCredentials != nil,
+			_q.withCommands != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -446,6 +483,13 @@ func (_q *AgentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Agent,
 		if err := _q.loadCredentials(ctx, query, nodes,
 			func(n *Agent) { n.Edges.Credentials = []*AgentCredential{} },
 			func(n *Agent, e *AgentCredential) { n.Edges.Credentials = append(n.Edges.Credentials, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCommands; query != nil {
+		if err := _q.loadCommands(ctx, query, nodes,
+			func(n *Agent) { n.Edges.Commands = []*AgentCommand{} },
+			func(n *Agent, e *AgentCommand) { n.Edges.Commands = append(n.Edges.Commands, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -496,6 +540,36 @@ func (_q *AgentQuery) loadCredentials(ctx context.Context, query *AgentCredentia
 	}
 	query.Where(predicate.AgentCredential(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(agent.CredentialsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AgentID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "agent_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AgentQuery) loadCommands(ctx context.Context, query *AgentCommandQuery, nodes []*Agent, init func(*Agent), assign func(*Agent, *AgentCommand)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Agent)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(agentcommand.FieldAgentID)
+	}
+	query.Where(predicate.AgentCommand(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(agent.CommandsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

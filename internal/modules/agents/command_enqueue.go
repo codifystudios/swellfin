@@ -1,0 +1,181 @@
+package agents
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+)
+
+func (s *Service) EnqueueCommand(
+	ctx context.Context,
+	userID uuid.UUID,
+	workspaceID uuid.UUID,
+	targetID uuid.UUID,
+	agentID uuid.UUID,
+	input EnqueueCommandInput,
+) (CommandSummary, error) {
+	if agentID == uuid.Nil {
+		return CommandSummary{}, ErrInvalidInput
+	}
+
+	validated, err := normalizeCommandInput(input)
+	if err != nil {
+		return CommandSummary{}, err
+	}
+
+	requestID := auditRequestID(ctx)
+
+	var result CommandSummary
+	var events []audit.Event
+
+	err = s.withTargetMutation(
+		ctx,
+		userID,
+		workspaceID,
+		targetID,
+		func(
+			txClient *ent.Client,
+			target *ent.DeploymentTarget,
+		) error {
+			record, err := txClient.Agent.
+				Query().
+				Where(
+					agent.IDEQ(agentID),
+					agent.TargetIDEQ(target.ID),
+				).
+				ForUpdate().
+				Only(ctx)
+
+			if ent.IsNotFound(err) {
+				return ErrAgentNotFound
+			}
+
+			if err != nil {
+				return ErrUnavailable
+			}
+
+			if record.RevokedAt != nil {
+				return ErrAgentRevoked
+			}
+
+			now := s.now().UTC().Truncate(time.Microsecond)
+
+			reconciled, err := reconcileAgentCommands(
+				ctx,
+				txClient,
+				workspaceID,
+				record.ID,
+				now,
+				requestID,
+			)
+			if err != nil {
+				return err
+			}
+
+			events = append(events, reconciled...)
+
+			count, err := txClient.AgentCommand.
+				Query().
+				Where(
+					agentcommand.AgentIDEQ(record.ID),
+					agentcommand.StateIn(
+						agentcommand.StateQueued,
+						agentcommand.StateLeased,
+					),
+				).
+				Count(ctx)
+			if err != nil {
+				return ErrUnavailable
+			}
+
+			if count >= MaxPendingCommandsPerAgent {
+				return ErrCommandQueueFull
+			}
+
+			command, err := txClient.AgentCommand.
+				Create().
+				SetAgentID(record.ID).
+				SetRequestedBy(userID).
+				SetKind(agentcommand.Kind(validated.Kind)).
+				SetState(agentcommand.StateQueued).
+				SetAttemptCount(0).
+				SetMaxAttempts(validated.MaxAttempts).
+				SetCreatedAt(now).
+				SetUpdatedAt(now).
+				SetExpiresAt(
+					now.Add(validated.TTL).
+						Truncate(time.Microsecond),
+				).
+				Save(ctx)
+			if err != nil {
+				return ErrUnavailable
+			}
+
+			event := userAgentAuditEvent(
+				audit.ActionAgentCommandQueued,
+				audit.ResourceAgentCommand,
+				workspaceID,
+				command.ID,
+				userID,
+				requestID,
+			)
+
+			if err := recordAudit(
+				ctx,
+				txClient,
+				event,
+			); err != nil {
+				return err
+			}
+
+			events = append(events, event)
+
+			result = summarizeCommand(target, command)
+
+			return nil
+		},
+	)
+	if err != nil {
+		return CommandSummary{}, err
+	}
+
+	for _, event := range events {
+		logCommittedMutation(ctx, event)
+	}
+
+	return result, nil
+}
+
+func summarizeCommand(
+	target *ent.DeploymentTarget,
+	record *ent.AgentCommand,
+) CommandSummary {
+	return CommandSummary{
+		ID: record.ID,
+
+		Identity: protocol.Identity{
+			AgentID:     record.AgentID,
+			WorkspaceID: target.WorkspaceID,
+			TargetID:    target.ID,
+		},
+
+		RequestedBy:    record.RequestedBy,
+		Kind:           protocol.CommandKind(record.Kind),
+		State:          CommandState(record.State),
+		AttemptCount:   record.AttemptCount,
+		MaxAttempts:    record.MaxAttempts,
+		ErrorCode:      record.ErrorCode,
+		CreatedAt:      record.CreatedAt,
+		UpdatedAt:      record.UpdatedAt,
+		ExpiresAt:      record.ExpiresAt,
+		LeaseExpiresAt: record.LeaseExpiresAt,
+		FinishedAt:     record.FinishedAt,
+	}
+}

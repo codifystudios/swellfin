@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -66,6 +67,68 @@ func init() {
 	agentDescID := agentFields[0].Descriptor()
 	// agent.DefaultID holds the default value on creation for the id field.
 	agent.DefaultID = agentDescID.Default.(func() uuid.UUID)
+	agentcommandFields := schema.AgentCommand{}.Fields()
+	_ = agentcommandFields
+	// agentcommandDescAttemptCount is the schema descriptor for attempt_count field.
+	agentcommandDescAttemptCount := agentcommandFields[5].Descriptor()
+	// agentcommand.DefaultAttemptCount holds the default value on creation for the attempt_count field.
+	agentcommand.DefaultAttemptCount = agentcommandDescAttemptCount.Default.(int)
+	// agentcommand.AttemptCountValidator is a validator for the "attempt_count" field. It is called by the builders before save.
+	agentcommand.AttemptCountValidator = func() func(int) error {
+		validators := agentcommandDescAttemptCount.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(attempt_count int) error {
+			for _, fn := range fns {
+				if err := fn(attempt_count); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// agentcommandDescMaxAttempts is the schema descriptor for max_attempts field.
+	agentcommandDescMaxAttempts := agentcommandFields[6].Descriptor()
+	// agentcommand.DefaultMaxAttempts holds the default value on creation for the max_attempts field.
+	agentcommand.DefaultMaxAttempts = agentcommandDescMaxAttempts.Default.(int)
+	// agentcommand.MaxAttemptsValidator is a validator for the "max_attempts" field. It is called by the builders before save.
+	agentcommand.MaxAttemptsValidator = func() func(int) error {
+		validators := agentcommandDescMaxAttempts.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(max_attempts int) error {
+			for _, fn := range fns {
+				if err := fn(max_attempts); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// agentcommandDescErrorCode is the schema descriptor for error_code field.
+	agentcommandDescErrorCode := agentcommandFields[10].Descriptor()
+	// agentcommand.DefaultErrorCode holds the default value on creation for the error_code field.
+	agentcommand.DefaultErrorCode = agentcommandDescErrorCode.Default.(string)
+	// agentcommand.ErrorCodeValidator is a validator for the "error_code" field. It is called by the builders before save.
+	agentcommand.ErrorCodeValidator = agentcommandDescErrorCode.Validators[0].(func(string) error)
+	// agentcommandDescCreatedAt is the schema descriptor for created_at field.
+	agentcommandDescCreatedAt := agentcommandFields[11].Descriptor()
+	// agentcommand.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentcommand.DefaultCreatedAt = agentcommandDescCreatedAt.Default.(func() time.Time)
+	// agentcommandDescUpdatedAt is the schema descriptor for updated_at field.
+	agentcommandDescUpdatedAt := agentcommandFields[12].Descriptor()
+	// agentcommand.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	agentcommand.DefaultUpdatedAt = agentcommandDescUpdatedAt.Default.(func() time.Time)
+	// agentcommand.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	agentcommand.UpdateDefaultUpdatedAt = agentcommandDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// agentcommandDescID is the schema descriptor for id field.
+	agentcommandDescID := agentcommandFields[0].Descriptor()
+	// agentcommand.DefaultID holds the default value on creation for the id field.
+	agentcommand.DefaultID = agentcommandDescID.Default.(func() uuid.UUID)
 	agentcredentialFields := schema.AgentCredential{}.Fields()
 	_ = agentcredentialFields
 	// agentcredentialDescCreatedAt is the schema descriptor for created_at field.
