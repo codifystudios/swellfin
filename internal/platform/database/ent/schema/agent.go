@@ -74,6 +74,11 @@ func (Agent) Edges() []ent.Edge {
 			Annotations(
 				entsql.OnDelete(entsql.Restrict),
 			),
+
+		edge.To("commands", AgentCommand.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
 	}
 }
 

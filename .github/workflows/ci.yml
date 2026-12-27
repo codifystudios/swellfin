@@ -121,7 +121,9 @@ jobs:
             ./internal/platform/database \
             ./internal/platform/jobs \
             ./internal/modules/operations \
-            ./internal/bootstrap
+            ./internal/bootstrap \
+            ./internal/modules/agents \
+            ./internal/transport/agenthttp
 
       - name: Run live OpenBao integration test
         env:

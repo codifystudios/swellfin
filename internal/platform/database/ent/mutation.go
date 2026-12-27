@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -38,6 +39,7 @@ const (
 
 	// Node types.
 	TypeAgent                = "Agent"
+	TypeAgentCommand         = "AgentCommand"
 	TypeAgentCredential      = "AgentCredential"
 	TypeAgentEnrollmentToken = "AgentEnrollmentToken"
 	TypeAuditEvent           = "AuditEvent"
@@ -73,6 +75,9 @@ type AgentMutation struct {
 	credentials         map[uuid.UUID]struct{}
 	removedcredentials  map[uuid.UUID]struct{}
 	clearedcredentials  bool
+	commands            map[uuid.UUID]struct{}
+	removedcommands     map[uuid.UUID]struct{}
+	clearedcommands     bool
 	done                bool
 	oldValue            func(context.Context) (*Agent, error)
 	predicates          []predicate.Agent
@@ -673,6 +678,60 @@ func (m *AgentMutation) ResetCredentials() {
 	m.removedcredentials = nil
 }
 
+// AddCommandIDs adds the "commands" edge to the AgentCommand entity by ids.
+func (m *AgentMutation) AddCommandIDs(ids ...uuid.UUID) {
+	if m.commands == nil {
+		m.commands = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.commands[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCommands clears the "commands" edge to the AgentCommand entity.
+func (m *AgentMutation) ClearCommands() {
+	m.clearedcommands = true
+}
+
+// CommandsCleared reports if the "commands" edge to the AgentCommand entity was cleared.
+func (m *AgentMutation) CommandsCleared() bool {
+	return m.clearedcommands
+}
+
+// RemoveCommandIDs removes the "commands" edge to the AgentCommand entity by IDs.
+func (m *AgentMutation) RemoveCommandIDs(ids ...uuid.UUID) {
+	if m.removedcommands == nil {
+		m.removedcommands = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.commands, ids[i])
+		m.removedcommands[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCommands returns the removed IDs of the "commands" edge to the AgentCommand entity.
+func (m *AgentMutation) RemovedCommandsIDs() (ids []uuid.UUID) {
+	for id := range m.removedcommands {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CommandsIDs returns the "commands" edge IDs in the mutation.
+func (m *AgentMutation) CommandsIDs() (ids []uuid.UUID) {
+	for id := range m.commands {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCommands resets all changes to the "commands" edge.
+func (m *AgentMutation) ResetCommands() {
+	m.commands = nil
+	m.clearedcommands = false
+	m.removedcommands = nil
+}
+
 // Where appends a list predicates to the AgentMutation builder.
 func (m *AgentMutation) Where(ps ...predicate.Agent) {
 	m.predicates = append(m.predicates, ps...)
@@ -990,12 +1049,15 @@ func (m *AgentMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AgentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.target != nil {
 		edges = append(edges, agent.EdgeTarget)
 	}
 	if m.credentials != nil {
 		edges = append(edges, agent.EdgeCredentials)
+	}
+	if m.commands != nil {
+		edges = append(edges, agent.EdgeCommands)
 	}
 	return edges
 }
@@ -1014,15 +1076,24 @@ func (m *AgentMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case agent.EdgeCommands:
+		ids := make([]ent.Value, 0, len(m.commands))
+		for id := range m.commands {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AgentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.removedcredentials != nil {
 		edges = append(edges, agent.EdgeCredentials)
+	}
+	if m.removedcommands != nil {
+		edges = append(edges, agent.EdgeCommands)
 	}
 	return edges
 }
@@ -1037,18 +1108,27 @@ func (m *AgentMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case agent.EdgeCommands:
+		ids := make([]ent.Value, 0, len(m.removedcommands))
+		for id := range m.removedcommands {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AgentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedtarget {
 		edges = append(edges, agent.EdgeTarget)
 	}
 	if m.clearedcredentials {
 		edges = append(edges, agent.EdgeCredentials)
+	}
+	if m.clearedcommands {
+		edges = append(edges, agent.EdgeCommands)
 	}
 	return edges
 }
@@ -1061,6 +1141,8 @@ func (m *AgentMutation) EdgeCleared(name string) bool {
 		return m.clearedtarget
 	case agent.EdgeCredentials:
 		return m.clearedcredentials
+	case agent.EdgeCommands:
+		return m.clearedcommands
 	}
 	return false
 }
@@ -1086,8 +1168,1247 @@ func (m *AgentMutation) ResetEdge(name string) error {
 	case agent.EdgeCredentials:
 		m.ResetCredentials()
 		return nil
+	case agent.EdgeCommands:
+		m.ResetCommands()
+		return nil
 	}
 	return fmt.Errorf("unknown Agent edge %s", name)
+}
+
+// AgentCommandMutation represents an operation that mutates the AgentCommand nodes in the graph.
+type AgentCommandMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	requested_by        *uuid.UUID
+	kind                *agentcommand.Kind
+	state               *agentcommand.State
+	attempt_count       *int
+	addattempt_count    *int
+	max_attempts        *int
+	addmax_attempts     *int
+	delivery_id         *uuid.UUID
+	delivery_session_id *uuid.UUID
+	lease_expires_at    *time.Time
+	error_code          *string
+	created_at          *time.Time
+	updated_at          *time.Time
+	expires_at          *time.Time
+	finished_at         *time.Time
+	clearedFields       map[string]struct{}
+	agent               *uuid.UUID
+	clearedagent        bool
+	done                bool
+	oldValue            func(context.Context) (*AgentCommand, error)
+	predicates          []predicate.AgentCommand
+}
+
+var _ ent.Mutation = (*AgentCommandMutation)(nil)
+
+// agentcommandOption allows management of the mutation configuration using functional options.
+type agentcommandOption func(*AgentCommandMutation)
+
+// newAgentCommandMutation creates new mutation for the AgentCommand entity.
+func newAgentCommandMutation(c config, op Op, opts ...agentcommandOption) *AgentCommandMutation {
+	m := &AgentCommandMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentCommand,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentCommandID sets the ID field of the mutation.
+func withAgentCommandID(id uuid.UUID) agentcommandOption {
+	return func(m *AgentCommandMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentCommand
+		)
+		m.oldValue = func(ctx context.Context) (*AgentCommand, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentCommand.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentCommand sets the old AgentCommand of the mutation.
+func withAgentCommand(node *AgentCommand) agentcommandOption {
+	return func(m *AgentCommandMutation) {
+		m.oldValue = func(context.Context) (*AgentCommand, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentCommandMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentCommandMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AgentCommand entities.
+func (m *AgentCommandMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentCommandMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentCommandMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentCommand.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *AgentCommandMutation) SetAgentID(u uuid.UUID) {
+	m.agent = &u
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *AgentCommandMutation) AgentID() (r uuid.UUID, exists bool) {
+	v := m.agent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldAgentID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *AgentCommandMutation) ResetAgentID() {
+	m.agent = nil
+}
+
+// SetRequestedBy sets the "requested_by" field.
+func (m *AgentCommandMutation) SetRequestedBy(u uuid.UUID) {
+	m.requested_by = &u
+}
+
+// RequestedBy returns the value of the "requested_by" field in the mutation.
+func (m *AgentCommandMutation) RequestedBy() (r uuid.UUID, exists bool) {
+	v := m.requested_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestedBy returns the old "requested_by" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldRequestedBy(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestedBy: %w", err)
+	}
+	return oldValue.RequestedBy, nil
+}
+
+// ResetRequestedBy resets all changes to the "requested_by" field.
+func (m *AgentCommandMutation) ResetRequestedBy() {
+	m.requested_by = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *AgentCommandMutation) SetKind(a agentcommand.Kind) {
+	m.kind = &a
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *AgentCommandMutation) Kind() (r agentcommand.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldKind(ctx context.Context) (v agentcommand.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *AgentCommandMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetState sets the "state" field.
+func (m *AgentCommandMutation) SetState(a agentcommand.State) {
+	m.state = &a
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *AgentCommandMutation) State() (r agentcommand.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldState(ctx context.Context) (v agentcommand.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *AgentCommandMutation) ResetState() {
+	m.state = nil
+}
+
+// SetAttemptCount sets the "attempt_count" field.
+func (m *AgentCommandMutation) SetAttemptCount(i int) {
+	m.attempt_count = &i
+	m.addattempt_count = nil
+}
+
+// AttemptCount returns the value of the "attempt_count" field in the mutation.
+func (m *AgentCommandMutation) AttemptCount() (r int, exists bool) {
+	v := m.attempt_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAttemptCount returns the old "attempt_count" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldAttemptCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAttemptCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAttemptCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAttemptCount: %w", err)
+	}
+	return oldValue.AttemptCount, nil
+}
+
+// AddAttemptCount adds i to the "attempt_count" field.
+func (m *AgentCommandMutation) AddAttemptCount(i int) {
+	if m.addattempt_count != nil {
+		*m.addattempt_count += i
+	} else {
+		m.addattempt_count = &i
+	}
+}
+
+// AddedAttemptCount returns the value that was added to the "attempt_count" field in this mutation.
+func (m *AgentCommandMutation) AddedAttemptCount() (r int, exists bool) {
+	v := m.addattempt_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAttemptCount resets all changes to the "attempt_count" field.
+func (m *AgentCommandMutation) ResetAttemptCount() {
+	m.attempt_count = nil
+	m.addattempt_count = nil
+}
+
+// SetMaxAttempts sets the "max_attempts" field.
+func (m *AgentCommandMutation) SetMaxAttempts(i int) {
+	m.max_attempts = &i
+	m.addmax_attempts = nil
+}
+
+// MaxAttempts returns the value of the "max_attempts" field in the mutation.
+func (m *AgentCommandMutation) MaxAttempts() (r int, exists bool) {
+	v := m.max_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxAttempts returns the old "max_attempts" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldMaxAttempts(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxAttempts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxAttempts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxAttempts: %w", err)
+	}
+	return oldValue.MaxAttempts, nil
+}
+
+// AddMaxAttempts adds i to the "max_attempts" field.
+func (m *AgentCommandMutation) AddMaxAttempts(i int) {
+	if m.addmax_attempts != nil {
+		*m.addmax_attempts += i
+	} else {
+		m.addmax_attempts = &i
+	}
+}
+
+// AddedMaxAttempts returns the value that was added to the "max_attempts" field in this mutation.
+func (m *AgentCommandMutation) AddedMaxAttempts() (r int, exists bool) {
+	v := m.addmax_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxAttempts resets all changes to the "max_attempts" field.
+func (m *AgentCommandMutation) ResetMaxAttempts() {
+	m.max_attempts = nil
+	m.addmax_attempts = nil
+}
+
+// SetDeliveryID sets the "delivery_id" field.
+func (m *AgentCommandMutation) SetDeliveryID(u uuid.UUID) {
+	m.delivery_id = &u
+}
+
+// DeliveryID returns the value of the "delivery_id" field in the mutation.
+func (m *AgentCommandMutation) DeliveryID() (r uuid.UUID, exists bool) {
+	v := m.delivery_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeliveryID returns the old "delivery_id" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldDeliveryID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeliveryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeliveryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeliveryID: %w", err)
+	}
+	return oldValue.DeliveryID, nil
+}
+
+// ClearDeliveryID clears the value of the "delivery_id" field.
+func (m *AgentCommandMutation) ClearDeliveryID() {
+	m.delivery_id = nil
+	m.clearedFields[agentcommand.FieldDeliveryID] = struct{}{}
+}
+
+// DeliveryIDCleared returns if the "delivery_id" field was cleared in this mutation.
+func (m *AgentCommandMutation) DeliveryIDCleared() bool {
+	_, ok := m.clearedFields[agentcommand.FieldDeliveryID]
+	return ok
+}
+
+// ResetDeliveryID resets all changes to the "delivery_id" field.
+func (m *AgentCommandMutation) ResetDeliveryID() {
+	m.delivery_id = nil
+	delete(m.clearedFields, agentcommand.FieldDeliveryID)
+}
+
+// SetDeliverySessionID sets the "delivery_session_id" field.
+func (m *AgentCommandMutation) SetDeliverySessionID(u uuid.UUID) {
+	m.delivery_session_id = &u
+}
+
+// DeliverySessionID returns the value of the "delivery_session_id" field in the mutation.
+func (m *AgentCommandMutation) DeliverySessionID() (r uuid.UUID, exists bool) {
+	v := m.delivery_session_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeliverySessionID returns the old "delivery_session_id" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldDeliverySessionID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeliverySessionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeliverySessionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeliverySessionID: %w", err)
+	}
+	return oldValue.DeliverySessionID, nil
+}
+
+// ClearDeliverySessionID clears the value of the "delivery_session_id" field.
+func (m *AgentCommandMutation) ClearDeliverySessionID() {
+	m.delivery_session_id = nil
+	m.clearedFields[agentcommand.FieldDeliverySessionID] = struct{}{}
+}
+
+// DeliverySessionIDCleared returns if the "delivery_session_id" field was cleared in this mutation.
+func (m *AgentCommandMutation) DeliverySessionIDCleared() bool {
+	_, ok := m.clearedFields[agentcommand.FieldDeliverySessionID]
+	return ok
+}
+
+// ResetDeliverySessionID resets all changes to the "delivery_session_id" field.
+func (m *AgentCommandMutation) ResetDeliverySessionID() {
+	m.delivery_session_id = nil
+	delete(m.clearedFields, agentcommand.FieldDeliverySessionID)
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (m *AgentCommandMutation) SetLeaseExpiresAt(t time.Time) {
+	m.lease_expires_at = &t
+}
+
+// LeaseExpiresAt returns the value of the "lease_expires_at" field in the mutation.
+func (m *AgentCommandMutation) LeaseExpiresAt() (r time.Time, exists bool) {
+	v := m.lease_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseExpiresAt returns the old "lease_expires_at" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldLeaseExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseExpiresAt: %w", err)
+	}
+	return oldValue.LeaseExpiresAt, nil
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (m *AgentCommandMutation) ClearLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	m.clearedFields[agentcommand.FieldLeaseExpiresAt] = struct{}{}
+}
+
+// LeaseExpiresAtCleared returns if the "lease_expires_at" field was cleared in this mutation.
+func (m *AgentCommandMutation) LeaseExpiresAtCleared() bool {
+	_, ok := m.clearedFields[agentcommand.FieldLeaseExpiresAt]
+	return ok
+}
+
+// ResetLeaseExpiresAt resets all changes to the "lease_expires_at" field.
+func (m *AgentCommandMutation) ResetLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	delete(m.clearedFields, agentcommand.FieldLeaseExpiresAt)
+}
+
+// SetErrorCode sets the "error_code" field.
+func (m *AgentCommandMutation) SetErrorCode(s string) {
+	m.error_code = &s
+}
+
+// ErrorCode returns the value of the "error_code" field in the mutation.
+func (m *AgentCommandMutation) ErrorCode() (r string, exists bool) {
+	v := m.error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorCode returns the old "error_code" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldErrorCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorCode: %w", err)
+	}
+	return oldValue.ErrorCode, nil
+}
+
+// ResetErrorCode resets all changes to the "error_code" field.
+func (m *AgentCommandMutation) ResetErrorCode() {
+	m.error_code = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AgentCommandMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AgentCommandMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AgentCommandMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *AgentCommandMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *AgentCommandMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *AgentCommandMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *AgentCommandMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *AgentCommandMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *AgentCommandMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *AgentCommandMutation) SetFinishedAt(t time.Time) {
+	m.finished_at = &t
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *AgentCommandMutation) FinishedAt() (r time.Time, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the AgentCommand entity.
+// If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentCommandMutation) OldFinishedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (m *AgentCommandMutation) ClearFinishedAt() {
+	m.finished_at = nil
+	m.clearedFields[agentcommand.FieldFinishedAt] = struct{}{}
+}
+
+// FinishedAtCleared returns if the "finished_at" field was cleared in this mutation.
+func (m *AgentCommandMutation) FinishedAtCleared() bool {
+	_, ok := m.clearedFields[agentcommand.FieldFinishedAt]
+	return ok
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *AgentCommandMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	delete(m.clearedFields, agentcommand.FieldFinishedAt)
+}
+
+// ClearAgent clears the "agent" edge to the Agent entity.
+func (m *AgentCommandMutation) ClearAgent() {
+	m.clearedagent = true
+	m.clearedFields[agentcommand.FieldAgentID] = struct{}{}
+}
+
+// AgentCleared reports if the "agent" edge to the Agent entity was cleared.
+func (m *AgentCommandMutation) AgentCleared() bool {
+	return m.clearedagent
+}
+
+// AgentIDs returns the "agent" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AgentID instead. It exists only for internal usage by the builders.
+func (m *AgentCommandMutation) AgentIDs() (ids []uuid.UUID) {
+	if id := m.agent; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAgent resets all changes to the "agent" edge.
+func (m *AgentCommandMutation) ResetAgent() {
+	m.agent = nil
+	m.clearedagent = false
+}
+
+// Where appends a list predicates to the AgentCommandMutation builder.
+func (m *AgentCommandMutation) Where(ps ...predicate.AgentCommand) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentCommandMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentCommandMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentCommand, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentCommandMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentCommandMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentCommand).
+func (m *AgentCommandMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentCommandMutation) Fields() []string {
+	fields := make([]string, 0, 14)
+	if m.agent != nil {
+		fields = append(fields, agentcommand.FieldAgentID)
+	}
+	if m.requested_by != nil {
+		fields = append(fields, agentcommand.FieldRequestedBy)
+	}
+	if m.kind != nil {
+		fields = append(fields, agentcommand.FieldKind)
+	}
+	if m.state != nil {
+		fields = append(fields, agentcommand.FieldState)
+	}
+	if m.attempt_count != nil {
+		fields = append(fields, agentcommand.FieldAttemptCount)
+	}
+	if m.max_attempts != nil {
+		fields = append(fields, agentcommand.FieldMaxAttempts)
+	}
+	if m.delivery_id != nil {
+		fields = append(fields, agentcommand.FieldDeliveryID)
+	}
+	if m.delivery_session_id != nil {
+		fields = append(fields, agentcommand.FieldDeliverySessionID)
+	}
+	if m.lease_expires_at != nil {
+		fields = append(fields, agentcommand.FieldLeaseExpiresAt)
+	}
+	if m.error_code != nil {
+		fields = append(fields, agentcommand.FieldErrorCode)
+	}
+	if m.created_at != nil {
+		fields = append(fields, agentcommand.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, agentcommand.FieldUpdatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, agentcommand.FieldExpiresAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, agentcommand.FieldFinishedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentCommandMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agentcommand.FieldAgentID:
+		return m.AgentID()
+	case agentcommand.FieldRequestedBy:
+		return m.RequestedBy()
+	case agentcommand.FieldKind:
+		return m.Kind()
+	case agentcommand.FieldState:
+		return m.State()
+	case agentcommand.FieldAttemptCount:
+		return m.AttemptCount()
+	case agentcommand.FieldMaxAttempts:
+		return m.MaxAttempts()
+	case agentcommand.FieldDeliveryID:
+		return m.DeliveryID()
+	case agentcommand.FieldDeliverySessionID:
+		return m.DeliverySessionID()
+	case agentcommand.FieldLeaseExpiresAt:
+		return m.LeaseExpiresAt()
+	case agentcommand.FieldErrorCode:
+		return m.ErrorCode()
+	case agentcommand.FieldCreatedAt:
+		return m.CreatedAt()
+	case agentcommand.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case agentcommand.FieldExpiresAt:
+		return m.ExpiresAt()
+	case agentcommand.FieldFinishedAt:
+		return m.FinishedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentCommandMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agentcommand.FieldAgentID:
+		return m.OldAgentID(ctx)
+	case agentcommand.FieldRequestedBy:
+		return m.OldRequestedBy(ctx)
+	case agentcommand.FieldKind:
+		return m.OldKind(ctx)
+	case agentcommand.FieldState:
+		return m.OldState(ctx)
+	case agentcommand.FieldAttemptCount:
+		return m.OldAttemptCount(ctx)
+	case agentcommand.FieldMaxAttempts:
+		return m.OldMaxAttempts(ctx)
+	case agentcommand.FieldDeliveryID:
+		return m.OldDeliveryID(ctx)
+	case agentcommand.FieldDeliverySessionID:
+		return m.OldDeliverySessionID(ctx)
+	case agentcommand.FieldLeaseExpiresAt:
+		return m.OldLeaseExpiresAt(ctx)
+	case agentcommand.FieldErrorCode:
+		return m.OldErrorCode(ctx)
+	case agentcommand.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case agentcommand.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case agentcommand.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case agentcommand.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentCommand field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentCommandMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agentcommand.FieldAgentID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
+		return nil
+	case agentcommand.FieldRequestedBy:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestedBy(v)
+		return nil
+	case agentcommand.FieldKind:
+		v, ok := value.(agentcommand.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case agentcommand.FieldState:
+		v, ok := value.(agentcommand.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case agentcommand.FieldAttemptCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAttemptCount(v)
+		return nil
+	case agentcommand.FieldMaxAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxAttempts(v)
+		return nil
+	case agentcommand.FieldDeliveryID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeliveryID(v)
+		return nil
+	case agentcommand.FieldDeliverySessionID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeliverySessionID(v)
+		return nil
+	case agentcommand.FieldLeaseExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseExpiresAt(v)
+		return nil
+	case agentcommand.FieldErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorCode(v)
+		return nil
+	case agentcommand.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case agentcommand.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case agentcommand.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case agentcommand.FieldFinishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentCommandMutation) AddedFields() []string {
+	var fields []string
+	if m.addattempt_count != nil {
+		fields = append(fields, agentcommand.FieldAttemptCount)
+	}
+	if m.addmax_attempts != nil {
+		fields = append(fields, agentcommand.FieldMaxAttempts)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentCommandMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case agentcommand.FieldAttemptCount:
+		return m.AddedAttemptCount()
+	case agentcommand.FieldMaxAttempts:
+		return m.AddedMaxAttempts()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentCommandMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case agentcommand.FieldAttemptCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAttemptCount(v)
+		return nil
+	case agentcommand.FieldMaxAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxAttempts(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentCommandMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(agentcommand.FieldDeliveryID) {
+		fields = append(fields, agentcommand.FieldDeliveryID)
+	}
+	if m.FieldCleared(agentcommand.FieldDeliverySessionID) {
+		fields = append(fields, agentcommand.FieldDeliverySessionID)
+	}
+	if m.FieldCleared(agentcommand.FieldLeaseExpiresAt) {
+		fields = append(fields, agentcommand.FieldLeaseExpiresAt)
+	}
+	if m.FieldCleared(agentcommand.FieldFinishedAt) {
+		fields = append(fields, agentcommand.FieldFinishedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentCommandMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentCommandMutation) ClearField(name string) error {
+	switch name {
+	case agentcommand.FieldDeliveryID:
+		m.ClearDeliveryID()
+		return nil
+	case agentcommand.FieldDeliverySessionID:
+		m.ClearDeliverySessionID()
+		return nil
+	case agentcommand.FieldLeaseExpiresAt:
+		m.ClearLeaseExpiresAt()
+		return nil
+	case agentcommand.FieldFinishedAt:
+		m.ClearFinishedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentCommandMutation) ResetField(name string) error {
+	switch name {
+	case agentcommand.FieldAgentID:
+		m.ResetAgentID()
+		return nil
+	case agentcommand.FieldRequestedBy:
+		m.ResetRequestedBy()
+		return nil
+	case agentcommand.FieldKind:
+		m.ResetKind()
+		return nil
+	case agentcommand.FieldState:
+		m.ResetState()
+		return nil
+	case agentcommand.FieldAttemptCount:
+		m.ResetAttemptCount()
+		return nil
+	case agentcommand.FieldMaxAttempts:
+		m.ResetMaxAttempts()
+		return nil
+	case agentcommand.FieldDeliveryID:
+		m.ResetDeliveryID()
+		return nil
+	case agentcommand.FieldDeliverySessionID:
+		m.ResetDeliverySessionID()
+		return nil
+	case agentcommand.FieldLeaseExpiresAt:
+		m.ResetLeaseExpiresAt()
+		return nil
+	case agentcommand.FieldErrorCode:
+		m.ResetErrorCode()
+		return nil
+	case agentcommand.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case agentcommand.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case agentcommand.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case agentcommand.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentCommandMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.agent != nil {
+		edges = append(edges, agentcommand.EdgeAgent)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentCommandMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case agentcommand.EdgeAgent:
+		if id := m.agent; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentCommandMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentCommandMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentCommandMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedagent {
+		edges = append(edges, agentcommand.EdgeAgent)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentCommandMutation) EdgeCleared(name string) bool {
+	switch name {
+	case agentcommand.EdgeAgent:
+		return m.clearedagent
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentCommandMutation) ClearEdge(name string) error {
+	switch name {
+	case agentcommand.EdgeAgent:
+		m.ClearAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentCommandMutation) ResetEdge(name string) error {
+	switch name {
+	case agentcommand.EdgeAgent:
+		m.ResetAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentCommand edge %s", name)
 }
 
 // AgentCredentialMutation represents an operation that mutates the AgentCredential nodes in the graph.

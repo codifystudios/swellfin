@@ -17,6 +17,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
@@ -38,6 +39,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
+	// AgentCommand is the client for interacting with the AgentCommand builders.
+	AgentCommand *AgentCommandClient
 	// AgentCredential is the client for interacting with the AgentCredential builders.
 	AgentCredential *AgentCredentialClient
 	// AgentEnrollmentToken is the client for interacting with the AgentEnrollmentToken builders.
@@ -74,6 +77,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Agent = NewAgentClient(c.config)
+	c.AgentCommand = NewAgentCommandClient(c.config)
 	c.AgentCredential = NewAgentCredentialClient(c.config)
 	c.AgentEnrollmentToken = NewAgentEnrollmentTokenClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
@@ -179,6 +183,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:                  ctx,
 		config:               cfg,
 		Agent:                NewAgentClient(cfg),
+		AgentCommand:         NewAgentCommandClient(cfg),
 		AgentCredential:      NewAgentCredentialClient(cfg),
 		AgentEnrollmentToken: NewAgentEnrollmentTokenClient(cfg),
 		AuditEvent:           NewAuditEventClient(cfg),
@@ -211,6 +216,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:                  ctx,
 		config:               cfg,
 		Agent:                NewAgentClient(cfg),
+		AgentCommand:         NewAgentCommandClient(cfg),
 		AgentCredential:      NewAgentCredentialClient(cfg),
 		AgentEnrollmentToken: NewAgentEnrollmentTokenClient(cfg),
 		AuditEvent:           NewAuditEventClient(cfg),
@@ -252,9 +258,9 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Agent, c.AgentCredential, c.AgentEnrollmentToken, c.AuditEvent,
-		c.DeploymentTarget, c.Environment, c.Operation, c.Project, c.Secret,
-		c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
+		c.Agent, c.AgentCommand, c.AgentCredential, c.AgentEnrollmentToken,
+		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Operation, c.Project,
+		c.Secret, c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
 	} {
 		n.Use(hooks...)
 	}
@@ -264,9 +270,9 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Agent, c.AgentCredential, c.AgentEnrollmentToken, c.AuditEvent,
-		c.DeploymentTarget, c.Environment, c.Operation, c.Project, c.Secret,
-		c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
+		c.Agent, c.AgentCommand, c.AgentCredential, c.AgentEnrollmentToken,
+		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Operation, c.Project,
+		c.Secret, c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -277,6 +283,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *AgentMutation:
 		return c.Agent.mutate(ctx, m)
+	case *AgentCommandMutation:
+		return c.AgentCommand.mutate(ctx, m)
 	case *AgentCredentialMutation:
 		return c.AgentCredential.mutate(ctx, m)
 	case *AgentEnrollmentTokenMutation:
@@ -446,6 +454,22 @@ func (c *AgentClient) QueryCredentials(_m *Agent) *AgentCredentialQuery {
 	return query
 }
 
+// QueryCommands queries the commands edge of a Agent.
+func (c *AgentClient) QueryCommands(_m *Agent) *AgentCommandQuery {
+	query := (&AgentCommandClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agent.Table, agent.FieldID, id),
+			sqlgraph.To(agentcommand.Table, agentcommand.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, agent.CommandsTable, agent.CommandsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AgentClient) Hooks() []Hook {
 	return c.hooks.Agent
@@ -468,6 +492,155 @@ func (c *AgentClient) mutate(ctx context.Context, m *AgentMutation) (Value, erro
 		return (&AgentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Agent mutation op: %q", m.Op())
+	}
+}
+
+// AgentCommandClient is a client for the AgentCommand schema.
+type AgentCommandClient struct {
+	config
+}
+
+// NewAgentCommandClient returns a client for the AgentCommand from the given config.
+func NewAgentCommandClient(c config) *AgentCommandClient {
+	return &AgentCommandClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentcommand.Hooks(f(g(h())))`.
+func (c *AgentCommandClient) Use(hooks ...Hook) {
+	c.hooks.AgentCommand = append(c.hooks.AgentCommand, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentcommand.Intercept(f(g(h())))`.
+func (c *AgentCommandClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentCommand = append(c.inters.AgentCommand, interceptors...)
+}
+
+// Create returns a builder for creating a AgentCommand entity.
+func (c *AgentCommandClient) Create() *AgentCommandCreate {
+	mutation := newAgentCommandMutation(c.config, OpCreate)
+	return &AgentCommandCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentCommand entities.
+func (c *AgentCommandClient) CreateBulk(builders ...*AgentCommandCreate) *AgentCommandCreateBulk {
+	return &AgentCommandCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentCommandClient) MapCreateBulk(slice any, setFunc func(*AgentCommandCreate, int)) *AgentCommandCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentCommandCreateBulk{err: fmt.Errorf("calling to AgentCommandClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentCommandCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentCommandCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentCommand.
+func (c *AgentCommandClient) Update() *AgentCommandUpdate {
+	mutation := newAgentCommandMutation(c.config, OpUpdate)
+	return &AgentCommandUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentCommandClient) UpdateOne(_m *AgentCommand) *AgentCommandUpdateOne {
+	mutation := newAgentCommandMutation(c.config, OpUpdateOne, withAgentCommand(_m))
+	return &AgentCommandUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentCommandClient) UpdateOneID(id uuid.UUID) *AgentCommandUpdateOne {
+	mutation := newAgentCommandMutation(c.config, OpUpdateOne, withAgentCommandID(id))
+	return &AgentCommandUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentCommand.
+func (c *AgentCommandClient) Delete() *AgentCommandDelete {
+	mutation := newAgentCommandMutation(c.config, OpDelete)
+	return &AgentCommandDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentCommandClient) DeleteOne(_m *AgentCommand) *AgentCommandDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentCommandClient) DeleteOneID(id uuid.UUID) *AgentCommandDeleteOne {
+	builder := c.Delete().Where(agentcommand.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentCommandDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentCommand.
+func (c *AgentCommandClient) Query() *AgentCommandQuery {
+	return &AgentCommandQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentCommand},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentCommand entity by its id.
+func (c *AgentCommandClient) Get(ctx context.Context, id uuid.UUID) (*AgentCommand, error) {
+	return c.Query().Where(agentcommand.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentCommandClient) GetX(ctx context.Context, id uuid.UUID) *AgentCommand {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAgent queries the agent edge of a AgentCommand.
+func (c *AgentCommandClient) QueryAgent(_m *AgentCommand) *AgentQuery {
+	query := (&AgentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentcommand.Table, agentcommand.FieldID, id),
+			sqlgraph.To(agent.Table, agent.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agentcommand.AgentTable, agentcommand.AgentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentCommandClient) Hooks() []Hook {
+	return c.hooks.AgentCommand
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentCommandClient) Interceptors() []Interceptor {
+	return c.inters.AgentCommand
+}
+
+func (c *AgentCommandClient) mutate(ctx context.Context, m *AgentCommandMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentCommandCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentCommandUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentCommandUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentCommandDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentCommand mutation op: %q", m.Op())
 	}
 }
 
@@ -2486,13 +2659,13 @@ func (c *WorkspaceMembershipClient) mutate(ctx context.Context, m *WorkspaceMemb
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Agent, AgentCredential, AgentEnrollmentToken, AuditEvent, DeploymentTarget,
-		Environment, Operation, Project, Secret, SecretVersion, User, Workspace,
-		WorkspaceMembership []ent.Hook
+		Agent, AgentCommand, AgentCredential, AgentEnrollmentToken, AuditEvent,
+		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion, User,
+		Workspace, WorkspaceMembership []ent.Hook
 	}
 	inters struct {
-		Agent, AgentCredential, AgentEnrollmentToken, AuditEvent, DeploymentTarget,
-		Environment, Operation, Project, Secret, SecretVersion, User, Workspace,
-		WorkspaceMembership []ent.Interceptor
+		Agent, AgentCommand, AgentCredential, AgentEnrollmentToken, AuditEvent,
+		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion, User,
+		Workspace, WorkspaceMembership []ent.Interceptor
 	}
 )

@@ -47,6 +47,18 @@ var (
 		"credential rotation already pending",
 	)
 
+	ErrCommandNotFound = errors.New(
+		"agent command not found",
+	)
+
+	ErrCommandConflict = errors.New(
+		"agent command conflict",
+	)
+
+	ErrCommandQueueFull = errors.New(
+		"agent command queue is full",
+	)
+
 	ErrUnavailable = errors.New(
 		"agent service unavailable",
 	)

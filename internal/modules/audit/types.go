@@ -74,10 +74,17 @@ const (
 	ActionAgentCredentialIssued    Action = "agent.credential.issued"
 	ActionAgentCredentialActivated Action = "agent.credential.activated"
 	ActionAgentCredentialRevoked   Action = "agent.credential.revoked"
+
+	ActionAgentCommandQueued    Action = "agent.command.queued"
+	ActionAgentCommandSucceeded Action = "agent.command.succeeded"
+	ActionAgentCommandFailed    Action = "agent.command.failed"
+	ActionAgentCommandExpired   Action = "agent.command.expired"
+	ActionAgentCommandCanceled  Action = "agent.command.canceled"
 )
 
 const (
 	ResourceAgent                ResourceType = "agent"
 	ResourceAgentEnrollmentToken ResourceType = "agent_enrollment_token"
 	ResourceAgentCredential      ResourceType = "agent_credential"
+	ResourceAgentCommand         ResourceType = "agent_command"
 )
