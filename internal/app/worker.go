@@ -14,12 +14,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"go.uber.org/dig"
+	"go.uber.org/fx"
 
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/jobs"
 )
 
 const (
@@ -62,36 +63,19 @@ func RunWorker(
 		}
 	}()
 
-	producer, err := jobs.NewProducer(
-		startupCtx,
-		store.SQLDB(),
-	)
-	if err != nil {
-		return err
-	}
+	var services workerServices
 
-	service, err := operations.NewService(
+	graph := fx.New(workerOptions(
+		startupContext{startupCtx},
+		cfg,
 		store,
-		producer,
-	)
-	if err != nil {
-		return err
+		&services,
+	))
+	if err := graph.Err(); err != nil {
+		return dig.RootCause(err)
 	}
 
-	worker, err := operations.NewWorker(service)
-	if err != nil {
-		return err
-	}
-
-	client, err := jobs.NewWorkerClient(
-		startupCtx,
-		store.SQLDB(),
-		worker,
-		cfg.Concurrency,
-	)
-	if err != nil {
-		return err
-	}
+	client := services.client
 
 	var listenerConfig net.ListenConfig
 
@@ -160,14 +144,14 @@ func RunWorker(
 		loops.Go(func() {
 			runWorkerReconciliation(
 				reconciliationCtx,
-				service,
+				services.operations,
 			)
 		})
 
 		loops.Go(func() {
 			runCommandReconciliation(
 				reconciliationCtx,
-				commands.NewReconciler(store.Client),
+				services.reconciler,
 			)
 		})
 
