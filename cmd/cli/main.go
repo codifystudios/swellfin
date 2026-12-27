@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/codify-studios/swellfin/internal/config"
+	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/transport/cli"
 )

@@ -246,7 +246,7 @@ Run it from the repository root with Bash or Zsh. The example ports `55433` and 
     ./internal/platform/database \
     ./internal/platform/jobs \
     ./internal/modules/operations \
-    ./internal/bootstrap
+    ./internal/app
 )
 ```
 

@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/codify-studios/swellfin/internal/bootstrap"
-	"github.com/codify-studios/swellfin/internal/config"
+	"github.com/codify-studios/swellfin/internal/app"
+	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 )
 
@@ -58,5 +58,5 @@ func run() error {
 	)
 	defer stop()
 
-	return bootstrap.RunWorker(ctx, cfg)
+	return app.RunWorker(ctx, cfg)
 }

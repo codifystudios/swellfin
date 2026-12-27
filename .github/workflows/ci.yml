@@ -130,7 +130,7 @@ jobs:
             ./internal/platform/database \
             ./internal/platform/jobs \
             ./internal/modules/operations \
-            ./internal/bootstrap \
+            ./internal/app \
             ./internal/modules/agents \
             ./internal/transport/agenthttp
 
