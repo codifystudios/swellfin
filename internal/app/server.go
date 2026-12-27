@@ -8,22 +8,21 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/modules/auth"
-	"github.com/codify-studios/swellfin/internal/modules/environments"
-	"github.com/codify-studios/swellfin/internal/modules/projects"
-	"github.com/codify-studios/swellfin/internal/modules/secrets"
-	"github.com/codify-studios/swellfin/internal/modules/targets"
-	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"go.uber.org/dig"
+	"go.uber.org/fx"
+
 	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/realtime"
-	"github.com/codify-studios/swellfin/internal/platform/session"
-	httptransport "github.com/codify-studios/swellfin/internal/transport/http"
-	"github.com/codify-studios/swellfin/internal/transport/rpc"
 )
 
+const (
+	serverStartTimeout = 15 * time.Second
+	// Covers the HTTP and the realtime shutdown, ten seconds each.
+	serverStopTimeout = 30 * time.Second
+)
+
+// RunServer serves the API until ctx ends.
 func RunServer(ctx context.Context, cfg config.Config) error {
 	// PostgreSQL
 	dbCtx, dbCancel := context.WithTimeout(ctx, 10*time.Second)
@@ -49,66 +48,6 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("valkey connected")
 
-	// Session Manager
-	sessionManager := session.New(
-		cacheStore.Client,
-		cfg.SessionCookieSecure,
-	)
-
-	slog.Info(
-		"session manager initialized",
-		"secure_cookie",
-		cfg.SessionCookieSecure,
-	)
-
-	// Audit
-	auditService := audit.NewService(store.Client)
-
-	slog.Info("audit service initialized")
-
-	// Authentication
-	authService, err := auth.NewService(store.Client)
-	if err != nil {
-		return fmt.Errorf("auth initialization failed: %w", err)
-	}
-
-	authHandler := httptransport.NewAuthHandler(
-		authService,
-		sessionManager,
-		auditService,
-	)
-
-	slog.Info("authentication initialized")
-
-	// Workspaces
-	workspaceService := workspaces.NewService(store.Client)
-
-	slog.Info("workspace service initialized")
-
-	// Projects
-	projectService := projects.NewService(
-		store.Client,
-		workspaceService,
-	)
-
-	slog.Info("project service initialized")
-
-	// Environments
-	environmentService := environments.NewService(
-		store.Client,
-		workspaceService,
-	)
-
-	slog.Info("environment service initialized")
-
-	// Deployment targets
-	targetService := targets.NewService(
-		store.Client,
-		workspaceService,
-	)
-
-	slog.Info("deployment target service initialized")
-
 	// Secret encryption infrastructure
 	encryptionCtx, encryptionCancel := context.WithTimeout(
 		ctx,
@@ -131,106 +70,66 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	defer closeEncryption()
 
-	secretService := secrets.NewService(
-		store.Client,
-		secretEncryption,
-	)
+	served := make(serveErrors, 1)
 
-	slog.Info("secret service initialized")
-
-	// RPC Router
-	rpcRouter := rpc.NewRouter(
-		authService,
-		sessionManager,
-		workspaceService,
-		projectService,
-		environmentService,
-		targetService,
-		rpc.WithSecretService(secretService),
-	)
-
-	// Centrifuge
-	realtimeService, err := realtime.Start(
-		cfg.ValkeyURL,
-		rpcRouter.Register,
-	)
-	if err != nil {
-		return fmt.Errorf("centrifuge startup failed: %w", err)
+	application := fx.New(serverOptions(
+		cfg,
+		serverResources{
+			store:      store,
+			cache:      cacheStore,
+			encryption: secretEncryption,
+		},
+		served,
+	))
+	if err := application.Err(); err != nil {
+		return dig.RootCause(err)
 	}
 
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(
-			context.Background(),
-			10*time.Second,
-		)
-		defer cancel()
+	return serve(ctx, application, served)
+}
 
-		if err := realtimeService.Close(shutdownCtx); err != nil {
-			slog.Error(
-				"centrifuge shutdown failed",
-				"error", err,
-			)
-		}
-	}()
-
-	slog.Info("centrifuge started")
-
-	// Authenticated WebSocket Handler
-	websocketHandler := rpcRouter.Authenticate(
-		realtimeService.Handler(),
+func serve(
+	ctx context.Context,
+	application *fx.App,
+	served serveErrors,
+) error {
+	// The start must finish even if ctx ends meanwhile, so that the
+	// server still shuts down in order.
+	startCtx, cancelStart := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		serverStartTimeout,
 	)
+	defer cancelStart()
 
-	slog.Info("websocket authentication initialized")
-
-	// Readiness
-	ready := func(ctx context.Context) error {
-		if err := store.Ping(ctx); err != nil {
-			return err
-		}
-
-		return cacheStore.Ping(ctx)
+	if err := application.Start(startCtx); err != nil {
+		return err
 	}
 
-	// HTTP Server
-	server := &http.Server{
-		Addr: cfg.HTTPAddress,
-		Handler: httptransport.NewRouter(
-			ready,
-			websocketHandler,
-			authHandler,
-		),
-		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
+	var serveErr error
 
-	errCh := make(chan error, 1)
-
-	go func() {
-		slog.Info(
-			"starting swellfin server",
-			"address", server.Addr,
-		)
-
-		errCh <- server.ListenAndServe()
-	}()
-
-	// Graceful Shutdown
 	select {
-	case err := <-errCh:
+	case err := <-served:
 		if !errors.Is(err, http.ErrServerClosed) {
-			return err
+			serveErr = err
 		}
 
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(
-			context.Background(),
-			10*time.Second,
-		)
-		defer cancel()
+	}
 
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			return err
-		}
+	stopCtx, cancelStop := context.WithTimeout(
+		context.Background(),
+		serverStopTimeout,
+	)
+	defer cancelStop()
+
+	stopErr := application.Stop(stopCtx)
+
+	if serveErr != nil {
+		return serveErr
+	}
+
+	if stopErr != nil {
+		return stopErr
 	}
 
 	slog.Info("swellfin server stopped")
