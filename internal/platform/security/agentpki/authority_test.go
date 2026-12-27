@@ -1,8 +1,7 @@
 package agentpki
 
 import (
-	"bytes"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -16,19 +15,15 @@ import (
 func createTestCA(
 	t *testing.T,
 	configure func(*x509.Certificate),
-) ([]byte, ed25519.PrivateKey) {
+) ([]byte, *mldsa.PrivateKey) {
 	t.Helper()
 
-	publicKey, privateKey, err := ed25519.GenerateKey(
-		rand.Reader,
-	)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() {
-		clear(privateKey)
-	})
+	publicKey := privateKey.PublicKey()
 
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -42,7 +37,7 @@ func createTestCA(
 		NotBefore: now.Add(-time.Hour),
 		NotAfter:  now.Add(30 * 24 * time.Hour),
 
-		SignatureAlgorithm: x509.PureEd25519,
+		SignatureAlgorithm: x509.MLDSA65,
 
 		BasicConstraintsValid: true,
 		IsCA:                  true,
@@ -99,7 +94,6 @@ func TestAuthorityIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -148,15 +142,12 @@ func TestAuthorityIssue(t *testing.T) {
 		t.Fatal("unexpected extended key usage")
 	}
 
-	publicKey, ok := certificate.PublicKey.(ed25519.PublicKey)
+	publicKey, ok := certificate.PublicKey.(*mldsa.PublicKey)
 	if !ok {
 		t.Fatal("unexpected public key algorithm")
 	}
 
-	if !bytes.Equal(
-		publicKey,
-		privateKey.Public().(ed25519.PublicKey),
-	) {
+	if !publicKey.Equal(privateKey.PublicKey()) {
 		t.Fatal("certificate public key mismatch")
 	}
 
@@ -356,18 +347,15 @@ func TestNewAuthorityValidation(t *testing.T) {
 func TestAuthorityKeyMismatch(t *testing.T) {
 	der, privateKey := createTestCA(t, nil)
 
-	_, foreignKey, err := ed25519.GenerateKey(
-		rand.Reader,
-	)
+	foreignKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(foreignKey)
 
 	tests := []struct {
 		name string
 		der  []byte
-		key  ed25519.PrivateKey
+		key  *mldsa.PrivateKey
 	}{
 		{
 			name: "foreign private key",
@@ -384,9 +372,9 @@ func TestAuthorityKeyMismatch(t *testing.T) {
 			key:  privateKey,
 		},
 		{
-			name: "invalid private key length",
+			name: "wrong parameter set",
 			der:  der,
-			key:  make(ed25519.PrivateKey, 31),
+			key:  newTestKey(t, mldsa.MLDSA87()),
 		},
 	}
 
@@ -414,11 +402,10 @@ func TestAuthorityKeyMismatch(t *testing.T) {
 func TestAuthorityIssueRejection(t *testing.T) {
 	authority := newTestAuthority(t)
 
-	privateKey, csr, err := GenerateKeyAndCSR()
+	_, csr, err := GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	now := time.Now()
 

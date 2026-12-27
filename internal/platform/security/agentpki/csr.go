@@ -2,11 +2,10 @@ package agentpki
 
 import (
 	"bytes"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"errors"
-	"slices"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 )
@@ -28,18 +27,17 @@ var (
 // GenerateKeyAndCSR generates a new agent key pair
 // and its certificate signing request.
 func GenerateKeyAndCSR() (
-	ed25519.PrivateKey,
+	*mldsa.PrivateKey,
 	[]byte,
 	error,
 ) {
-	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		return nil, nil, ErrKeyGeneration
 	}
 
 	csr, err := CreateCSR(privateKey)
 	if err != nil {
-		clear(privateKey)
 		return nil, nil, err
 	}
 
@@ -49,14 +47,14 @@ func GenerateKeyAndCSR() (
 // CreateCSR creates a signing request for an existing key.
 // The agent does not choose its own certificate identity.
 func CreateCSR(
-	privateKey ed25519.PrivateKey,
+	privateKey *mldsa.PrivateKey,
 ) ([]byte, error) {
-	if len(privateKey) != ed25519.PrivateKeySize {
+	if !isMLDSA65Key(privateKey) {
 		return nil, ErrCSRCreation
 	}
 
 	template := &x509.CertificateRequest{
-		SignatureAlgorithm: x509.PureEd25519,
+		SignatureAlgorithm: x509.MLDSA65,
 	}
 
 	der, err := x509.CreateCertificateRequest(
@@ -81,7 +79,7 @@ func CreateCSR(
 // certificate permissions are assigned by the server.
 func ParseCSR(
 	der []byte,
-) (ed25519.PublicKey, error) {
+) (*mldsa.PublicKey, error) {
 	if len(der) == 0 ||
 		len(der) > protocol.MaxCSRBytes {
 		return nil, ErrInvalidCSR
@@ -92,10 +90,9 @@ func ParseCSR(
 		return nil, ErrInvalidCSR
 	}
 
-	publicKey, ok := request.PublicKey.(ed25519.PublicKey)
+	publicKey, ok := mldsa65PublicKey(request.PublicKey)
 	if !ok ||
-		len(publicKey) != ed25519.PublicKeySize ||
-		request.SignatureAlgorithm != x509.PureEd25519 {
+		request.SignatureAlgorithm != x509.MLDSA65 {
 		return nil, ErrInvalidCSR
 	}
 
@@ -120,5 +117,5 @@ func ParseCSR(
 		return nil, ErrInvalidCSR
 	}
 
-	return slices.Clone(publicKey), nil
+	return publicKey, nil
 }

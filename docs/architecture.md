@@ -64,7 +64,6 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Layout | `internal/bootstrap`, `internal/config`, `internal/transport` | `internal/app`, `internal/platform/config`, handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
-| Agent cryptography | Ed25519, X25519MLKEM768 with X25519 fallback | ML-DSA-65, X25519MLKEM768 only ([#64](https://github.com/codifystudios/swellfin/issues/64)) |
 
 ## 3. Resource model and authorization
 
@@ -208,11 +207,11 @@ cleartext when agent enrollment is introduced. Use scoped short-lived
 provider and agent identities where possible. Optional HashiCorp Vault
 compatibility is planned separately and is not currently supported.
 
-TLS 1.3 with supported hybrid X25519 + ML-KEM key exchange is the preferred
-post-quantum migration direction. Verify negotiation and termination
+The agent transport offers only TLS 1.3 with `X25519MLKEM768`, and agent
+certificates use ML-DSA-65; see [Agent certificates](agent-certificates.md). The
+server certificate may still be classical. Verify negotiation and termination
 boundaries, especially proxies and other external services. Support algorithm
-and key versioning. ML-KEM is key encapsulation, not bulk data encryption;
-post-quantum authentication/signature support may be evaluated separately.
+and key versioning.
 Do not claim full end-to-end quantum safety or FIPS certification.
 
 Build workers are separate execution boundaries. Isolate workspaces, cache,

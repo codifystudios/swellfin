@@ -2,7 +2,6 @@ package agenthttp
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json/v2"
@@ -413,7 +412,6 @@ func TestAgentHTTPIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(privateKey)
 
 	enrollmentRequest := protocol.EnrollmentRequest{
 		SupportedVersions: protocol.SupportedVersions(),
@@ -585,7 +583,6 @@ func TestAgentHTTPIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clear(nextKey)
 
 	rotationRequest := protocol.RotateCredentialRequest{
 		Session: session,
@@ -624,7 +621,7 @@ func TestAgentHTTPIntegration(t *testing.T) {
 		serverCertificate.Leaf,
 		tls.Certificate{
 			Certificate: rotation.Credential.CertificateChain,
-			PrivateKey:  ed25519.PrivateKey(nextKey),
+			PrivateKey:  nextKey,
 		},
 	)
 

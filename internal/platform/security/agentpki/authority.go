@@ -2,16 +2,14 @@ package agentpki
 
 import (
 	"bytes"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/x509"
 	"errors"
 	"log/slog"
 	"math/big"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
@@ -38,7 +36,7 @@ var (
 
 type Authority struct {
 	certificate *x509.Certificate
-	privateKey  ed25519.PrivateKey
+	privateKey  *mldsa.PrivateKey
 }
 
 func (a *Authority) String() string {
@@ -67,11 +65,11 @@ type IssuedCredential struct {
 // The private key must match the self-signed CA certificate.
 func NewAuthority(
 	certificateDER []byte,
-	privateKey ed25519.PrivateKey,
+	privateKey *mldsa.PrivateKey,
 ) (*Authority, error) {
 	if len(certificateDER) == 0 ||
 		len(certificateDER) > protocol.MaxCertificateBytes ||
-		len(privateKey) != ed25519.PrivateKeySize {
+		!isMLDSA65Key(privateKey) {
 		return nil, ErrInvalidAuthority
 	}
 
@@ -87,7 +85,7 @@ func NewAuthority(
 		!certificate.MaxPathLenZero ||
 		certificate.MaxPathLen != 0 ||
 		certificate.KeyUsage&x509.KeyUsageCertSign == 0 ||
-		certificate.SignatureAlgorithm != x509.PureEd25519 ||
+		certificate.SignatureAlgorithm != x509.MLDSA65 ||
 		len(certificate.UnhandledCriticalExtensions) != 0 {
 		return nil, ErrInvalidAuthority
 	}
@@ -98,27 +96,8 @@ func NewAuthority(
 		return nil, ErrInvalidAuthority
 	}
 
-	publicKey, ok := certificate.PublicKey.(ed25519.PublicKey)
-	if !ok {
-		return nil, ErrInvalidAuthority
-	}
-
-	derived := ed25519.NewKeyFromSeed(
-		privateKey[:ed25519.SeedSize],
-	)
-	defer clear(derived)
-
-	if subtle.ConstantTimeCompare(
-		privateKey,
-		derived,
-	) != 1 {
-		return nil, ErrInvalidAuthority
-	}
-
-	if !bytes.Equal(
-		publicKey,
-		derived.Public().(ed25519.PublicKey),
-	) {
+	publicKey, ok := mldsa65PublicKey(certificate.PublicKey)
+	if !ok || !publicKey.Equal(privateKey.PublicKey()) {
 		return nil, ErrInvalidAuthority
 	}
 
@@ -144,7 +123,7 @@ func NewAuthority(
 
 	return &Authority{
 		certificate: certificate,
-		privateKey:  slices.Clone(derived),
+		privateKey:  privateKey,
 	}, nil
 }
 
@@ -181,7 +160,7 @@ func (a *Authority) Issue(
 
 	if a == nil ||
 		a.certificate == nil ||
-		len(a.privateKey) != ed25519.PrivateKeySize ||
+		a.privateKey == nil ||
 		now.IsZero() {
 		return empty, ErrAuthorityUnavailable
 	}
@@ -224,7 +203,7 @@ func (a *Authority) Issue(
 		NotBefore: notBefore,
 		NotAfter:  expiresAt,
 
-		SignatureAlgorithm: x509.PureEd25519,
+		SignatureAlgorithm: x509.MLDSA65,
 
 		BasicConstraintsValid: true,
 		IsCA:                  false,
@@ -295,4 +274,24 @@ func (a *Authority) Issue(
 		NotBefore: certificate.NotBefore,
 		ExpiresAt: certificate.NotAfter,
 	}, nil
+}
+
+// mldsa65PublicKey accepts no other parameter set: all of them share one type.
+func mldsa65PublicKey(key any) (*mldsa.PublicKey, bool) {
+	publicKey, ok := key.(*mldsa.PublicKey)
+	if !ok || publicKey == nil || publicKey.Parameters() != mldsa.MLDSA65() {
+		return nil, false
+	}
+
+	return publicKey, true
+}
+
+func isMLDSA65Key(key *mldsa.PrivateKey) bool {
+	if key == nil {
+		return false
+	}
+
+	_, ok := mldsa65PublicKey(key.PublicKey())
+
+	return ok
 }

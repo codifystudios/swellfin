@@ -2,7 +2,7 @@ package agents
 
 import (
 	"bytes"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"errors"
@@ -24,17 +24,13 @@ import (
 
 func newEnrollmentRequest(
 	t *testing.T,
-) (ed25519.PrivateKey, protocol.EnrollmentRequest) {
+) (*mldsa.PrivateKey, protocol.EnrollmentRequest) {
 	t.Helper()
 
 	privateKey, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	t.Cleanup(func() {
-		clear(privateKey)
-	})
 
 	return privateKey, protocol.EnrollmentRequest{
 		SupportedVersions: protocol.SupportedVersions(),
@@ -145,7 +141,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 		t.Fatal("certificate identity does not match enrollment")
 	}
 
-	publicKey, ok := certificate.PublicKey.(ed25519.PublicKey)
+	publicKey, ok := certificate.PublicKey.(*mldsa.PublicKey)
 
 	if !ok {
 		t.Fatal("unexpected public key algorithm")

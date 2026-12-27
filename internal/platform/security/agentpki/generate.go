@@ -1,7 +1,7 @@
 package agentpki
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -18,13 +18,11 @@ var ErrAuthorityCreation = errors.New(
 // GenerateAuthority creates a dedicated, self-signed
 // certificate authority for agent client authentication.
 func GenerateAuthority() (*Authority, error) {
-	publicKey, privateKey, err := ed25519.GenerateKey(
-		rand.Reader,
-	)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		return nil, ErrAuthorityCreation
 	}
-	defer clear(privateKey)
+	publicKey := privateKey.PublicKey()
 
 	notBefore := time.Now().
 		UTC().
@@ -41,7 +39,7 @@ func GenerateAuthority() (*Authority, error) {
 			AuthorityLifetime,
 		),
 
-		SignatureAlgorithm: x509.PureEd25519,
+		SignatureAlgorithm: x509.MLDSA65,
 
 		BasicConstraintsValid: true,
 		IsCA:                  true,

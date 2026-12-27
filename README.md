@@ -210,6 +210,7 @@ Detailed acceptance criteria and current progress are tracked in [GitHub Issues]
 | [Project Lifecycle](docs/project-lifecycle.md) | Project states, permissions, archival, restoration and deletion |
 | [Environment Lifecycle](docs/environment-lifecycle.md) | Project-scoped environments, permissions, lifecycle and deletion dependencies |
 | [Deployment Targets](docs/deployment-targets.md) | Provider catalog, target lifecycle, permissions and environment assignment |
+| [Agent Certificates](docs/agent-certificates.md) | Agent certificate authority, algorithms and replacement |
 | [Secret Management](docs/secret-management.md) | Encrypted scopes, providers, key rotation, access control, backup and recovery |
 | [Durable Job Execution](docs/job-execution.md) | River migrations, operation lifecycle, retries, cancellation, worker recovery and health checks |
 | [Architecture](docs/architecture.md) | Delivery platform architecture and engineering decisions |

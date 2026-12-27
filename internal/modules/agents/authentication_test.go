@@ -1,7 +1,7 @@
 package agents
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -21,7 +21,7 @@ import (
 func testAgentTLSConnection(
 	t *testing.T,
 	f agentFixture,
-	privateKey ed25519.PrivateKey,
+	privateKey *mldsa.PrivateKey,
 	credential protocol.Credential,
 ) *tls.ConnectionState {
 	t.Helper()
@@ -459,7 +459,6 @@ func TestAgentAuthenticationIdentityMismatch(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer clear(privateKey)
 
 			issued, err := f.authority.Issue(
 				csr,

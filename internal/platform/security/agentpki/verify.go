@@ -2,7 +2,6 @@ package agentpki
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
 	"errors"
@@ -47,13 +46,12 @@ func (a *Authority) VerifyClientCertificate(
 
 	if certificate.IsCA ||
 		!certificate.BasicConstraintsValid ||
-		certificate.PublicKeyAlgorithm != x509.Ed25519 ||
-		certificate.SignatureAlgorithm != x509.PureEd25519 {
+		certificate.PublicKeyAlgorithm != x509.MLDSA ||
+		certificate.SignatureAlgorithm != x509.MLDSA65 {
 		return VerifiedCredential{}, ErrInvalidClientCertificate
 	}
 
-	publicKey, ok := certificate.PublicKey.(ed25519.PublicKey)
-	if !ok || len(publicKey) != ed25519.PublicKeySize {
+	if _, ok := mldsa65PublicKey(certificate.PublicKey); !ok {
 		return VerifiedCredential{}, ErrInvalidClientCertificate
 	}
 
