@@ -2,17 +2,14 @@ package rpc
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"log/slog"
-	"strings"
 
 	"github.com/centrifugal/centrifuge"
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
 const maxSecretRPCRequestBytes = 96 * 1024
@@ -88,27 +85,9 @@ func decodeSecretValue(input *string) ([]byte, error) {
 		return nil, centrifuge.ErrorBadRequest
 	}
 
-	encoded := *input
-
-	if len(encoded) > base64.StdEncoding.EncodedLen(
-		encryption.MaxSecretBytes,
-	) || strings.ContainsAny(encoded, "\r\n") {
+	value, err := secrets.DecodeValue(*input)
+	if err != nil {
 		return nil, centrifuge.ErrorBadRequest
-	}
-
-	value, err := base64.StdEncoding.
-		Strict().
-		DecodeString(encoded)
-
-	if err != nil ||
-		len(value) > encryption.MaxSecretBytes {
-		clear(value)
-
-		return nil, centrifuge.ErrorBadRequest
-	}
-
-	if value == nil {
-		value = []byte{}
 	}
 
 	return value, nil

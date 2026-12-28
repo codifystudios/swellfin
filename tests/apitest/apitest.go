@@ -26,9 +26,19 @@ import (
 // Events stands in for Centrifuge and keeps what was published.
 type Events []realtime.WorkspaceEventType
 
+// SecretChanged records a secret notification, which has a channel of its own.
+const SecretChanged realtime.WorkspaceEventType = "secret.changed"
+
 // PublishWorkspaceEvent implements realtime.WorkspacePublisher.
 func (e *Events) PublishWorkspaceEvent(_ uuid.UUID, event realtime.WorkspaceEventType) error {
 	*e = append(*e, event)
+
+	return nil
+}
+
+// PublishSecretChanged implements realtime.SecretPublisher.
+func (e *Events) PublishSecretChanged(uuid.UUID) error {
+	*e = append(*e, SecretChanged)
 
 	return nil
 }
@@ -45,7 +55,7 @@ type Env struct {
 }
 
 // Register adds the operations under test.
-type Register func(api huma.API, client *ent.Client, events realtime.WorkspacePublisher)
+type Register func(api huma.API, client *ent.Client, events *Events)
 
 // New prepares the database and the API, or skips without a test database.
 func New(t *testing.T, register Register) *Env {

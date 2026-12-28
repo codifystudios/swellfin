@@ -23,7 +23,7 @@ const newProject = `{"name":"Shop","slug":"shop","description":"first"}`
 func newEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, events realtime.WorkspacePublisher) {
+	return apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
 		projects.RegisterRoutes(api, projects.NewService(client, workspaces.NewService(client)), events)
 	})
 }

@@ -21,7 +21,7 @@ const newTarget = `{"name":"Host","slug":"host","provider":"docker"}`
 func newEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, events realtime.WorkspacePublisher) {
+	return apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
 		targets.RegisterRoutes(api, targets.NewService(client, workspaces.NewService(client)), events)
 	})
 }
