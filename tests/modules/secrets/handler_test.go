@@ -14,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
@@ -70,6 +71,7 @@ func newFixture(t *testing.T, crypto *encryption.Service) fixture {
 	env := apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
 		secrets.RegisterRoutes(api, secrets.NewService(client, crypto), events)
 		projects.RegisterRoutes(api, projects.NewService(client, workspaces.NewService(client)), events)
+		environments.RegisterRoutes(api, environments.NewService(client, workspaces.NewService(client)), events)
 	})
 
 	create := func(slug string) string {
@@ -298,4 +300,22 @@ func TestSecretConflictsAndEncryption(t *testing.T) {
 	without := newFixture(t, nil)
 	requireNoValue(t, without.Call(t, without.OwnerID, http.MethodPost, without.collection(),
 		createBody("A", encodedMarker), http.StatusServiceUnavailable, "encryption_unavailable"))
+}
+
+func TestSecretEnvironmentScope(t *testing.T) {
+	f := newFixture(t, newEncryption(t))
+	project := "?projectId=" + f.projectID
+	data := f.Call(t, f.OwnerID, http.MethodPost, f.Base()+"/projects/"+f.projectID+"/environments",
+		`{"name":"Prod","slug":"prod"}`, http.StatusCreated, "")
+	query := project + "&environmentId=" + apitest.Decode[struct{ ID string }](t, data).ID
+
+	created := f.create(t, query, "ENV_KEY")
+	if created.Scope != secrets.ScopeEnvironment {
+		t.Fatalf("scope: %s", created.Scope)
+	}
+
+	item := f.collection() + "/" + created.ID
+	f.Call(t, f.OwnerID, http.MethodGet, item+query, "", http.StatusOK, "")
+	f.Call(t, f.OwnerID, http.MethodGet, item+project, "", http.StatusNotFound, "secret_not_found")
+	f.Call(t, f.OwnerID, http.MethodGet, item, "", http.StatusNotFound, "secret_not_found")
 }

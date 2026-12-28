@@ -20,16 +20,20 @@ const (
 	secret     = "s3cr3t-value"
 )
 
+type echoRequest struct {
+	Name string `json:"name" maxLength:"3"`
+}
+
 type echoInput struct {
-	Body struct {
-		Name string `json:"name" maxLength:"3"`
-	}
+	Body echoRequest
+}
+
+type echoResponse struct {
+	UserID string `json:"userId"`
 }
 
 type echoOutput struct {
-	Body struct {
-		UserID string `json:"userId"`
-	}
+	Body echoResponse
 }
 
 func newHandler(userID uuid.UUID) http.Handler {
@@ -173,4 +177,17 @@ func TestSchemaNamesCarryThePackage(t *testing.T) {
 	if _, ok := api.OpenAPI().Components.Schemas.Map()["Httpapi_testItem"]; !ok {
 		t.Fatal("schema name lacks the package")
 	}
+}
+
+func TestUnnamedBodyIsRejected(t *testing.T) {
+	api, _ := httpapi.New(nil)
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("an unnamed body type was registered")
+		}
+	}()
+
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: httpapi.Prefix + "/unnamed"},
+		func(context.Context, *struct{ Body struct{ Name string } }) (*struct{}, error) { return nil, nil })
 }

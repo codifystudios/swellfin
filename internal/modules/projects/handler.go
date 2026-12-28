@@ -41,22 +41,26 @@ type listInput struct {
 	Archived bool `query:"archived" doc:"List the archived projects instead"`
 }
 
+type createBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description" required:"false"`
+}
+
 type createInput struct {
 	httpapi.WorkspacePath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description" required:"false"`
-	}
+	Body createBody
+}
+
+type updateBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
 }
 
 type updateInput struct {
 	ProjectPath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description"`
-	}
+	Body updateBody
 }
 
 type deleteInput struct {

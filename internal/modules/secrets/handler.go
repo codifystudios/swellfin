@@ -89,19 +89,23 @@ func (p SecretParams) resolve() (scope Scope, secretID uuid.UUID, err error) {
 	return scope, secretID, err
 }
 
+type createBody struct {
+	Name        string `json:"name"`
+	ValueBase64 string `json:"valueBase64" doc:"The value in standard base64; it cannot be read back"`
+}
+
 type createInput struct {
 	ScopeParams
-	Body struct {
-		Name        string `json:"name"`
-		ValueBase64 string `json:"valueBase64" doc:"The value in standard base64; it cannot be read back"`
-	}
+	Body createBody
+}
+
+type valueBody struct {
+	ValueBase64 string `json:"valueBase64" doc:"The new value in standard base64"`
 }
 
 type valueInput struct {
 	SecretParams
-	Body struct {
-		ValueBase64 string `json:"valueBase64" doc:"The new value in standard base64"`
-	}
+	Body valueBody
 }
 
 type deleteInput struct {
