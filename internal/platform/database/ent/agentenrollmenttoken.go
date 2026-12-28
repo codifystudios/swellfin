@@ -9,9 +9,10 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
+
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/google/uuid"
 )
 
 // AgentEnrollmentToken is the model entity for the AgentEnrollmentToken schema.

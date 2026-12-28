@@ -10,9 +10,10 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/google/uuid"
+
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/google/uuid"
 )
 
 // AgentEnrollmentTokenCreate is the builder for creating a AgentEnrollmentToken entity.

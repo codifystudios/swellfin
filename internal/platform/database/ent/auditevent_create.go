@@ -10,8 +10,9 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 )
 
 // AuditEventCreate is the builder for creating a AuditEvent entity.

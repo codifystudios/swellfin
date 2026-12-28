@@ -7,8 +7,9 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 )
 
 // ID filters vertices based on their ID field.

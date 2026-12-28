@@ -10,6 +10,7 @@ import (
 	_ "github.com/codify-studios/swellfin/internal/platform/database/ent/runtime"
 
 	"entgo.io/ent/dialect/sql/schema"
+
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/migrate"
 )
 
