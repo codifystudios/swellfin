@@ -33,6 +33,7 @@ func New(authenticate Authenticator) (huma.API, http.Handler) {
 	// No "$schema" fields and links: responses match the RPC ones.
 	config.SchemasPath = ""
 	config.CreateHooks = nil
+	config.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaName)
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		sessionScheme: {Type: "apiKey", In: "cookie", Name: "swellfin_session"},
 	}
