@@ -42,23 +42,27 @@ type listInput struct {
 	Archived bool `query:"archived" doc:"List the archived targets instead"`
 }
 
+type createBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description" required:"false"`
+	Provider    string `json:"provider" doc:"An ID from the provider list"`
+}
+
 type createInput struct {
 	httpapi.WorkspacePath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description" required:"false"`
-		Provider    string `json:"provider" doc:"An ID from the provider list"`
-	}
+	Body createBody
+}
+
+type updateBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
 }
 
 type updateInput struct {
 	TargetPath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description"`
-	}
+	Body updateBody
 }
 
 type providersOutput struct{ Body ProvidersResponse }

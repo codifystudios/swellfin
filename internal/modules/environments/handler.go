@@ -58,22 +58,26 @@ type listInput struct {
 	Archived bool `query:"archived" doc:"List the archived environments instead"`
 }
 
+type createBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description" required:"false"`
+}
+
 type createInput struct {
 	CollectionPath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description" required:"false"`
-	}
+	Body createBody
+}
+
+type updateBody struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
 }
 
 type updateInput struct {
 	EnvironmentPath
-	Body struct {
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Description string `json:"description"`
-	}
+	Body updateBody
 }
 
 type deleteInput struct {
@@ -81,11 +85,13 @@ type deleteInput struct {
 	ConfirmationSlug string `query:"confirmationSlug" required:"true" doc:"The slug of the environment to delete"`
 }
 
+type bindBody struct {
+	TargetID string `json:"targetId" format:"uuid"`
+}
+
 type bindInput struct {
 	EnvironmentPath
-	Body struct {
-		TargetID string `json:"targetId" format:"uuid"`
-	}
+	Body bindBody
 }
 
 type listOutput struct{ Body ListResponse }
