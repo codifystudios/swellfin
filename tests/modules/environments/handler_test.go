@@ -28,7 +28,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 
-	env := apitest.New(t, func(api huma.API, client *ent.Client, events realtime.WorkspacePublisher) {
+	env := apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
 		members := workspaces.NewService(client)
 		environments.RegisterRoutes(api, environments.NewService(client, members), events)
 		projects.RegisterRoutes(api, projects.NewService(client, members), events)

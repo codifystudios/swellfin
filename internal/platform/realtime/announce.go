@@ -39,3 +39,24 @@ func Announce(
 func (s *Service) Publisher() *Publisher {
 	return NewPublisher(s.node)
 }
+
+// SecretPublisher tells dashboards that the secrets of a workspace changed.
+type SecretPublisher interface {
+	PublishSecretChanged(workspaceID uuid.UUID) error
+}
+
+// AnnounceSecretChange publishes after a committed change. It logs no error
+// details, which could come from a provider.
+func AnnounceSecretChange(ctx context.Context, publisher SecretPublisher, workspaceID uuid.UUID) {
+	if publisher == nil {
+		return
+	}
+
+	if err := publisher.PublishSecretChanged(workspaceID); err != nil {
+		slog.WarnContext(
+			ctx,
+			"secret notification publication failed",
+			"workspace_id", workspaceID.String(),
+		)
+	}
+}

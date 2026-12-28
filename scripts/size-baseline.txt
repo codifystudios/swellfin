@@ -43,7 +43,6 @@ lines 636 internal/transport/rpc/project_test.go
 lines 747 internal/transport/rpc/project_update_test.go
 lines 586 internal/transport/rpc/realtime_test.go
 lines 862 internal/transport/rpc/refresh_test.go
-lines 509 internal/transport/rpc/secret.go
 lines 1325 internal/transport/rpc/secret_integration_test.go
 lines 783 internal/transport/rpc/secret_realtime_test.go
 lines 666 internal/transport/rpc/target_integration_test.go

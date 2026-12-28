@@ -10,6 +10,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
 
@@ -72,6 +74,10 @@ func (e *Env) deleteWorkspace(t *testing.T, id uuid.UUID) {
 	ctx := context.Background()
 
 	_, auditErr := e.Client.AuditEvent.Delete().Where(auditevent.WorkspaceIDEQ(id)).Exec(ctx)
+	inWorkspace := secret.WorkspaceIDEQ(id)
+	_, versionErr := e.Client.SecretVersion.Delete().
+		Where(secretversion.HasSecretWith(inWorkspace)).Exec(ctx)
+	_, secretErr := e.Client.Secret.Delete().Where(inWorkspace).Exec(ctx)
 	_, environmentErr := e.Client.Environment.Delete().
 		Where(environment.HasProjectWith(project.WorkspaceIDEQ(id))).Exec(ctx)
 	_, projectErr := e.Client.Project.Delete().Where(project.WorkspaceIDEQ(id)).Exec(ctx)
@@ -81,7 +87,7 @@ func (e *Env) deleteWorkspace(t *testing.T, id uuid.UUID) {
 		Where(workspacemembership.WorkspaceIDEQ(id)).Exec(ctx)
 	workspaceErr := e.Client.Workspace.DeleteOneID(id).Exec(ctx)
 
-	for _, err := range []error{auditErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
+	for _, err := range []error{auditErr, versionErr, secretErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
 		if err != nil {
 			t.Errorf("cleanup workspace: %v", err)
 		}
