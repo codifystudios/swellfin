@@ -21,7 +21,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -140,6 +142,8 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 		ctx := context.Background()
 		client := store.Client
 
+		_, projectErr := client.Project.Delete().
+			Where(project.WorkspaceIDEQ(workspaceID)).Exec(ctx)
 		_, auditErr := client.AuditEvent.Delete().
 			Where(auditevent.WorkspaceIDEQ(workspaceID)).Exec(ctx)
 		_, memberErr := client.WorkspaceMembership.Delete().
@@ -147,7 +151,7 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 		workspaceErr := client.Workspace.DeleteOneID(workspaceID).Exec(ctx)
 		userErr := client.User.DeleteOneID(userID).Exec(ctx)
 
-		for _, err := range []error{auditErr, memberErr, workspaceErr, userErr} {
+		for _, err := range []error{projectErr, auditErr, memberErr, workspaceErr, userErr} {
 			if err != nil {
 				t.Errorf("cleanup: %v", err)
 			}
@@ -278,6 +282,8 @@ func TestRunServerIntegration(t *testing.T) {
 		t.Fatalf("HTTP %s differs from RPC %s", got, reply.Data)
 	}
 
+	requireProjectEvent(t, client, cfg.HTTPAddress, cookie, workspaceID)
+
 	client.Close()
 	stop()
 
@@ -335,4 +341,65 @@ func getWorkspaces(t *testing.T, address, cookie string) []byte {
 	}
 
 	return body
+}
+
+// requireProjectEvent checks that a change over HTTP reaches open dashboards.
+func requireProjectEvent(
+	t *testing.T,
+	client *centrifuge.Client,
+	address, cookie string,
+	workspaceID uuid.UUID,
+) {
+	t.Helper()
+
+	subscription, err := client.NewSubscription(realtime.WorkspaceChannel(workspaceID))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	subscribed := make(chan struct{}, 1)
+	events := make(chan string, 1)
+	subscription.OnSubscribed(func(centrifuge.SubscribedEvent) { subscribed <- struct{}{} })
+	subscription.OnPublication(func(event centrifuge.PublicationEvent) { events <- string(event.Data) })
+
+	if err := subscription.Subscribe(); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-subscribed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("subscription not confirmed")
+	}
+
+	request, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		"http://"+address+"/api/v1/workspaces/"+workspaceID.String()+"/projects",
+		strings.NewReader(`{"name":"Event","slug":"event"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Cookie", cookie)
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("create project: HTTP %d", response.StatusCode)
+	}
+
+	select {
+	case event := <-events:
+		if event != `{"type":"project.created"}` {
+			t.Fatalf("unexpected event %s", event)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no project event")
+	}
 }
