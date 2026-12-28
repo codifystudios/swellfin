@@ -161,3 +161,16 @@ func TestOpenAPIDocument(t *testing.T) {
 		t.Fatal("documentation page is served")
 	}
 }
+
+type Item struct{ ID string }
+
+func TestSchemaNamesCarryThePackage(t *testing.T) {
+	api, _ := httpapi.New(nil)
+
+	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: httpapi.Prefix + "/item"},
+		func(context.Context, *struct{}) (*struct{ Body Item }, error) { return nil, nil })
+
+	if _, ok := api.OpenAPI().Components.Schemas.Map()["Httpapi_testItem"]; !ok {
+		t.Fatal("schema name lacks the package")
+	}
+}

@@ -1,0 +1,41 @@
+package realtime
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/google/uuid"
+)
+
+// WorkspacePublisher sends events to the dashboards of a workspace.
+type WorkspacePublisher interface {
+	PublishWorkspaceEvent(workspaceID uuid.UUID, eventType WorkspaceEventType) error
+}
+
+// Announce publishes an event after a committed change. A failure is only
+// logged, because the change itself has happened.
+func Announce(
+	ctx context.Context,
+	publisher WorkspacePublisher,
+	workspaceID uuid.UUID,
+	eventType WorkspaceEventType,
+) {
+	if publisher == nil {
+		return
+	}
+
+	if err := publisher.PublishWorkspaceEvent(workspaceID, eventType); err != nil {
+		slog.WarnContext(
+			ctx,
+			"workspace event publication failed",
+			"workspace_id", workspaceID.String(),
+			"event_type", eventType,
+			"error", err,
+		)
+	}
+}
+
+// Publisher returns the publisher of the running node.
+func (s *Service) Publisher() *Publisher {
+	return NewPublisher(s.node)
+}

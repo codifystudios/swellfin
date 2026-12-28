@@ -9,8 +9,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
 // apiHandler serves the HTTP API.
@@ -21,10 +23,13 @@ func newAPI(
 	authService *auth.Service,
 	sessions *scs.SessionManager,
 	workspaceService *workspaces.Service,
+	projectService *projects.Service,
+	realtimeService *realtime.Service,
 ) apiHandler {
 	api, handler := httpapi.New(sessionAuthenticator(authService, sessions))
 
 	workspaces.RegisterRoutes(api, workspaceService)
+	projects.RegisterRoutes(api, projectService, realtimeService.Publisher())
 
 	return apiHandler{handler}
 }
