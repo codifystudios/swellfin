@@ -9,10 +9,11 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
+
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
-	"github.com/google/uuid"
 )
 
 // WorkspaceMembership is the model entity for the WorkspaceMembership schema.

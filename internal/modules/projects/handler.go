@@ -74,38 +74,19 @@ type deleteOutput struct{ Body DeleteResult }
 func RegisterRoutes(api huma.API, service *Service, events realtime.WorkspacePublisher) {
 	h := handler{service: service, events: events}
 
-	huma.Register(api, operation("list-projects", http.MethodGet, collectionPath, "List projects"), h.list)
-	huma.Register(api, operation("get-project", http.MethodGet, itemPath, "Get a project"), h.get)
+	huma.Register(api, httpapi.NewOperation("projects", "list-projects", http.MethodGet, collectionPath, "List projects"), h.list)
+	huma.Register(api, httpapi.NewOperation("projects", "get-project", http.MethodGet, itemPath, "Get a project"), h.get)
 
-	create := operation("create-project", http.MethodPost, collectionPath, "Create a project")
+	create := httpapi.NewOperation("projects", "create-project", http.MethodPost, collectionPath, "Create a project")
 	create.DefaultStatus = http.StatusCreated
 	huma.Register(api, create, h.create)
 
-	huma.Register(api, operation("update-project", http.MethodPut, itemPath, "Update a project"), h.update)
-	huma.Register(api, operation("archive-project", http.MethodPost, itemPath+"/archive", "Archive a project"),
+	huma.Register(api, httpapi.NewOperation("projects", "update-project", http.MethodPut, itemPath, "Update a project"), h.update)
+	huma.Register(api, httpapi.NewOperation("projects", "archive-project", http.MethodPost, itemPath+"/archive", "Archive a project"),
 		h.setArchived(service.Archive, realtime.EventProjectArchived))
-	huma.Register(api, operation("restore-project", http.MethodPost, itemPath+"/restore", "Restore a project"),
+	huma.Register(api, httpapi.NewOperation("projects", "restore-project", http.MethodPost, itemPath+"/restore", "Restore a project"),
 		h.setArchived(service.Restore, realtime.EventProjectRestored))
-	huma.Register(api, operation("delete-project", http.MethodDelete, itemPath, "Delete an archived project"), h.delete)
-}
-
-func operation(id, method, path, summary string) huma.Operation {
-	return huma.Operation{
-		OperationID:  id,
-		Method:       method,
-		Path:         path,
-		Summary:      summary,
-		Tags:         []string{"projects"},
-		MaxBodyBytes: httpapi.MaxBodyBytes,
-		Errors: []int{
-			http.StatusBadRequest,
-			http.StatusUnauthorized,
-			http.StatusForbidden,
-			http.StatusNotFound,
-			http.StatusConflict,
-			http.StatusInternalServerError,
-		},
-	}
+	huma.Register(api, httpapi.NewOperation("projects", "delete-project", http.MethodDelete, itemPath, "Delete an archived project"), h.delete)
 }
 
 func (h handler) list(ctx context.Context, input *listInput) (*listOutput, error) {

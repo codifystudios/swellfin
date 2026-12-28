@@ -10,6 +10,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
@@ -24,12 +25,16 @@ func newAPI(
 	sessions *scs.SessionManager,
 	workspaceService *workspaces.Service,
 	projectService *projects.Service,
+	targetService *targets.Service,
 	realtimeService *realtime.Service,
 ) apiHandler {
 	api, handler := httpapi.New(sessionAuthenticator(authService, sessions))
 
 	workspaces.RegisterRoutes(api, workspaceService)
-	projects.RegisterRoutes(api, projectService, realtimeService.Publisher())
+	events := realtimeService.Publisher()
+
+	projects.RegisterRoutes(api, projectService, events)
+	targets.RegisterRoutes(api, targetService, events)
 
 	return apiHandler{handler}
 }

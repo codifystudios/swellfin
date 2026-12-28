@@ -9,13 +9,15 @@ import (
 	"log"
 	"reflect"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/migrate"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/migrate"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
