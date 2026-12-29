@@ -9,11 +9,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Update(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -27,7 +28,7 @@ func (s *Service) Update(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		[]workspacemembership.Role{
@@ -103,7 +104,7 @@ func (s *Service) Update(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				environmentID,
 				audit.ActionEnvironmentUpdated,
 			)
@@ -133,7 +134,7 @@ func (s *Service) Update(
 			workspaceID,
 			projectID,
 			environmentID.String(),
-			userID,
+			caller,
 		)
 	}
 

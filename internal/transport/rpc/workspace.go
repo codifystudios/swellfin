@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	workspaces "github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (r *Router) listWorkspaces(
@@ -25,7 +26,7 @@ func (r *Router) listWorkspaces(
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	result, err := r.workspaceService.ListForUser(queryCtx, id)
+	result, err := r.workspaceService.List(queryCtx, principal.User(id))
 	if err != nil {
 		slog.Error("workspace list failed", "error", err)
 

@@ -174,7 +174,7 @@ func TestProjectDeleteRPC(t *testing.T) {
 
 		result, err := projectService.Create(
 			ctx,
-			userID,
+			asUser(userID),
 			workspaceID,
 			projects.CreateInput{
 				Name:        "Project Deletion Test",
@@ -192,7 +192,7 @@ func TestProjectDeleteRPC(t *testing.T) {
 
 		lifecycle, err := projectService.Archive(
 			logging.WithRequestID(ctx, uuid.New()),
-			userID,
+			asUser(userID),
 			workspaceID,
 			rpcLifecycleProjectID(t, result),
 		)

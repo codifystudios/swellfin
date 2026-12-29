@@ -11,17 +11,18 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Disable(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 ) (MutationResult, error) {
 	return s.setDisabled(
 		ctx,
-		userID,
+		caller,
 		scope,
 		secretID,
 		true,
@@ -30,13 +31,13 @@ func (s *Service) Disable(
 
 func (s *Service) Enable(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 ) (MutationResult, error) {
 	return s.setDisabled(
 		ctx,
-		userID,
+		caller,
 		scope,
 		secretID,
 		false,
@@ -45,7 +46,7 @@ func (s *Service) Enable(
 
 func (s *Service) setDisabled(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 	disabled bool,
@@ -66,7 +67,7 @@ func (s *Service) setDisabled(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		writeAccess,
 		func(txClient *ent.Client) error {
@@ -125,7 +126,7 @@ func (s *Service) setDisabled(
 			if err := recordAudit(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				scope,
 				record.ID,
 				action,
@@ -152,7 +153,7 @@ func (s *Service) setDisabled(
 	if result.Changed {
 		logMutation(
 			ctx,
-			userID,
+			caller,
 			scope,
 			result.Secret.ID,
 			action,
@@ -173,7 +174,7 @@ type DeleteResult struct {
 
 func (s *Service) Delete(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 	input DeleteInput,
@@ -189,7 +190,7 @@ func (s *Service) Delete(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		ownerWriteAccess,
 		func(txClient *ent.Client) error {
@@ -255,7 +256,7 @@ func (s *Service) Delete(
 			if err := recordAudit(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				scope,
 				record.ID,
 				audit.ActionSecretDeleted,
@@ -277,7 +278,7 @@ func (s *Service) Delete(
 
 	logMutation(
 		ctx,
-		userID,
+		caller,
 		scope,
 		result.SecretID,
 		audit.ActionSecretDeleted,

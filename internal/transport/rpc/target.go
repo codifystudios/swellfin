@@ -11,6 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -79,7 +80,7 @@ func (r *Router) listTargetProviders(
 
 	result, err := r.targetService.ListProviders(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 	)
 	if err != nil {
@@ -132,7 +133,7 @@ func (r *Router) listTargets(
 
 	result, err := list(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 	)
 	if err != nil {
@@ -174,7 +175,7 @@ func (r *Router) getTarget(
 
 	result, err := r.targetService.Get(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.TargetID,
 	)
@@ -211,7 +212,7 @@ func (r *Router) createTarget(
 
 	result, err := r.targetService.Create(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.CreateInput,
 	)
@@ -258,7 +259,7 @@ func (r *Router) updateTarget(
 
 	result, err := r.targetService.Update(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.TargetID,
 		targets.UpdateInput{
@@ -321,7 +322,7 @@ func (r *Router) setTargetArchived(
 
 	result, err := operation(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.TargetID,
 	)

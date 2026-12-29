@@ -12,11 +12,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) BindTarget(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -27,25 +28,25 @@ func (s *Service) BindTarget(
 	}
 
 	return s.setTarget(
-		ctx, userID, workspaceID, projectID, environmentID, &targetID,
+		ctx, caller, workspaceID, projectID, environmentID, &targetID,
 	)
 }
 
 func (s *Service) UnbindTarget(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
 ) (BindingResult, error) {
 	return s.setTarget(
-		ctx, userID, workspaceID, projectID, environmentID, nil,
+		ctx, caller, workspaceID, projectID, environmentID, nil,
 	)
 }
 
 func (s *Service) setTarget(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -65,7 +66,7 @@ func (s *Service) setTarget(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		[]workspacemembership.Role{
@@ -143,7 +144,7 @@ func (s *Service) setTarget(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				environmentID,
 				action,
 			); err != nil {
@@ -169,7 +170,7 @@ func (s *Service) setTarget(
 			workspaceID,
 			projectID,
 			environmentID.String(),
-			userID,
+			caller,
 		)
 	}
 

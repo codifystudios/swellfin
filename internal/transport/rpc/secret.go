@@ -10,6 +10,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 const maxSecretRPCRequestBytes = 96 * 1024
@@ -175,7 +176,7 @@ func (r *Router) listSecrets(
 
 	items, err := r.secretService.List(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		scope,
 	)
 	if err != nil {
@@ -211,7 +212,7 @@ func (r *Router) handleSecretLookup(
 	case "secret.get":
 		result, err := r.secretService.Get(
 			ctx,
-			actorID,
+			principal.User(actorID),
 			scope,
 			input.SecretID,
 		)
@@ -225,7 +226,7 @@ func (r *Router) handleSecretLookup(
 	case "secret.versions":
 		items, err := r.secretService.ListVersions(
 			ctx,
-			actorID,
+			principal.User(actorID),
 			scope,
 			input.SecretID,
 		)
@@ -247,14 +248,14 @@ func (r *Router) handleSecretLookup(
 		if method == methodSecretDisable {
 			result, err = r.secretService.Disable(
 				ctx,
-				actorID,
+				principal.User(actorID),
 				scope,
 				input.SecretID,
 			)
 		} else {
 			result, err = r.secretService.Enable(
 				ctx,
-				actorID,
+				principal.User(actorID),
 				scope,
 				input.SecretID,
 			)
@@ -312,7 +313,7 @@ func (r *Router) createSecret(
 
 	result, err := r.secretService.Create(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		scope,
 		secrets.CreateInput{
 			Name:  input.Name,
@@ -361,7 +362,7 @@ func (r *Router) updateSecretValue(
 
 	result, err := r.secretService.UpdateValue(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		scope,
 		input.SecretID,
 		secrets.UpdateValueInput{
@@ -403,7 +404,7 @@ func (r *Router) deleteSecret(
 
 	result, err := r.secretService.Delete(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		scope,
 		input.SecretID,
 		secrets.DeleteInput{

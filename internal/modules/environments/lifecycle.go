@@ -10,18 +10,19 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Archive(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
 ) (LifecycleResult, error) {
 	return s.setArchived(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		environmentID,
@@ -31,14 +32,14 @@ func (s *Service) Archive(
 
 func (s *Service) Restore(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
 ) (LifecycleResult, error) {
 	return s.setArchived(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		environmentID,
@@ -48,7 +49,7 @@ func (s *Service) Restore(
 
 func (s *Service) setArchived(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -68,7 +69,7 @@ func (s *Service) setArchived(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		[]workspacemembership.Role{
@@ -135,7 +136,7 @@ func (s *Service) setArchived(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				environmentID,
 				action,
 			)
@@ -165,7 +166,7 @@ func (s *Service) setArchived(
 			workspaceID,
 			projectID,
 			environmentID.String(),
-			userID,
+			caller,
 		)
 	}
 

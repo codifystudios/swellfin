@@ -24,7 +24,7 @@ func RegisterRoutes(api huma.API, service *Service) {
 		Tags:        []string{"workspaces"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusInternalServerError},
 	}, func(ctx context.Context, _ *struct{}) (*listOutput, error) {
-		items, err := service.ListForUser(ctx, httpapi.UserID(ctx))
+		items, err := service.List(ctx, httpapi.Caller(ctx))
 		if err != nil {
 			slog.ErrorContext(ctx, "workspace list failed", "error", err)
 

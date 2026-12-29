@@ -6,6 +6,7 @@ import (
 	"github.com/centrifugal/centrifuge"
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -48,7 +49,7 @@ func (r *Router) bindEnvironmentTarget(
 
 	result, err := r.environmentService.BindTarget(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,
@@ -95,7 +96,7 @@ func (r *Router) unbindEnvironmentTarget(
 
 	result, err := r.environmentService.UnbindTarget(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,

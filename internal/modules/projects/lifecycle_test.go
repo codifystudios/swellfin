@@ -86,7 +86,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				archived, err := fixture.service.Archive(
 					logging.WithRequestID(ctx, archiveRequestID),
-					test.userID,
+					asUser(test.userID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -126,7 +126,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				repeatedArchive, err := fixture.service.Archive(
 					logging.WithRequestID(ctx, uuid.New()),
-					test.userID,
+					asUser(test.userID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -148,7 +148,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				restored, err := fixture.service.Restore(
 					logging.WithRequestID(ctx, restoreRequestID),
-					test.userID,
+					asUser(test.userID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -189,7 +189,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				repeatedRestore, err := fixture.service.Restore(
 					logging.WithRequestID(ctx, uuid.New()),
-					test.userID,
+					asUser(test.userID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -248,7 +248,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		result, err := fixture.service.Archive(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			archivedID,
 		)
@@ -270,7 +270,7 @@ func TestProjectLifecycle(t *testing.T) {
 			t.Run(reader.name, func(t *testing.T) {
 				activeProjects, err := fixture.service.List(
 					ctx,
-					reader.userID,
+					asUser(reader.userID),
 					fixture.workspaceID,
 				)
 				if err != nil {
@@ -292,7 +292,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				archivedProjects, err := fixture.service.ListArchived(
 					ctx,
-					reader.userID,
+					asUser(reader.userID),
 					fixture.workspaceID,
 				)
 				if err != nil {
@@ -314,7 +314,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				details, err := fixture.service.Get(
 					ctx,
-					reader.userID,
+					asUser(reader.userID),
 					fixture.workspaceID,
 					archivedID,
 				)
@@ -332,7 +332,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		_, err = fixture.service.ListArchived(
 			ctx,
-			fixture.outsiderID,
+			asUser(fixture.outsiderID),
 			fixture.workspaceID,
 		)
 		if !errors.Is(err, workspaces.ErrAccessDenied) {
@@ -341,7 +341,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		restored, err := fixture.service.Restore(
 			ctx,
-			fixture.adminID,
+			asUser(fixture.adminID),
 			fixture.workspaceID,
 			archivedID,
 		)
@@ -356,7 +356,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		activeProjects, err := fixture.service.List(
 			ctx,
-			fixture.viewerID,
+			asUser(fixture.viewerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -372,7 +372,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		archivedProjects, err := fixture.service.ListArchived(
 			ctx,
-			fixture.viewerID,
+			asUser(fixture.viewerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -499,7 +499,7 @@ func TestProjectLifecycle(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := fixture.service.Archive(
 					ctx,
-					test.userID,
+					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
 				)
@@ -513,7 +513,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				_, err = fixture.service.Restore(
 					ctx,
-					test.userID,
+					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
 				)
@@ -529,7 +529,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		localRecord, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			localID,
 		)
@@ -545,7 +545,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		foreignRecord, err := foreign.service.Get(
 			ctx,
-			foreign.ownerID,
+			asUser(foreign.ownerID),
 			foreign.workspaceID,
 			foreignID,
 		)
@@ -579,7 +579,7 @@ func TestProjectLifecycle(t *testing.T) {
 		// the project is actually archived.
 		archived, err := fixture.service.Archive(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			localID,
 		)
@@ -594,7 +594,7 @@ func TestProjectLifecycle(t *testing.T) {
 		} {
 			_, err := fixture.service.Restore(
 				ctx,
-				userID,
+				asUser(userID),
 				fixture.workspaceID,
 				localID,
 			)
@@ -605,7 +605,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		record, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			localID,
 		)
@@ -649,7 +649,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		archived, err := fixture.service.Archive(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -664,7 +664,7 @@ func TestProjectLifecycle(t *testing.T) {
 		} {
 			_, err := fixture.service.Update(
 				ctx,
-				userID,
+				asUser(userID),
 				fixture.workspaceID,
 				projectID,
 				UpdateInput{
@@ -681,7 +681,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		_, err = fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -696,7 +696,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		_, err = fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Duplicate",
@@ -718,7 +718,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		_, err = fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			lifecycleProjectID(t, other),
 			UpdateInput{
@@ -733,7 +733,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.viewerID,
+			asUser(fixture.viewerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -764,7 +764,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		_, err = fixture.service.Restore(
 			ctx,
-			fixture.adminID,
+			asUser(fixture.adminID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -774,7 +774,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		updated, err := fixture.service.Update(
 			ctx,
-			fixture.memberID,
+			asUser(fixture.memberID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -829,7 +829,7 @@ func TestProjectLifecycle(t *testing.T) {
 				if test.action == audit.ActionProjectRestored {
 					result, err := fixture.service.Archive(
 						ctx,
-						fixture.ownerID,
+						asUser(fixture.ownerID),
 						fixture.workspaceID,
 						projectID,
 					)
@@ -875,14 +875,14 @@ func TestProjectLifecycle(t *testing.T) {
 				if test.action == audit.ActionProjectArchived {
 					_, err = fixture.service.Archive(
 						ctx,
-						fixture.ownerID,
+						asUser(fixture.ownerID),
 						fixture.workspaceID,
 						projectID,
 					)
 				} else {
 					_, err = fixture.service.Restore(
 						ctx,
-						fixture.ownerID,
+						asUser(fixture.ownerID),
 						fixture.workspaceID,
 						projectID,
 					)
@@ -894,7 +894,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				after, err := fixture.service.Get(
 					ctx,
-					fixture.ownerID,
+					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -955,7 +955,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 				result, err := fixture.service.Archive(
 					logging.WithRequestID(ctx, uuid.New()),
-					userID,
+					asUser(userID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -996,7 +996,7 @@ func TestProjectLifecycle(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -1030,7 +1030,7 @@ func createLifecycleTestProject(
 
 	created, err := service.Create(
 		ctx,
-		userID,
+		asUser(userID),
 		workspaceID,
 		CreateInput{
 			Name:        "Lifecycle test project",
@@ -1046,7 +1046,7 @@ func createLifecycleTestProject(
 	// timestamp precision.
 	result, err := service.Get(
 		ctx,
-		userID,
+		asUser(userID),
 		workspaceID,
 		lifecycleProjectID(t, created),
 	)

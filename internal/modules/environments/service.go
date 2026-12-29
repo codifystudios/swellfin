@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 var (
@@ -41,13 +42,13 @@ func NewService(
 
 func (s *Service) List(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) ([]Summary, error) {
 	return s.listByArchivalState(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		false,
@@ -56,13 +57,13 @@ func (s *Service) List(
 
 func (s *Service) ListArchived(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) ([]Summary, error) {
 	return s.listByArchivalState(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		true,
@@ -71,14 +72,14 @@ func (s *Service) ListArchived(
 
 func (s *Service) listByArchivalState(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	archived bool,
 ) ([]Summary, error) {
 	if err := s.authorizeRead(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 	); err != nil {
@@ -128,7 +129,7 @@ func (s *Service) listByArchivalState(
 
 func (s *Service) Get(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -139,7 +140,7 @@ func (s *Service) Get(
 
 	if err := s.authorizeRead(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 	); err != nil {
@@ -173,7 +174,7 @@ func (s *Service) Get(
 
 func (s *Service) Create(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	input CreateInput,
@@ -182,7 +183,7 @@ func (s *Service) Create(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		[]workspacemembership.Role{
@@ -222,7 +223,7 @@ func (s *Service) Create(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				record.ID,
 				audit.ActionEnvironmentCreated,
 			)
@@ -245,7 +246,7 @@ func (s *Service) Create(
 		workspaceID,
 		projectID,
 		result.ID,
-		userID,
+		caller,
 	)
 
 	return result, nil
@@ -253,11 +254,11 @@ func (s *Service) Create(
 
 func (s *Service) authorizeRead(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) error {
-	if userID == uuid.Nil ||
+	if !caller.Valid() ||
 		workspaceID == uuid.Nil ||
 		projectID == uuid.Nil {
 		return ErrInvalidInput
@@ -265,7 +266,7 @@ func (s *Service) authorizeRead(
 
 	err := s.workspaces.RequireRole(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		workspacemembership.RoleOwner,
 		workspacemembership.RoleAdmin,
@@ -289,13 +290,13 @@ func (s *Service) authorizeRead(
 
 func (s *Service) withMutation(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	roles []workspacemembership.Role,
 	fn func(*ent.Client) error,
 ) error {
-	if userID == uuid.Nil ||
+	if !caller.Valid() ||
 		workspaceID == uuid.Nil ||
 		projectID == uuid.Nil {
 		return ErrInvalidInput
@@ -311,7 +312,7 @@ func (s *Service) withMutation(
 
 			err := workspaceService.RequireRole(
 				ctx,
-				userID,
+				caller,
 				workspaceID,
 				roles...,
 			)
@@ -409,7 +410,7 @@ func recordAudit(
 	ctx context.Context,
 	client *ent.Client,
 	workspaceID uuid.UUID,
-	userID uuid.UUID,
+	caller principal.Principal,
 	environmentID uuid.UUID,
 	action audit.Action,
 ) error {
@@ -417,8 +418,8 @@ func recordAudit(
 
 	err := auditService.Record(ctx, audit.Event{
 		WorkspaceID:  workspaceID,
-		ActorType:    auditevent.ActorTypeUser,
-		ActorID:      userID,
+		ActorType:    caller.ActorType(),
+		ActorID:      caller.ID,
 		Action:       action,
 		ResourceType: audit.ResourceEnvironment,
 		ResourceID:   environmentID,
@@ -440,7 +441,7 @@ func logMutation(
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID string,
-	userID uuid.UUID,
+	caller principal.Principal,
 ) {
 	slog.InfoContext(
 		ctx,
@@ -449,7 +450,7 @@ func logMutation(
 		"workspace_id", workspaceID.String(),
 		"project_id", projectID.String(),
 		"environment_id", environmentID,
-		"actor_id", userID.String(),
+		"actor_id", caller.ID.String(),
 	)
 }
 

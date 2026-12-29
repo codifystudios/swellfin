@@ -28,7 +28,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	item, err := f.service.Create(
 		logging.WithRequestID(f.ctx, requestID),
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		CreateInput{
 			Name:  "DATABASE_PASSWORD",
@@ -118,7 +118,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	updated, err := f.service.UpdateValue(
 		logging.WithRequestID(f.ctx, updateRequestID),
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -181,7 +181,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	updated, err = f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -197,7 +197,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	updated, err = f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -248,7 +248,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	items, err := f.service.List(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 	)
 
@@ -262,7 +262,7 @@ func TestSecretServiceStorage(t *testing.T) {
 
 	versions, err := f.service.ListVersions(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -373,7 +373,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 	} {
 		_, err := f.service.Create(
 			f.ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			scope,
 			CreateInput{
 				Name:  "API_TOKEN",
@@ -400,7 +400,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 	for _, tt := range tests {
 		items, err := f.service.List(
 			f.ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			tt.scope,
 		)
 
@@ -420,7 +420,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 	} {
 		_, err := f.service.Get(
 			f.ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			scope,
 			environmentID,
 		)
@@ -430,7 +430,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 
 	_, err := f.service.Get(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		foreignID,
 	)
@@ -442,7 +442,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 
 	_, err = f.service.List(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		invalidScope,
 	)
 
@@ -453,7 +453,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 
 	_, err = f.service.List(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		invalidScope,
 	)
 
@@ -483,7 +483,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 
 	_, err = f.service.Get(
 		f.ctx,
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		environmentID,
 	)
@@ -543,7 +543,7 @@ func requireDeniedSecretOperations(
 
 	_, err := f.service.List(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 	)
 
@@ -551,7 +551,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.Get(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		secretID,
 	)
@@ -560,7 +560,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.ListVersions(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		secretID,
 	)
@@ -569,7 +569,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.Create(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		CreateInput{
 			Name:  "UNAUTHORIZED_SECRET",
@@ -581,7 +581,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		secretID,
 		UpdateValueInput{
@@ -593,7 +593,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.Disable(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		secretID,
 	)
@@ -602,7 +602,7 @@ func requireDeniedSecretOperations(
 
 	_, err = f.service.Enable(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		f.environment,
 		secretID,
 	)

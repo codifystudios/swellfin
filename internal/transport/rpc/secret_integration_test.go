@@ -428,7 +428,7 @@ func TestSecretRPCIntegration(t *testing.T) {
 
 	project, err := projectService.Create(
 		ctx,
-		owner.id,
+		asUser(owner.id),
 		workspace.ID,
 		projects.CreateInput{
 			Name: "Secret RPC Integration",
@@ -443,7 +443,7 @@ func TestSecretRPCIntegration(t *testing.T) {
 
 	environment, err := environmentService.Create(
 		ctx,
-		owner.id,
+		asUser(owner.id),
 		workspace.ID,
 		projectID,
 		environments.CreateInput{

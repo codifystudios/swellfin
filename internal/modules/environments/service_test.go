@@ -23,7 +23,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		active, err := f.service.List(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -33,7 +33,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		archived, err := f.service.ListArchived(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -107,7 +107,7 @@ func TestEnvironmentService(t *testing.T) {
 		} {
 			items, err := f.service.List(
 				ctx,
-				reader,
+				asUser(reader),
 				f.workspaceID,
 				f.projectID,
 			)
@@ -122,7 +122,7 @@ func TestEnvironmentService(t *testing.T) {
 
 				details, err := f.service.Get(
 					ctx,
-					reader,
+					asUser(reader),
 					f.workspaceID,
 					f.projectID,
 					environmentTestID(t, item),
@@ -179,7 +179,7 @@ func TestEnvironmentService(t *testing.T) {
 		} {
 			_, err := f.service.Create(
 				ctx,
-				actorID,
+				asUser(actorID),
 				f.workspaceID,
 				f.projectID,
 				CreateInput{
@@ -198,7 +198,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		items, err := f.service.List(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -332,7 +332,7 @@ func TestEnvironmentService(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := f.service.Get(
 					ctx,
-					test.actorID,
+					asUser(test.actorID),
 					test.workspaceID,
 					test.projectID,
 					test.environmentID,
@@ -350,7 +350,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		items, err := f.service.List(
 			ctx,
-			f.viewerID,
+			asUser(f.viewerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -367,7 +367,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err = f.service.Get(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.otherWorkspaceID,
 			f.otherProjectID,
 			environmentTestID(t, foreign),
@@ -398,7 +398,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err := f.service.Create(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			input,
@@ -409,7 +409,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err = f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			environmentTestID(t, item),
@@ -420,7 +420,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err = f.service.Create(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			input,
@@ -431,7 +431,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err = f.service.Create(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.siblingID,
 			input,
@@ -471,7 +471,7 @@ func TestEnvironmentService(t *testing.T) {
 
 			result, err := f.service.Update(
 				logging.WithRequestID(ctx, requestID),
-				role.id,
+				asUser(role.id),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -510,7 +510,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		before, err := f.service.Get(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -521,7 +521,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		unchanged, err := f.service.Update(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -577,7 +577,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		before, err := f.service.Get(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -652,7 +652,7 @@ func TestEnvironmentService(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := f.service.Update(
 					ctx,
-					test.actorID,
+					asUser(test.actorID),
 					f.workspaceID,
 					test.projectID,
 					id,
@@ -671,7 +671,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		after, err := f.service.Get(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -719,7 +719,7 @@ func TestEnvironmentService(t *testing.T) {
 
 		_, err = f.service.Get(
 			ctx,
-			f.memberID,
+			asUser(f.memberID),
 			f.workspaceID,
 			f.projectID,
 			environmentTestID(t, item),

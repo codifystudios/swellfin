@@ -11,6 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -138,7 +139,7 @@ func (h handler) list(ctx context.Context, input *listInput) (*listOutput, error
 		list = h.service.ListArchived
 	}
 
-	items, err := list(ctx, httpapi.UserID(ctx), workspaceID, projectID)
+	items, err := list(ctx, httpapi.Caller(ctx), workspaceID, projectID)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -152,7 +153,7 @@ func (h handler) get(ctx context.Context, input *EnvironmentPath) (*environmentO
 		return nil, err
 	}
 
-	result, err := h.service.Get(ctx, httpapi.UserID(ctx), ids.workspace, ids.project, ids.environment)
+	result, err := h.service.Get(ctx, httpapi.Caller(ctx), ids.workspace, ids.project, ids.environment)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -166,7 +167,7 @@ func (h handler) create(ctx context.Context, input *createInput) (*environmentOu
 		return nil, err
 	}
 
-	result, err := h.service.Create(ctx, httpapi.UserID(ctx), workspaceID, projectID, CreateInput{
+	result, err := h.service.Create(ctx, httpapi.Caller(ctx), workspaceID, projectID, CreateInput{
 		Name:        input.Body.Name,
 		Slug:        input.Body.Slug,
 		Description: input.Body.Description,
@@ -201,7 +202,7 @@ func (h handler) update(ctx context.Context, input *updateInput) (*environmentOu
 		return nil, err
 	}
 
-	result, err := h.service.Update(ctx, httpapi.UserID(ctx), ids.workspace, ids.project, ids.environment,
+	result, err := h.service.Update(ctx, httpapi.Caller(ctx), ids.workspace, ids.project, ids.environment,
 		UpdateInput{
 			Name:        input.Body.Name,
 			Slug:        input.Body.Slug,
@@ -214,7 +215,7 @@ func (h handler) update(ctx context.Context, input *updateInput) (*environmentOu
 	return h.changed(ctx, ids.workspace, result.Environment, result.Changed, realtime.EventEnvironmentUpdated)
 }
 
-type lifecycleChange func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (LifecycleResult, error)
+type lifecycleChange func(context.Context, principal.Principal, uuid.UUID, uuid.UUID, uuid.UUID) (LifecycleResult, error)
 
 func (h handler) setArchived(
 	change lifecycleChange,
@@ -226,7 +227,7 @@ func (h handler) setArchived(
 			return nil, err
 		}
 
-		result, err := change(ctx, httpapi.UserID(ctx), ids.workspace, ids.project, ids.environment)
+		result, err := change(ctx, httpapi.Caller(ctx), ids.workspace, ids.project, ids.environment)
 		if err != nil {
 			return nil, apiError(ctx, err)
 		}
@@ -241,7 +242,7 @@ func (h handler) delete(ctx context.Context, input *deleteInput) (*deleteOutput,
 		return nil, err
 	}
 
-	result, err := h.service.Delete(ctx, httpapi.UserID(ctx), ids.workspace, ids.project, ids.environment,
+	result, err := h.service.Delete(ctx, httpapi.Caller(ctx), ids.workspace, ids.project, ids.environment,
 		DeleteInput{ConfirmationSlug: input.ConfirmationSlug})
 	if err != nil {
 		return nil, apiError(ctx, err)
@@ -263,7 +264,7 @@ func (h handler) bindTarget(ctx context.Context, input *bindInput) (*environment
 		return nil, err
 	}
 
-	result, err := h.service.BindTarget(ctx, httpapi.UserID(ctx),
+	result, err := h.service.BindTarget(ctx, httpapi.Caller(ctx),
 		ids.workspace, ids.project, ids.environment, targetID)
 	if err != nil {
 		return nil, apiError(ctx, err)
@@ -279,7 +280,7 @@ func (h handler) unbindTarget(ctx context.Context, input *EnvironmentPath) (*env
 		return nil, err
 	}
 
-	result, err := h.service.UnbindTarget(ctx, httpapi.UserID(ctx), ids.workspace, ids.project, ids.environment)
+	result, err := h.service.UnbindTarget(ctx, httpapi.Caller(ctx), ids.workspace, ids.project, ids.environment)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}

@@ -54,7 +54,7 @@ func newHandler(userID uuid.UUID) http.Handler {
 		Path:        httpapi.Prefix + "/echo",
 	}, func(ctx context.Context, _ *echoInput) (*echoOutput, error) {
 		output := &echoOutput{}
-		output.Body.UserID = httpapi.UserID(ctx).String()
+		output.Body.UserID = httpapi.Caller(ctx).ID.String()
 
 		return output, nil
 	})

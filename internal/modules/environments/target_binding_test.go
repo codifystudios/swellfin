@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func getEnvironmentForTargetTest(
@@ -25,7 +26,7 @@ func getEnvironmentForTargetTest(
 	t.Helper()
 
 	result, err := f.service.Get(
-		ctx, f.ownerID, f.workspaceID, projectID, environmentID,
+		ctx, principal.User(f.ownerID), f.workspaceID, projectID, environmentID,
 	)
 	requireTargetError(t, err, nil)
 
@@ -66,7 +67,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 
 		initial := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 
-		same, err := f.service.UnbindTarget(ctx, f.adminID, f.workspaceID, f.projectID, id)
+		same, err := f.service.UnbindTarget(ctx, principal.User(f.adminID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, nil)
 
 		if same.Changed {
@@ -79,7 +80,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		bindRequestID := uuid.New()
 		bound, err := f.service.BindTarget(
 			logging.WithRequestID(ctx, bindRequestID),
-			f.ownerID, f.workspaceID, f.projectID, id, dockerID,
+			principal.User(f.ownerID), f.workspaceID, f.projectID, id, dockerID,
 		)
 		requireTargetError(t, err, nil)
 
@@ -97,7 +98,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		requireTargetBinding(t, boundState, &dockerID)
 
 		repeated, err := f.service.BindTarget(
-			ctx, f.adminID, f.workspaceID, f.projectID, id, dockerID,
+			ctx, principal.User(f.adminID), f.workspaceID, f.projectID, id, dockerID,
 		)
 		requireTargetError(t, err, nil)
 
@@ -110,7 +111,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 
 		// Metadata editing must preserve the target reference.
 		updated, err := f.service.Update(
-			ctx, f.memberID, f.workspaceID, f.projectID, id,
+			ctx, principal.User(f.memberID), f.workspaceID, f.projectID, id,
 			UpdateInput{
 				Name:        "Production",
 				Slug:        "production",
@@ -123,7 +124,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		replaceRequestID := uuid.New()
 		replaced, err := f.service.BindTarget(
 			logging.WithRequestID(ctx, replaceRequestID),
-			f.adminID, f.workspaceID, f.projectID, id, podmanID,
+			principal.User(f.adminID), f.workspaceID, f.projectID, id, podmanID,
 		)
 		requireTargetError(t, err, nil)
 
@@ -137,7 +138,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 			replaceRequestID, audit.ActionEnvironmentTargetBound,
 		)
 
-		list, err := f.service.List(ctx, f.viewerID, f.workspaceID, f.projectID)
+		list, err := f.service.List(ctx, principal.User(f.viewerID), f.workspaceID, f.projectID)
 		requireTargetError(t, err, nil)
 
 		if len(list) != 1 {
@@ -147,7 +148,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		requireTargetBinding(t, list[0], &podmanID)
 
 		// Replacing the binding releases the old target.
-		archivedDocker, err := service.Archive(ctx, f.ownerID, f.workspaceID, dockerID)
+		archivedDocker, err := service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, dockerID)
 		requireTargetError(t, err, nil)
 
 		if !archivedDocker.Changed {
@@ -157,7 +158,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		unbindRequestID := uuid.New()
 		unbound, err := f.service.UnbindTarget(
 			logging.WithRequestID(ctx, unbindRequestID),
-			f.adminID, f.workspaceID, f.projectID, id,
+			principal.User(f.adminID), f.workspaceID, f.projectID, id,
 		)
 		requireTargetError(t, err, nil)
 
@@ -173,7 +174,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 
 		unboundState := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 
-		repeated, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+		repeated, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, nil)
 
 		if repeated.Changed {
@@ -200,7 +201,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		foreignID := targetTestID(t, foreign)
 		archivedID := targetTestID(t, archived)
 
-		_, err := service.Archive(ctx, f.adminID, f.workspaceID, archivedID)
+		_, err := service.Archive(ctx, principal.User(f.adminID), f.workspaceID, archivedID)
 		requireTargetError(t, err, nil)
 
 		item := createTestEnvironment(t, ctx, f, f.ownerID, f.workspaceID, f.projectID, "primary")
@@ -242,7 +243,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := f.service.BindTarget(
-					ctx, test.actorID, test.workspaceID, test.projectID,
+					ctx, principal.User(test.actorID), test.workspaceID, test.projectID,
 					test.environmentID, test.targetID,
 				)
 				requireTargetError(t, err, test.want)
@@ -254,45 +255,45 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		requireEnvironmentAuditCount(t, ctx, client, siblingID, 1)
 		requireEnvironmentAuditCount(t, ctx, client, otherID, 1)
 
-		_, err = f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id, localID)
+		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, localID)
 		requireTargetError(t, err, nil)
 
 		bound := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 
 		for _, actor := range []uuid.UUID{f.memberID, f.viewerID, f.outsiderID} {
-			_, err := f.service.UnbindTarget(ctx, actor, f.workspaceID, f.projectID, id)
+			_, err := f.service.UnbindTarget(ctx, principal.User(actor), f.workspaceID, f.projectID, id)
 			requireTargetError(t, err, workspaces.ErrAccessDenied)
 		}
 
-		_, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.siblingID, id)
+		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.siblingID, id)
 		requireTargetError(t, err, ErrNotFound)
 
 		requireEnvironmentState(t, bound, getEnvironmentForTargetTest(t, ctx, f, f.projectID, id))
 		requireEnvironmentAuditCount(t, ctx, client, id, 2)
 
-		_, err = f.service.Archive(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+		_, err = f.service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, nil)
 
-		_, err = f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id, localID)
+		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, localID)
 		requireTargetError(t, err, ErrConflict)
 
-		_, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, ErrConflict)
 
 		archivedEnvironment := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 		requireTargetBinding(t, archivedEnvironment, &localID)
 		requireEnvironmentAuditCount(t, ctx, client, id, 3)
 
-		_, err = f.service.Restore(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+		_, err = f.service.Restore(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, nil)
 
-		_, err = f.projectService.Archive(ctx, f.ownerID, f.workspaceID, f.projectID)
+		_, err = f.projectService.Archive(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID)
 		requireTargetError(t, err, nil)
 
-		_, err = f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id, localID)
+		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, localID)
 		requireTargetError(t, err, ErrConflict)
 
-		_, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 		requireTargetError(t, err, ErrConflict)
 		requireEnvironmentAuditCount(t, ctx, client, id, 4)
 	})
@@ -309,15 +310,15 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		aID := environmentTestID(t, a)
 		bID := environmentTestID(t, b)
 
-		_, err := f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, aID, targetID)
+		_, err := f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID, targetID)
 		requireTargetError(t, err, nil)
 
-		_, err = f.service.BindTarget(ctx, f.adminID, f.workspaceID, f.siblingID, bID, targetID)
+		_, err = f.service.BindTarget(ctx, principal.User(f.adminID), f.workspaceID, f.siblingID, bID, targetID)
 		requireTargetError(t, err, nil)
 
 		before := getTestTarget(t, ctx, service, f, targetID)
 
-		_, err = service.Archive(ctx, f.ownerID, f.workspaceID, targetID)
+		_, err = service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, targetID)
 		requireTargetError(t, err, targets.ErrConflict)
 
 		// Verify that the database also rejects direct deletion while
@@ -327,39 +328,39 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 			t.Fatalf("expected foreign-key restriction, got %v", err)
 		}
 
-		_, err = f.service.Archive(ctx, f.ownerID, f.workspaceID, f.projectID, aID)
+		_, err = f.service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID)
 		requireTargetError(t, err, nil)
 
-		_, err = f.service.UnbindTarget(ctx, f.adminID, f.workspaceID, f.siblingID, bID)
+		_, err = f.service.UnbindTarget(ctx, principal.User(f.adminID), f.workspaceID, f.siblingID, bID)
 		requireTargetError(t, err, nil)
 
 		// Archived environments retain their stored association.
-		_, err = service.Archive(ctx, f.ownerID, f.workspaceID, targetID)
+		_, err = service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, targetID)
 		requireTargetError(t, err, targets.ErrConflict)
 
 		requireTargetState(t, before, getTestTarget(t, ctx, service, f, targetID))
 		requireTargetAuditCount(t, ctx, client, targetID, 1)
 
-		_, err = f.service.Restore(ctx, f.ownerID, f.workspaceID, f.projectID, aID)
+		_, err = f.service.Restore(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID)
 		requireTargetError(t, err, nil)
 
-		_, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, aID)
+		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID)
 		requireTargetError(t, err, nil)
 
-		archived, err := service.Archive(ctx, f.adminID, f.workspaceID, targetID)
+		archived, err := service.Archive(ctx, principal.User(f.adminID), f.workspaceID, targetID)
 		requireTargetError(t, err, nil)
 
 		if !archived.Changed || archived.Target.ArchivedAt == nil {
 			t.Fatal("unreferenced target was not archived")
 		}
 
-		_, err = f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, aID, targetID)
+		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID, targetID)
 		requireTargetError(t, err, ErrConflict)
 
-		_, err = service.Restore(ctx, f.adminID, f.workspaceID, targetID)
+		_, err = service.Restore(ctx, principal.User(f.adminID), f.workspaceID, targetID)
 		requireTargetError(t, err, nil)
 
-		bound, err := f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, aID, targetID)
+		bound, err := f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID, targetID)
 		requireTargetError(t, err, nil)
 		requireTargetBinding(t, bound.Environment, &targetID)
 
@@ -390,33 +391,33 @@ func TestEnvironmentTargetBindingAuditRollback(t *testing.T) {
 
 	failAction = audit.ActionEnvironmentTargetBound
 
-	_, err := f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id, targetID)
+	_, err := f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, targetID)
 	requireTargetError(t, err, expectedErr)
 	requireEnvironmentState(t, initial, getEnvironmentForTargetTest(t, ctx, f, f.projectID, id))
 	requireEnvironmentAuditCount(t, ctx, client, id, 1)
 
 	failAction = ""
 
-	_, err = f.service.BindTarget(ctx, f.adminID, f.workspaceID, f.projectID, id, targetID)
+	_, err = f.service.BindTarget(ctx, principal.User(f.adminID), f.workspaceID, f.projectID, id, targetID)
 	requireTargetError(t, err, nil)
 
 	bound := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 
 	failAction = audit.ActionEnvironmentTargetBound
 
-	_, err = f.service.BindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id, otherID)
+	_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, otherID)
 	requireTargetError(t, err, expectedErr)
 	requireEnvironmentState(t, bound, getEnvironmentForTargetTest(t, ctx, f, f.projectID, id))
 
 	failAction = audit.ActionEnvironmentTargetUnbound
 
-	_, err = f.service.UnbindTarget(ctx, f.ownerID, f.workspaceID, f.projectID, id)
+	_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
 	requireTargetError(t, err, expectedErr)
 	requireEnvironmentState(t, bound, getEnvironmentForTargetTest(t, ctx, f, f.projectID, id))
 	requireEnvironmentAuditCount(t, ctx, client, id, 2)
 
 	// A failed unbind has not released the original target.
-	_, err = service.Archive(ctx, f.ownerID, f.workspaceID, targetID)
+	_, err = service.Archive(ctx, principal.User(f.ownerID), f.workspaceID, targetID)
 	requireTargetError(t, err, targets.ErrConflict)
 }
 
@@ -445,7 +446,7 @@ func TestDeploymentTargetConcurrentArchiveAndBinding(t *testing.T) {
 				<-start
 
 				_, err := f.service.BindTarget(
-					ctx, f.ownerID, f.workspaceID, f.projectID, id, targetID,
+					ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, targetID,
 				)
 				bindErr <- err
 			}()
@@ -453,7 +454,7 @@ func TestDeploymentTargetConcurrentArchiveAndBinding(t *testing.T) {
 			go func() {
 				<-start
 
-				_, err := service.Archive(ctx, f.adminID, f.workspaceID, targetID)
+				_, err := service.Archive(ctx, principal.User(f.adminID), f.workspaceID, targetID)
 				archiveErr <- err
 			}()
 

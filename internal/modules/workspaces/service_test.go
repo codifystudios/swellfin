@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -127,7 +128,7 @@ func TestWorkspaceService(t *testing.T) {
 	)
 
 	t.Run("returns only assigned workspaces", func(t *testing.T) {
-		result, err := service.ListForUser(ctx, alice.ID)
+		result, err := service.List(ctx, principal.User(alice.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,7 +154,7 @@ func TestWorkspaceService(t *testing.T) {
 	})
 
 	t.Run("isolates other users", func(t *testing.T) {
-		result, err := service.ListForUser(ctx, bob.ID)
+		result, err := service.List(ctx, principal.User(bob.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +174,7 @@ func TestWorkspaceService(t *testing.T) {
 	})
 
 	t.Run("returns empty list without memberships", func(t *testing.T) {
-		result, err := service.ListForUser(ctx, charlie.ID)
+		result, err := service.List(ctx, principal.User(charlie.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +228,7 @@ func TestWorkspaceService(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				err := service.RequireRole(
 					ctx,
-					test.userID,
+					principal.User(test.userID),
 					test.workspaceID,
 					workspacemembership.RoleOwner,
 					workspacemembership.RoleAdmin,
@@ -250,7 +251,7 @@ func TestWorkspaceService(t *testing.T) {
 	t.Run("denies access without allowed roles", func(t *testing.T) {
 		err := service.RequireRole(
 			ctx,
-			alice.ID,
+			principal.User(alice.ID),
 			alpha.ID,
 		)
 

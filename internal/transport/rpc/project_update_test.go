@@ -170,7 +170,7 @@ func TestProjectUpdateRPC(t *testing.T) {
 
 	created, err := projectService.Create(
 		ctx,
-		owner.ID,
+		asUser(owner.ID),
 		workspace.ID,
 		projects.CreateInput{
 			Name:        "Original Project",
@@ -189,7 +189,7 @@ func TestProjectUpdateRPC(t *testing.T) {
 
 	_, err = projectService.Create(
 		ctx,
-		owner.ID,
+		asUser(owner.ID),
 		workspace.ID,
 		projects.CreateInput{
 			Name: "Existing Project",
@@ -202,7 +202,7 @@ func TestProjectUpdateRPC(t *testing.T) {
 
 	foreign, err := projectService.Create(
 		ctx,
-		foreignOwner.ID,
+		asUser(foreignOwner.ID),
 		foreignWorkspace.ID,
 		projects.CreateInput{
 			Name: "Foreign Project",

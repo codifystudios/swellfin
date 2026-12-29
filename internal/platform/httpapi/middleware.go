@@ -9,6 +9,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 const (
@@ -22,13 +24,13 @@ var ErrUnauthenticated = errors.New("unauthenticated")
 // Authenticator returns the user of a session token, or ErrUnauthenticated.
 type Authenticator func(ctx context.Context, sessionToken string) (uuid.UUID, error)
 
-type userIDKey struct{}
+type callerKey struct{}
 
-// UserID returns the authenticated user of the request.
-func UserID(ctx context.Context) uuid.UUID {
-	id, _ := ctx.Value(userIDKey{}).(uuid.UUID)
+// Caller returns who sent the request.
+func Caller(ctx context.Context) principal.Principal {
+	caller, _ := ctx.Value(callerKey{}).(principal.Principal)
 
-	return id
+	return caller
 }
 
 // handle authenticates before Huma reads the request, so that anonymous
@@ -73,6 +75,6 @@ func handle(api huma.API, authenticate Authenticator) func(huma.Context, func(hu
 		}
 
 		userID = id
-		next(huma.WithContext(ctx, context.WithValue(timed, userIDKey{}, id)))
+		next(huma.WithContext(ctx, context.WithValue(timed, callerKey{}, principal.User(id))))
 	}
 }

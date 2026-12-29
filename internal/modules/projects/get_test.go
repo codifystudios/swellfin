@@ -14,6 +14,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -61,7 +62,7 @@ func TestProjectGet(t *testing.T) {
 
 	primary, err := fixture.service.Create(
 		ctx,
-		fixture.ownerID,
+		principal.User(fixture.ownerID),
 		fixture.workspaceID,
 		CreateInput{
 			Name:        "Primary Application",
@@ -75,7 +76,7 @@ func TestProjectGet(t *testing.T) {
 
 	secondary, err := fixture.service.Create(
 		ctx,
-		fixture.outsiderID,
+		principal.User(fixture.outsiderID),
 		fixture.otherWorkspaceID,
 		CreateInput{
 			Name:        "Secondary Application",
@@ -112,7 +113,7 @@ func TestProjectGet(t *testing.T) {
 			t.Run(reader.name, func(t *testing.T) {
 				result, err := fixture.service.Get(
 					ctx,
-					reader.userID,
+					principal.User(reader.userID),
 					fixture.workspaceID,
 					primaryID,
 				)
@@ -142,7 +143,7 @@ func TestProjectGet(t *testing.T) {
 	t.Run("returns project from another authorized workspace", func(t *testing.T) {
 		result, err := fixture.service.Get(
 			ctx,
-			fixture.outsiderID,
+			principal.User(fixture.outsiderID),
 			fixture.otherWorkspaceID,
 			secondaryID,
 		)
@@ -167,7 +168,7 @@ func TestProjectGet(t *testing.T) {
 
 		result, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			principal.User(fixture.ownerID),
 			fixture.workspaceID,
 			primaryID,
 		)
@@ -260,7 +261,7 @@ func TestProjectGet(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				result, err := fixture.service.Get(
 					ctx,
-					test.userID,
+					principal.User(test.userID),
 					test.workspaceID,
 					test.projectID,
 				)
@@ -301,7 +302,7 @@ func TestProjectGet(t *testing.T) {
 
 		result, err := fixture.service.Get(
 			ctx,
-			fixture.viewerID,
+			principal.User(fixture.viewerID),
 			fixture.workspaceID,
 			primaryID,
 		)

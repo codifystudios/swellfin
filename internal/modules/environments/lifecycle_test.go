@@ -39,7 +39,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		archived, err := f.service.Archive(
 			logging.WithRequestID(ctx, archiveRequestID),
-			f.adminID,
+			asUser(f.adminID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -66,7 +66,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		active, err := f.service.List(
 			ctx,
-			f.viewerID,
+			asUser(f.viewerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -80,7 +80,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		archivedItems, err := f.service.ListArchived(
 			ctx,
-			f.viewerID,
+			asUser(f.viewerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -95,7 +95,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		repeated, err := f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -116,7 +116,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Update(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -130,7 +130,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		restored, err := f.service.Restore(
 			logging.WithRequestID(ctx, restoreRequestID),
-			f.adminID,
+			asUser(f.adminID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -157,7 +157,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		repeated, err = f.service.Restore(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -168,7 +168,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -201,7 +201,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		deleted, err := f.service.Delete(
 			logging.WithRequestID(ctx, deleteRequestID),
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -271,7 +271,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Get(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -282,7 +282,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Restore(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -319,7 +319,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err := f.service.Delete(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -336,7 +336,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 		} {
 			_, err := f.service.Archive(
 				ctx,
-				actorID,
+				asUser(actorID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -351,7 +351,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -367,7 +367,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 		} {
 			_, err := f.service.Restore(
 				ctx,
-				actorID,
+				asUser(actorID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -388,7 +388,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 		} {
 			_, err := f.service.Delete(
 				ctx,
-				actorID,
+				asUser(actorID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -414,7 +414,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 		} {
 			_, err := f.service.Delete(
 				ctx,
-				f.ownerID,
+				asUser(f.ownerID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -464,7 +464,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err := f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			archivedID,
@@ -475,7 +475,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.projectService.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -492,7 +492,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				func() error {
 					_, err := f.service.Create(
 						ctx,
-						f.ownerID,
+						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
 						CreateInput{Name: "New", Slug: "new"},
@@ -505,7 +505,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				func() error {
 					_, err := f.service.Update(
 						ctx,
-						f.ownerID,
+						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
 						activeID,
@@ -519,7 +519,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				func() error {
 					_, err := f.service.Archive(
 						ctx,
-						f.ownerID,
+						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
 						activeID,
@@ -532,7 +532,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				func() error {
 					_, err := f.service.Restore(
 						ctx,
-						f.ownerID,
+						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
 						archivedID,
@@ -545,7 +545,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				func() error {
 					_, err := f.service.Delete(
 						ctx,
-						f.ownerID,
+						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
 						archivedID,
@@ -574,7 +574,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Get(
 			ctx,
-			f.viewerID,
+			asUser(f.viewerID),
 			f.workspaceID,
 			f.projectID,
 			activeID,
@@ -607,7 +607,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err := f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -618,7 +618,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		archivedProject, err := f.projectService.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -632,7 +632,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.projectService.Delete(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			input,
@@ -656,7 +656,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.projectService.Restore(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -666,7 +666,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.service.Delete(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -680,7 +680,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.projectService.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -690,7 +690,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 
 		_, err = f.projectService.Delete(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			input,
@@ -752,7 +752,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err := f.service.Create(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		CreateInput{
@@ -769,7 +769,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	items, err := f.service.List(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 	)
@@ -791,7 +791,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	before, err := f.service.Get(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -804,7 +804,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err = f.service.Update(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -821,7 +821,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err = f.service.Archive(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -835,7 +835,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	after, err := f.service.Get(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -854,7 +854,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err = f.service.Archive(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -865,7 +865,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	archived, err := f.service.Get(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -878,7 +878,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err = f.service.Restore(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -894,7 +894,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	_, err = f.service.Delete(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -911,7 +911,7 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	current, err := f.service.Get(
 		ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.projectID,
 		id,
@@ -945,7 +945,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 				_, err := f.service.Create(
 					ctx,
-					actorID,
+					asUser(actorID),
 					f.workspaceID,
 					f.projectID,
 					CreateInput{
@@ -984,7 +984,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 		items, err := f.service.List(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)
@@ -1016,7 +1016,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 		_, err := f.service.Archive(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			id,
@@ -1038,7 +1038,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 			_, err := f.service.Delete(
 				ctx,
-				f.ownerID,
+				asUser(f.ownerID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -1058,7 +1058,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 			result, err := f.service.Restore(
 				ctx,
-				f.adminID,
+				asUser(f.adminID),
 				f.workspaceID,
 				f.projectID,
 				id,
@@ -1140,7 +1140,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 		_, err = f.service.Create(
 			blockedCtx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			CreateInput{
@@ -1163,7 +1163,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 		_, err = f.service.Create(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 			CreateInput{
@@ -1180,7 +1180,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 
 		items, err := f.service.List(
 			ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.projectID,
 		)

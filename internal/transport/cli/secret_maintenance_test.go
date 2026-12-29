@@ -244,7 +244,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 
 	item, err := service.Create(
 		ctx,
-		ownerID,
+		asUser(ownerID),
 		scope,
 		secrets.CreateInput{
 			Name:  "CLI_TEST_SECRET",
@@ -262,7 +262,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 
 	_, err = service.UpdateValue(
 		ctx,
-		ownerID,
+		asUser(ownerID),
 		scope,
 		secretID,
 		secrets.UpdateValueInput{

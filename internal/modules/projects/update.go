@@ -14,11 +14,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Update(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	input UpdateInput,
@@ -37,7 +38,7 @@ func (s *Service) Update(
 
 			err := workspaceService.RequireRole(
 				ctx,
-				userID,
+				caller,
 				workspaceID,
 				workspacemembership.RoleOwner,
 				workspacemembership.RoleAdmin,
@@ -146,8 +147,8 @@ func (s *Service) Update(
 
 			err = auditService.Record(ctx, audit.Event{
 				WorkspaceID:  workspaceID,
-				ActorType:    auditevent.ActorTypeUser,
-				ActorID:      userID,
+				ActorType:    caller.ActorType(),
+				ActorID:      caller.ID,
 				Action:       audit.ActionProjectUpdated,
 				ResourceType: audit.ResourceProject,
 				ResourceID:   projectID,
@@ -178,7 +179,7 @@ func (s *Service) Update(
 			"project updated",
 			"project_id", projectID.String(),
 			"workspace_id", workspaceID.String(),
-			"actor_id", userID.String(),
+			"actor_id", caller.ID.String(),
 		)
 	}
 

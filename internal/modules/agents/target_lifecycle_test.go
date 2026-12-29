@@ -37,7 +37,7 @@ func TestAgentTargetLifecycleActiveAgent(t *testing.T) {
 
 	_, err := service.Archive(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -78,7 +78,7 @@ func TestAgentTargetLifecycleActiveAgent(t *testing.T) {
 
 	archived, err := service.Archive(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -94,7 +94,7 @@ func TestAgentTargetLifecycleActiveAgent(t *testing.T) {
 
 	restored, err := service.Restore(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -137,7 +137,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 
 	archived, err := service.Archive(
 		ctx,
-		f.adminID,
+		asUser(f.adminID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -200,7 +200,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 
 	_, err = service.Restore(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -269,7 +269,7 @@ func TestAgentTargetLifecycleRestoreLegacyToken(t *testing.T) {
 
 	_, err = service.Restore(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -348,7 +348,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 
 	_, err := service.Archive(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -403,7 +403,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 
 	result, err := service.Archive(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspaceID,
 		f.targetID,
 	)
@@ -448,7 +448,7 @@ func TestAgentTargetLifecycleConcurrentEnrollment(t *testing.T) {
 
 		_, archiveErr = service.Archive(
 			f.ctx,
-			f.ownerID,
+			asUser(f.ownerID),
 			f.workspaceID,
 			f.targetID,
 		)
