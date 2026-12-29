@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 var (
@@ -40,12 +41,12 @@ func NewService(
 
 func (s *Service) List(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 ) ([]Summary, error) {
 	return s.listByArchivalState(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		false,
 	)
@@ -53,12 +54,12 @@ func (s *Service) List(
 
 func (s *Service) ListArchived(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 ) ([]Summary, error) {
 	return s.listByArchivalState(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		true,
 	)
@@ -66,13 +67,13 @@ func (s *Service) ListArchived(
 
 func (s *Service) listByArchivalState(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	archived bool,
 ) ([]Summary, error) {
 	err := s.workspaces.RequireRole(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		workspacemembership.RoleOwner,
 		workspacemembership.RoleAdmin,
@@ -114,7 +115,7 @@ func (s *Service) listByArchivalState(
 
 func (s *Service) Get(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) (Summary, error) {
@@ -124,7 +125,7 @@ func (s *Service) Get(
 
 	err := s.workspaces.RequireRole(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		workspacemembership.RoleOwner,
 		workspacemembership.RoleAdmin,
@@ -159,7 +160,7 @@ func (s *Service) Get(
 
 func (s *Service) Create(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	input CreateInput,
 ) (Summary, error) {
@@ -173,7 +174,7 @@ func (s *Service) Create(
 
 			err := workspaceService.RequireRole(
 				ctx,
-				userID,
+				caller,
 				workspaceID,
 				workspacemembership.RoleOwner,
 				workspacemembership.RoleAdmin,
@@ -213,8 +214,8 @@ func (s *Service) Create(
 
 			err = auditService.Record(ctx, audit.Event{
 				WorkspaceID:  workspaceID,
-				ActorType:    auditevent.ActorTypeUser,
-				ActorID:      userID,
+				ActorType:    caller.ActorType(),
+				ActorID:      caller.ID,
 				Action:       audit.ActionProjectCreated,
 				ResourceType: audit.ResourceProject,
 				ResourceID:   record.ID,
@@ -241,7 +242,7 @@ func (s *Service) Create(
 		"project created",
 		"project_id", result.ID,
 		"workspace_id", workspaceID.String(),
-		"actor_id", userID.String(),
+		"actor_id", caller.ID.String(),
 	)
 
 	return result, nil

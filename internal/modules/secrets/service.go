@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -32,14 +33,14 @@ func NewService(
 
 func (s *Service) List(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 ) ([]Summary, error) {
 	result := make([]Summary, 0)
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		readAccess,
 		func(txClient *ent.Client) error {
@@ -72,7 +73,7 @@ func (s *Service) List(
 
 func (s *Service) Get(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 ) (Summary, error) {
@@ -84,7 +85,7 @@ func (s *Service) Get(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		readAccess,
 		func(txClient *ent.Client) error {
@@ -309,7 +310,7 @@ func ensureRequestID(ctx context.Context) context.Context {
 func recordAudit(
 	ctx context.Context,
 	client *ent.Client,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	resourceID uuid.UUID,
 	action audit.Action,
@@ -324,8 +325,8 @@ func recordAudit(
 		ctx,
 		audit.Event{
 			WorkspaceID:  scope.WorkspaceID,
-			ActorType:    auditevent.ActorTypeUser,
-			ActorID:      userID,
+			ActorType:    caller.ActorType(),
+			ActorID:      caller.ID,
 			Action:       action,
 			ResourceType: resourceType,
 			ResourceID:   resourceID,
@@ -336,7 +337,7 @@ func recordAudit(
 
 func logMutation(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID string,
 	action audit.Action,
@@ -348,6 +349,6 @@ func logMutation(
 		"workspace_id", scope.WorkspaceID.String(),
 		"scope", string(scope.Type()),
 		"secret_id", secretID,
-		"actor_id", userID.String(),
+		"actor_id", caller.ID.String(),
 	)
 }

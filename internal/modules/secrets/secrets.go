@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -198,12 +199,12 @@ const (
 
 func (s *Service) withScope(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	mode accessMode,
 	fn func(*ent.Client) error,
 ) error {
-	if userID == uuid.Nil {
+	if !caller.Valid() {
 		return ErrInvalidInput
 	}
 
@@ -228,7 +229,7 @@ func (s *Service) withScope(
 			if err := authorizeScope(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				scope,
 				mode,
 			); err != nil {
@@ -245,14 +246,14 @@ func (s *Service) withScope(
 func authorizeScope(
 	ctx context.Context,
 	client *ent.Client,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	mode accessMode,
 ) error {
 	if err := authorizeMembership(
 		ctx,
 		client,
-		userID,
+		caller,
 		scope.WorkspaceID,
 		mode,
 	); err != nil {
@@ -354,28 +355,16 @@ func lockScopeParents(
 func authorizeMembership(
 	ctx context.Context,
 	client *ent.Client,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	mode accessMode,
 ) error {
-	membership, err := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(userID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		).
-		ForShare().
-		Only(ctx)
-
-	if ent.IsNotFound(err) {
-		return workspaces.ErrAccessDenied
-	}
-
+	role, err := workspaces.Role(ctx, client, caller, workspaceID, workspaces.ShareLock)
 	if err != nil {
 		return err
 	}
 
-	switch membership.Role {
+	switch role {
 	case workspacemembership.RoleOwner:
 		return nil
 

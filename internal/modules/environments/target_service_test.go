@@ -35,7 +35,7 @@ func createTestTarget(
 
 	result, err := service.Create(
 		ctx,
-		actorID,
+		asUser(actorID),
 		workspaceID,
 		targets.CreateInput{
 			Name:        slug,
@@ -165,7 +165,7 @@ func getTestTarget(
 ) targets.Summary {
 	t.Helper()
 
-	result, err := service.Get(ctx, f.ownerID, f.workspaceID, targetID)
+	result, err := service.Get(ctx, asUser(f.ownerID), f.workspaceID, targetID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,21 +197,21 @@ func TestDeploymentTargetService(t *testing.T) {
 			{"viewer", f.viewerID},
 		} {
 			t.Run(reader.name, func(t *testing.T) {
-				items, err := service.List(ctx, reader.id, f.workspaceID)
+				items, err := service.List(ctx, asUser(reader.id), f.workspaceID)
 				requireTargetError(t, err, nil)
 
 				if len(items) != 2 || items[0].ID != a.ID || items[1].ID != z.ID {
 					t.Fatalf("unexpected target list: %+v", items)
 				}
 
-				item, err := service.Get(ctx, reader.id, f.workspaceID, zID)
+				item, err := service.Get(ctx, asUser(reader.id), f.workspaceID, zID)
 				requireTargetError(t, err, nil)
 
 				if item.ID != z.ID || item.Provider != targets.ProviderDocker {
 					t.Fatalf("unexpected target: %+v", item)
 				}
 
-				catalog, err := service.ListProviders(ctx, reader.id, f.workspaceID)
+				catalog, err := service.ListProviders(ctx, asUser(reader.id), f.workspaceID)
 				requireTargetError(t, err, nil)
 
 				if len(catalog) != 2 ||
@@ -222,35 +222,35 @@ func TestDeploymentTargetService(t *testing.T) {
 			})
 		}
 
-		_, err := service.List(ctx, f.outsiderID, f.workspaceID)
+		_, err := service.List(ctx, asUser(f.outsiderID), f.workspaceID)
 		requireTargetError(t, err, workspaces.ErrAccessDenied)
 
-		_, err = service.ListArchived(ctx, f.outsiderID, f.workspaceID)
+		_, err = service.ListArchived(ctx, asUser(f.outsiderID), f.workspaceID)
 		requireTargetError(t, err, workspaces.ErrAccessDenied)
 
-		_, err = service.ListProviders(ctx, f.outsiderID, f.workspaceID)
+		_, err = service.ListProviders(ctx, asUser(f.outsiderID), f.workspaceID)
 		requireTargetError(t, err, workspaces.ErrAccessDenied)
 
-		_, err = service.Get(ctx, f.outsiderID, f.workspaceID, zID)
+		_, err = service.Get(ctx, asUser(f.outsiderID), f.workspaceID, zID)
 		requireTargetError(t, err, workspaces.ErrAccessDenied)
 
-		_, err = service.Get(ctx, f.ownerID, f.workspaceID, foreignID)
+		_, err = service.Get(ctx, asUser(f.ownerID), f.workspaceID, foreignID)
 		requireTargetError(t, err, targets.ErrNotFound)
 
-		_, err = service.Get(ctx, f.ownerID, f.workspaceID, uuid.New())
+		_, err = service.Get(ctx, asUser(f.ownerID), f.workspaceID, uuid.New())
 		requireTargetError(t, err, targets.ErrNotFound)
 
-		_, err = service.Get(ctx, f.ownerID, f.workspaceID, uuid.Nil)
+		_, err = service.Get(ctx, asUser(f.ownerID), f.workspaceID, uuid.Nil)
 		requireTargetError(t, err, targets.ErrInvalidInput)
 
-		_, err = service.List(ctx, uuid.Nil, f.workspaceID)
+		_, err = service.List(ctx, asUser(uuid.Nil), f.workspaceID)
 		requireTargetError(t, err, targets.ErrInvalidInput)
 
-		_, err = service.List(ctx, f.ownerID, uuid.Nil)
+		_, err = service.List(ctx, asUser(f.ownerID), uuid.Nil)
 		requireTargetError(t, err, targets.ErrInvalidInput)
 
 		// The owner is a viewer of the second workspace, not a global owner.
-		item, err := service.Get(ctx, f.ownerID, f.otherWorkspaceID, foreignID)
+		item, err := service.Get(ctx, asUser(f.ownerID), f.otherWorkspaceID, foreignID)
 		requireTargetError(t, err, nil)
 
 		if item.ID != foreign.ID {
@@ -265,7 +265,7 @@ func TestDeploymentTargetService(t *testing.T) {
 			Exec(ctx)
 		requireTargetError(t, err, nil)
 
-		_, err = service.Get(ctx, f.viewerID, f.workspaceID, zID)
+		_, err = service.Get(ctx, asUser(f.viewerID), f.workspaceID, zID)
 		requireTargetError(t, err, workspaces.ErrAccessDenied)
 
 		requireTargetAuditCount(t, ctx, client, zID, 1)
@@ -285,7 +285,7 @@ func TestDeploymentTargetService(t *testing.T) {
 			Provider:    targets.ProviderDocker,
 		}
 
-		item, err := service.Create(requestCtx, f.ownerID, f.workspaceID, input)
+		item, err := service.Create(requestCtx, asUser(f.ownerID), f.workspaceID, input)
 		requireTargetError(t, err, nil)
 
 		id := targetTestID(t, item)
@@ -303,11 +303,11 @@ func TestDeploymentTargetService(t *testing.T) {
 
 		requireTargetAuditEvent(t, ctx, client, id, f.workspaceID, f.ownerID, requestID, audit.ActionTargetCreated)
 
-		_, err = service.Create(ctx, f.adminID, f.workspaceID, input)
+		_, err = service.Create(ctx, asUser(f.adminID), f.workspaceID, input)
 		requireTargetError(t, err, targets.ErrConflict)
 
 		// The same slug is legal in a different workspace.
-		other, err := service.Create(ctx, f.outsiderID, f.otherWorkspaceID, input)
+		other, err := service.Create(ctx, asUser(f.outsiderID), f.otherWorkspaceID, input)
 		requireTargetError(t, err, nil)
 
 		if other.ID == item.ID || other.Slug != item.Slug {
@@ -328,7 +328,7 @@ func TestDeploymentTargetService(t *testing.T) {
 			{"missing workspace", f.ownerID, uuid.Nil, targets.ErrInvalidInput},
 		} {
 			t.Run(test.name, func(t *testing.T) {
-				_, err := service.Create(ctx, test.userID, test.workspace, targets.CreateInput{
+				_, err := service.Create(ctx, asUser(test.userID), test.workspace, targets.CreateInput{
 					Name:     "Denied",
 					Slug:     "denied",
 					Provider: targets.ProviderPodman,
@@ -343,11 +343,11 @@ func TestDeploymentTargetService(t *testing.T) {
 			{Name: "Valid", Slug: "valid", Provider: "kubernetes"},
 			{Name: "Valid", Slug: "valid", Description: strings.Repeat("x", 1001), Provider: targets.ProviderPodman},
 		} {
-			_, err := service.Create(ctx, f.ownerID, f.workspaceID, invalid)
+			_, err := service.Create(ctx, asUser(f.ownerID), f.workspaceID, invalid)
 			requireTargetError(t, err, targets.ErrInvalidInput)
 		}
 
-		items, err := service.List(ctx, f.ownerID, f.workspaceID)
+		items, err := service.List(ctx, asUser(f.ownerID), f.workspaceID)
 		requireTargetError(t, err, nil)
 
 		if len(items) != 1 || items[0].ID != item.ID {
@@ -365,7 +365,7 @@ func TestDeploymentTargetService(t *testing.T) {
 		id := targetTestID(t, item)
 		before := getTestTarget(t, ctx, service, f, id)
 
-		same, err := service.Update(ctx, f.adminID, f.workspaceID, id, targets.UpdateInput{
+		same, err := service.Update(ctx, asUser(f.adminID), f.workspaceID, id, targets.UpdateInput{
 			Name:        "  primary ",
 			Slug:        " PRIMARY ",
 			Description: " Integration test target ",
@@ -383,7 +383,7 @@ func TestDeploymentTargetService(t *testing.T) {
 
 		result, err := service.Update(
 			logging.WithRequestID(ctx, requestID),
-			f.adminID,
+			asUser(f.adminID),
 			f.workspaceID,
 			id,
 			targets.UpdateInput{
@@ -409,14 +409,14 @@ func TestDeploymentTargetService(t *testing.T) {
 
 		createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "reserved", targets.ProviderDocker)
 
-		_, err = service.Update(ctx, f.ownerID, f.workspaceID, id, targets.UpdateInput{
+		_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, id, targets.UpdateInput{
 			Name: "Duplicate",
 			Slug: "reserved",
 		})
 		requireTargetError(t, err, targets.ErrConflict)
 
 		for _, actor := range []uuid.UUID{f.memberID, f.viewerID, f.outsiderID} {
-			_, err := service.Update(ctx, actor, f.workspaceID, id, targets.UpdateInput{
+			_, err := service.Update(ctx, asUser(actor), f.workspaceID, id, targets.UpdateInput{
 				Name: "Denied",
 				Slug: "denied",
 			})
@@ -425,19 +425,19 @@ func TestDeploymentTargetService(t *testing.T) {
 
 		foreign := createTestTarget(t, ctx, service, f.outsiderID, f.otherWorkspaceID, "foreign", targets.ProviderDocker)
 
-		_, err = service.Update(ctx, f.ownerID, f.workspaceID, targetTestID(t, foreign), targets.UpdateInput{
+		_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, targetTestID(t, foreign), targets.UpdateInput{
 			Name: "Denied",
 			Slug: "denied",
 		})
 		requireTargetError(t, err, targets.ErrNotFound)
 
-		_, err = service.Update(ctx, f.ownerID, f.workspaceID, uuid.New(), targets.UpdateInput{
+		_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, uuid.New(), targets.UpdateInput{
 			Name: "Missing",
 			Slug: "missing",
 		})
 		requireTargetError(t, err, targets.ErrNotFound)
 
-		_, err = service.Update(ctx, f.ownerID, f.workspaceID, id, targets.UpdateInput{Name: "Invalid"})
+		_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, id, targets.UpdateInput{Name: "Invalid"})
 		requireTargetError(t, err, targets.ErrInvalidInput)
 
 		requireTargetState(t, after, getTestTarget(t, ctx, service, f, id))
@@ -452,25 +452,25 @@ func TestDeploymentTargetService(t *testing.T) {
 		id := targetTestID(t, item)
 
 		for _, actor := range []uuid.UUID{f.memberID, f.viewerID, f.outsiderID} {
-			_, err := service.Archive(ctx, actor, f.workspaceID, id)
+			_, err := service.Archive(ctx, asUser(actor), f.workspaceID, id)
 			requireTargetError(t, err, workspaces.ErrAccessDenied)
 
-			_, err = service.Restore(ctx, actor, f.workspaceID, id)
+			_, err = service.Restore(ctx, asUser(actor), f.workspaceID, id)
 			requireTargetError(t, err, workspaces.ErrAccessDenied)
 		}
 
 		foreign := createTestTarget(t, ctx, service, f.outsiderID, f.otherWorkspaceID, "foreign", targets.ProviderDocker)
 		foreignID := targetTestID(t, foreign)
 
-		_, err := service.Archive(ctx, f.ownerID, f.workspaceID, foreignID)
+		_, err := service.Archive(ctx, asUser(f.ownerID), f.workspaceID, foreignID)
 		requireTargetError(t, err, targets.ErrNotFound)
 
-		_, err = service.Restore(ctx, f.ownerID, f.workspaceID, foreignID)
+		_, err = service.Restore(ctx, asUser(f.ownerID), f.workspaceID, foreignID)
 		requireTargetError(t, err, targets.ErrNotFound)
 
 		requestID := uuid.New()
 
-		archived, err := service.Archive(logging.WithRequestID(ctx, requestID), f.adminID, f.workspaceID, id)
+		archived, err := service.Archive(logging.WithRequestID(ctx, requestID), asUser(f.adminID), f.workspaceID, id)
 		requireTargetError(t, err, nil)
 
 		if !archived.Changed || archived.Target.ArchivedAt == nil {
@@ -480,7 +480,7 @@ func TestDeploymentTargetService(t *testing.T) {
 		requireTargetAuditEvent(t, ctx, client, id, f.workspaceID, f.adminID, requestID, audit.ActionTargetArchived)
 		archivedState := getTestTarget(t, ctx, service, f, id)
 
-		repeated, err := service.Archive(ctx, f.ownerID, f.workspaceID, id)
+		repeated, err := service.Archive(ctx, asUser(f.ownerID), f.workspaceID, id)
 		requireTargetError(t, err, nil)
 
 		if repeated.Changed {
@@ -490,28 +490,28 @@ func TestDeploymentTargetService(t *testing.T) {
 		requireTargetState(t, archivedState, repeated.Target)
 
 		for _, actor := range []uuid.UUID{f.ownerID, f.adminID, f.memberID, f.viewerID} {
-			active, err := service.List(ctx, actor, f.workspaceID)
+			active, err := service.List(ctx, asUser(actor), f.workspaceID)
 			requireTargetError(t, err, nil)
 
-			archivedItems, err := service.ListArchived(ctx, actor, f.workspaceID)
+			archivedItems, err := service.ListArchived(ctx, asUser(actor), f.workspaceID)
 			requireTargetError(t, err, nil)
 
 			if len(active) != 0 || len(archivedItems) != 1 || archivedItems[0].ID != item.ID {
 				t.Fatalf("incorrect active/archived filtering: %+v / %+v", active, archivedItems)
 			}
 
-			record, err := service.Get(ctx, actor, f.workspaceID, id)
+			record, err := service.Get(ctx, asUser(actor), f.workspaceID, id)
 			requireTargetError(t, err, nil)
 			requireTargetState(t, archivedState, record)
 		}
 
-		_, err = service.Update(ctx, f.ownerID, f.workspaceID, id, targets.UpdateInput{
+		_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, id, targets.UpdateInput{
 			Name: "Archived",
 			Slug: "archived",
 		})
 		requireTargetError(t, err, targets.ErrConflict)
 
-		_, err = service.Create(ctx, f.ownerID, f.workspaceID, targets.CreateInput{
+		_, err = service.Create(ctx, asUser(f.ownerID), f.workspaceID, targets.CreateInput{
 			Name:     "Reserved",
 			Slug:     "archive",
 			Provider: targets.ProviderPodman,
@@ -521,7 +521,7 @@ func TestDeploymentTargetService(t *testing.T) {
 		requireTargetAuditCount(t, ctx, client, id, 2)
 
 		restoreRequestID := uuid.New()
-		restored, err := service.Restore(logging.WithRequestID(ctx, restoreRequestID), f.ownerID, f.workspaceID, id)
+		restored, err := service.Restore(logging.WithRequestID(ctx, restoreRequestID), asUser(f.ownerID), f.workspaceID, id)
 		requireTargetError(t, err, nil)
 
 		if !restored.Changed || restored.Target.ArchivedAt != nil {
@@ -532,7 +532,7 @@ func TestDeploymentTargetService(t *testing.T) {
 
 		restoredState := getTestTarget(t, ctx, service, f, id)
 
-		repeated, err = service.Restore(ctx, f.adminID, f.workspaceID, id)
+		repeated, err = service.Restore(ctx, asUser(f.adminID), f.workspaceID, id)
 		requireTargetError(t, err, nil)
 
 		if repeated.Changed {
@@ -582,7 +582,7 @@ func TestDeploymentTargetAuditRollback(t *testing.T) {
 
 	failAction = audit.ActionTargetCreated
 
-	_, err := service.Create(ctx, f.ownerID, f.workspaceID, targets.CreateInput{
+	_, err := service.Create(ctx, asUser(f.ownerID), f.workspaceID, targets.CreateInput{
 		Name:     "Rollback",
 		Slug:     "rollback",
 		Provider: targets.ProviderDocker,
@@ -604,7 +604,7 @@ func TestDeploymentTargetAuditRollback(t *testing.T) {
 	active := getTestTarget(t, ctx, service, f, id)
 
 	failAction = audit.ActionTargetUpdated
-	_, err = service.Update(ctx, f.ownerID, f.workspaceID, id, targets.UpdateInput{
+	_, err = service.Update(ctx, asUser(f.ownerID), f.workspaceID, id, targets.UpdateInput{
 		Name: "Changed",
 		Slug: "changed",
 	})
@@ -613,19 +613,19 @@ func TestDeploymentTargetAuditRollback(t *testing.T) {
 	requireTargetState(t, active, getTestTarget(t, ctx, service, f, id))
 
 	failAction = audit.ActionTargetArchived
-	_, err = service.Archive(ctx, f.ownerID, f.workspaceID, id)
+	_, err = service.Archive(ctx, asUser(f.ownerID), f.workspaceID, id)
 	requireTargetError(t, err, expectedErr)
 	requireTargetState(t, active, getTestTarget(t, ctx, service, f, id))
 	requireTargetAuditCount(t, ctx, client, id, 1)
 
 	failAction = ""
-	_, err = service.Archive(ctx, f.ownerID, f.workspaceID, id)
+	_, err = service.Archive(ctx, asUser(f.ownerID), f.workspaceID, id)
 	requireTargetError(t, err, nil)
 
 	archived := getTestTarget(t, ctx, service, f, id)
 
 	failAction = audit.ActionTargetRestored
-	_, err = service.Restore(ctx, f.ownerID, f.workspaceID, id)
+	_, err = service.Restore(ctx, asUser(f.ownerID), f.workspaceID, id)
 	requireTargetError(t, err, expectedErr)
 	requireTargetState(t, archived, getTestTarget(t, ctx, service, f, id))
 	requireTargetAuditCount(t, ctx, client, id, 2)

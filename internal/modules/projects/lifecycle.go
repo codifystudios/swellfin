@@ -15,17 +15,18 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Archive(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) (LifecycleResult, error) {
 	return s.setArchived(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		true,
@@ -34,13 +35,13 @@ func (s *Service) Archive(
 
 func (s *Service) Restore(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 ) (LifecycleResult, error) {
 	return s.setArchived(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		false,
@@ -49,7 +50,7 @@ func (s *Service) Restore(
 
 func (s *Service) setArchived(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	archived bool,
@@ -76,7 +77,7 @@ func (s *Service) setArchived(
 
 			err := workspaceService.RequireRole(
 				ctx,
-				userID,
+				caller,
 				workspaceID,
 				workspacemembership.RoleOwner,
 				workspacemembership.RoleAdmin,
@@ -174,8 +175,8 @@ func (s *Service) setArchived(
 
 			err = auditService.Record(ctx, audit.Event{
 				WorkspaceID:  workspaceID,
-				ActorType:    auditevent.ActorTypeUser,
-				ActorID:      userID,
+				ActorType:    caller.ActorType(),
+				ActorID:      caller.ID,
 				Action:       action,
 				ResourceType: audit.ResourceProject,
 				ResourceID:   projectID,
@@ -206,7 +207,7 @@ func (s *Service) setArchived(
 			logMessage,
 			"project_id", projectID.String(),
 			"workspace_id", workspaceID.String(),
-			"actor_id", userID.String(),
+			"actor_id", caller.ID.String(),
 		)
 	}
 

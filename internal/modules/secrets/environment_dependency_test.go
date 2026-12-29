@@ -8,6 +8,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func TestEnvironmentSecretDeletionDependency(t *testing.T) {
@@ -41,7 +42,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 		_, err := environmentService.Archive(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			scope.ProjectID,
 			scope.EnvironmentID,
@@ -54,7 +55,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 		_, err := environmentService.Restore(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			scope.ProjectID,
 			scope.EnvironmentID,
@@ -67,7 +68,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 		_, err := environmentService.Delete(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			scope.ProjectID,
 			scope.EnvironmentID,
@@ -144,7 +145,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 	_, err := f.service.Disable(
 		f.ctx,
-		f.adminID,
+		principal.User(f.adminID),
 		scope,
 		id,
 	)
@@ -163,7 +164,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		secretDeleteInput,
@@ -176,7 +177,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		secretDeleteInput,
@@ -193,7 +194,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 	result, err := environmentService.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope.WorkspaceID,
 		scope.ProjectID,
 		scope.EnvironmentID,

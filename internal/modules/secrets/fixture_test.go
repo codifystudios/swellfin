@@ -427,7 +427,7 @@ func createTestSecret(
 
 	result, err := f.service.Create(
 		f.ctx,
-		actorID,
+		asUser(actorID),
 		scope,
 		CreateInput{
 			Name:  name,
@@ -482,7 +482,7 @@ func getTestSecret(
 
 	result, err := f.service.Get(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		scope,
 		id,
 	)

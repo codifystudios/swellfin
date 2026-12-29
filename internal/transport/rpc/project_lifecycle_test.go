@@ -169,7 +169,7 @@ func TestProjectLifecycleRPC(t *testing.T) {
 
 		result, err := projectService.Create(
 			ctx,
-			owner.ID,
+			asUser(owner.ID),
 			workspace.ID,
 			projects.CreateInput{
 				Name:        "Lifecycle Project",
@@ -189,7 +189,7 @@ func TestProjectLifecycleRPC(t *testing.T) {
 
 	foreign, err := projectService.Create(
 		ctx,
-		foreignOwner.ID,
+		asUser(foreignOwner.ID),
 		foreignWorkspace.ID,
 		projects.CreateInput{
 			Name: "Foreign Project",
@@ -926,7 +926,7 @@ func TestProjectLifecycleRPC(t *testing.T) {
 				if test.action == audit.ActionProjectRestored {
 					_, err := projectService.Archive(
 						ctx,
-						owner.ID,
+						asUser(owner.ID),
 						workspace.ID,
 						id,
 					)

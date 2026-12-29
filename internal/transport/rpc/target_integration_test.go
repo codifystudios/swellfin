@@ -113,7 +113,7 @@ func TestTargetRPCIntegration(t *testing.T) {
 	viewer := targetRPCTestActor{viewerUser.ID, createRPCSession(t, ctx, sessions, viewerUser.ID)}
 	foreignOwner := targetRPCTestActor{foreignUser.ID, createRPCSession(t, ctx, sessions, foreignUser.ID)}
 
-	primary, err := projectService.Create(ctx, owner.id, workspace.ID, projects.CreateInput{
+	primary, err := projectService.Create(ctx, asUser(owner.id), workspace.ID, projects.CreateInput{
 		Name: "Target RPC test", Slug: "target-rpc",
 	})
 	if err != nil {
@@ -121,7 +121,7 @@ func TestTargetRPCIntegration(t *testing.T) {
 	}
 	projectID := rpcLifecycleProjectID(t, primary)
 
-	env, err := environmentService.Create(ctx, owner.id, workspace.ID, projectID, environments.CreateInput{
+	env, err := environmentService.Create(ctx, asUser(owner.id), workspace.ID, projectID, environments.CreateInput{
 		Name: "Development", Slug: "development",
 	})
 	if err != nil {
@@ -129,7 +129,7 @@ func TestTargetRPCIntegration(t *testing.T) {
 	}
 	environmentID := uuid.MustParse(env.ID)
 
-	foreign, err := targetService.Create(ctx, foreignOwner.id, foreignWorkspace.ID, targets.CreateInput{
+	foreign, err := targetService.Create(ctx, asUser(foreignOwner.id), foreignWorkspace.ID, targets.CreateInput{
 		Name: "Foreign", Slug: "foreign", Provider: targets.ProviderPodman,
 	})
 	if err != nil {

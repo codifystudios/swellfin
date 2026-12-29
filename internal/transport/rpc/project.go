@@ -11,6 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -96,7 +97,7 @@ func (r *Router) listProjects(
 
 	result, err := list(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 	)
 	if err != nil {
@@ -136,7 +137,7 @@ func (r *Router) getProject(
 
 	result, err := r.projectService.Get(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 	)
@@ -171,7 +172,7 @@ func (r *Router) createProject(
 
 	result, err := r.projectService.Create(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.CreateInput,
 	)
@@ -216,7 +217,7 @@ func (r *Router) updateProject(
 
 	result, err := r.projectService.Update(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		projects.UpdateInput{
@@ -277,7 +278,7 @@ func (r *Router) setProjectArchived(
 
 	result, err := operation(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 	)
@@ -326,7 +327,7 @@ func (r *Router) deleteProject(
 
 	result, err := r.projectService.Delete(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		projects.DeleteInput{

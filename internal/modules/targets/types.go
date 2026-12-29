@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 type Provider string
@@ -93,10 +95,10 @@ func isSupportedProvider(provider Provider) bool {
 
 func (s *Service) ListProviders(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 ) ([]ProviderDefinition, error) {
-	if err := s.authorizeRead(ctx, userID, workspaceID); err != nil {
+	if err := s.authorizeRead(ctx, caller, workspaceID); err != nil {
 		return nil, err
 	}
 

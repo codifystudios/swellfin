@@ -371,7 +371,7 @@ func createTestEnvironment(
 
 	result, err := fixture.service.Create(
 		ctx,
-		actorID,
+		asUser(actorID),
 		workspaceID,
 		projectID,
 		CreateInput{

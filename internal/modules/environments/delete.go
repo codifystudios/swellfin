@@ -12,11 +12,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Delete(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
@@ -31,7 +32,7 @@ func (s *Service) Delete(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		projectID,
 		[]workspacemembership.Role{
@@ -122,7 +123,7 @@ func (s *Service) Delete(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				environmentID,
 				audit.ActionEnvironmentDeleted,
 			)
@@ -149,7 +150,7 @@ func (s *Service) Delete(
 		workspaceID,
 		projectID,
 		environmentID.String(),
-		userID,
+		caller,
 	)
 
 	return result, nil

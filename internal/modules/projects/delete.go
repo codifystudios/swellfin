@@ -16,11 +16,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Delete(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	input DeleteInput,
@@ -43,7 +44,7 @@ func (s *Service) Delete(
 
 			err := workspaceService.RequireRole(
 				ctx,
-				userID,
+				caller,
 				workspaceID,
 				workspacemembership.RoleOwner,
 			)
@@ -163,8 +164,8 @@ func (s *Service) Delete(
 
 			err = auditService.Record(ctx, audit.Event{
 				WorkspaceID:  workspaceID,
-				ActorType:    auditevent.ActorTypeUser,
-				ActorID:      userID,
+				ActorType:    caller.ActorType(),
+				ActorID:      caller.ID,
 				Action:       audit.ActionProjectDeleted,
 				ResourceType: audit.ResourceProject,
 				ResourceID:   projectID,
@@ -194,7 +195,7 @@ func (s *Service) Delete(
 		"project deleted",
 		"project_id", result.ProjectID,
 		"workspace_id", result.WorkspaceID,
-		"actor_id", userID.String(),
+		"actor_id", caller.ID.String(),
 	)
 
 	return result, nil

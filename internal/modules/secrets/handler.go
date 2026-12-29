@@ -11,6 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -160,7 +161,7 @@ func (h handler) list(ctx context.Context, input *ScopeParams) (*listOutput, err
 		return nil, err
 	}
 
-	items, err := h.service.List(ctx, httpapi.UserID(ctx), scope)
+	items, err := h.service.List(ctx, httpapi.Caller(ctx), scope)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -174,7 +175,7 @@ func (h handler) get(ctx context.Context, input *SecretParams) (*secretOutput, e
 		return nil, err
 	}
 
-	result, err := h.service.Get(ctx, httpapi.UserID(ctx), scope, secretID)
+	result, err := h.service.Get(ctx, httpapi.Caller(ctx), scope, secretID)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -188,7 +189,7 @@ func (h handler) versions(ctx context.Context, input *SecretParams) (*versionsOu
 		return nil, err
 	}
 
-	items, err := h.service.ListVersions(ctx, httpapi.UserID(ctx), scope, secretID)
+	items, err := h.service.ListVersions(ctx, httpapi.Caller(ctx), scope, secretID)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -210,7 +211,7 @@ func (h handler) create(ctx context.Context, input *createInput) (*secretOutput,
 	}
 	defer clear(value)
 
-	result, err := h.service.Create(ctx, httpapi.UserID(ctx), scope, CreateInput{
+	result, err := h.service.Create(ctx, httpapi.Caller(ctx), scope, CreateInput{
 		Name:  input.Body.Name,
 		Value: value,
 	})
@@ -237,7 +238,7 @@ func (h handler) updateValue(ctx context.Context, input *valueInput) (*secretOut
 	}
 	defer clear(value)
 
-	result, err := h.service.UpdateValue(ctx, httpapi.UserID(ctx), scope, secretID, UpdateValueInput{Value: value})
+	result, err := h.service.UpdateValue(ctx, httpapi.Caller(ctx), scope, secretID, UpdateValueInput{Value: value})
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
@@ -254,7 +255,7 @@ func (h handler) changed(ctx context.Context, scope Scope, result MutationResult
 	return &secretOutput{Body: result.Secret}
 }
 
-type disableChange func(context.Context, uuid.UUID, Scope, uuid.UUID) (MutationResult, error)
+type disableChange func(context.Context, principal.Principal, Scope, uuid.UUID) (MutationResult, error)
 
 func (h handler) setDisabled(change disableChange) func(context.Context, *SecretParams) (*secretOutput, error) {
 	return func(ctx context.Context, input *SecretParams) (*secretOutput, error) {
@@ -263,7 +264,7 @@ func (h handler) setDisabled(change disableChange) func(context.Context, *Secret
 			return nil, err
 		}
 
-		result, err := change(ctx, httpapi.UserID(ctx), scope, secretID)
+		result, err := change(ctx, httpapi.Caller(ctx), scope, secretID)
 		if err != nil {
 			return nil, apiError(ctx, err)
 		}
@@ -278,7 +279,7 @@ func (h handler) delete(ctx context.Context, input *deleteInput) (*deleteOutput,
 		return nil, err
 	}
 
-	result, err := h.service.Delete(ctx, httpapi.UserID(ctx), scope, secretID, DeleteInput{
+	result, err := h.service.Delete(ctx, httpapi.Caller(ctx), scope, secretID, DeleteInput{
 		ConfirmationName: input.ConfirmationName,
 	})
 	if err != nil {

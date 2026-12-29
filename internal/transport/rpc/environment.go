@@ -11,6 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -105,7 +106,7 @@ func (r *Router) listEnvironments(
 
 	result, err := list(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 	)
@@ -149,7 +150,7 @@ func (r *Router) getEnvironment(
 
 	result, err := r.environmentService.Get(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,
@@ -188,7 +189,7 @@ func (r *Router) createEnvironment(
 
 	result, err := r.environmentService.Create(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.CreateInput,
@@ -237,7 +238,7 @@ func (r *Router) updateEnvironment(
 
 	result, err := r.environmentService.Update(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,
@@ -302,7 +303,7 @@ func (r *Router) setEnvironmentArchived(
 
 	result, err := operation(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,
@@ -355,7 +356,7 @@ func (r *Router) deleteEnvironment(
 
 	result, err := r.environmentService.Delete(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		input.WorkspaceID,
 		input.ProjectID,
 		input.EnvironmentID,

@@ -100,7 +100,7 @@ func TestProjectUpdate(t *testing.T) {
 
 				result, err := fixture.service.Update(
 					requestCtx,
-					editor.userID,
+					asUser(editor.userID),
 					fixture.workspaceID,
 					projectID,
 					input,
@@ -133,7 +133,7 @@ func TestProjectUpdate(t *testing.T) {
 
 				persisted, err := fixture.service.Get(
 					ctx,
-					fixture.viewerID,
+					asUser(fixture.viewerID),
 					fixture.workspaceID,
 					projectID,
 				)
@@ -207,7 +207,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		result, err := fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -334,7 +334,7 @@ func TestProjectUpdate(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				result, err := fixture.service.Update(
 					ctx,
-					test.userID,
+					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
 					UpdateInput{
@@ -363,7 +363,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		persisted, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -379,7 +379,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		persistedForeign, err := fixture.service.Get(
 			ctx,
-			fixture.outsiderID,
+			asUser(fixture.outsiderID),
 			fixture.otherWorkspaceID,
 			foreignID,
 		)
@@ -485,7 +485,7 @@ func TestProjectUpdate(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				result, err := fixture.service.Update(
 					ctx,
-					fixture.ownerID,
+					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
 					test.input,
@@ -506,7 +506,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		persisted, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -566,7 +566,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		_, err := fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -581,7 +581,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		persisted, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -605,7 +605,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		result, err := fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -677,7 +677,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		result, err := fixture.service.Update(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			UpdateInput{
@@ -700,7 +700,7 @@ func TestProjectUpdate(t *testing.T) {
 
 		persisted, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -756,7 +756,7 @@ func createUpdateTestProject(
 
 	created, err := service.Create(
 		ctx,
-		userID,
+		asUser(userID),
 		workspaceID,
 		CreateInput{
 			Name:        "Original Project",
@@ -775,7 +775,7 @@ func createUpdateTestProject(
 
 	persisted, err := service.Get(
 		ctx,
-		userID,
+		asUser(userID),
 		workspaceID,
 		projectID,
 	)

@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -17,7 +18,7 @@ const maxVersionNumber int64 = 1<<63 - 1
 
 func (s *Service) UpdateValue(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 	input UpdateValueInput,
@@ -32,7 +33,7 @@ func (s *Service) UpdateValue(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		writeAccess,
 		func(txClient *ent.Client) error {
@@ -89,7 +90,7 @@ func (s *Service) UpdateValue(
 			if err := recordAudit(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				scope,
 				record.ID,
 				audit.ActionSecretValueUpdated,
@@ -115,7 +116,7 @@ func (s *Service) UpdateValue(
 
 	logMutation(
 		ctx,
-		userID,
+		caller,
 		scope,
 		result.Secret.ID,
 		audit.ActionSecretValueUpdated,
@@ -126,7 +127,7 @@ func (s *Service) UpdateValue(
 
 func (s *Service) ListVersions(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	secretID uuid.UUID,
 ) ([]VersionSummary, error) {
@@ -138,7 +139,7 @@ func (s *Service) ListVersions(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		readAccess,
 		func(txClient *ent.Client) error {
@@ -294,7 +295,7 @@ func currentVersion(
 
 func (s *Service) Create(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	scope Scope,
 	input CreateInput,
 ) (Summary, error) {
@@ -304,7 +305,7 @@ func (s *Service) Create(
 
 	err := s.withScope(
 		ctx,
-		userID,
+		caller,
 		scope,
 		writeAccess,
 		func(txClient *ent.Client) error {
@@ -352,7 +353,7 @@ func (s *Service) Create(
 			if err := recordAudit(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				scope,
 				record.ID,
 				audit.ActionSecretCreated,
@@ -375,7 +376,7 @@ func (s *Service) Create(
 
 	logMutation(
 		ctx,
-		userID,
+		caller,
 		scope,
 		result.ID,
 		audit.ActionSecretCreated,

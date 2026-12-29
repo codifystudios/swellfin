@@ -59,7 +59,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -101,7 +101,7 @@ func TestProjectService(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				result, err := fixture.service.Create(
 					ctx,
-					test.userID,
+					asUser(test.userID),
 					fixture.workspaceID,
 					CreateInput{
 						Name:        test.name,
@@ -139,7 +139,7 @@ func TestProjectService(t *testing.T) {
 			t.Run("list_"+reader.name, func(t *testing.T) {
 				result, err := fixture.service.List(
 					ctx,
-					reader.userID,
+					asUser(reader.userID),
 					fixture.workspaceID,
 				)
 				if err != nil {
@@ -189,7 +189,7 @@ func TestProjectService(t *testing.T) {
 			t.Run(user.name, func(t *testing.T) {
 				_, err := fixture.service.Create(
 					ctx,
-					user.userID,
+					asUser(user.userID),
 					fixture.workspaceID,
 					CreateInput{
 						Name: "Unauthorized",
@@ -208,7 +208,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -243,7 +243,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Primary Backend",
@@ -256,7 +256,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err = fixture.service.Create(
 			ctx,
-			fixture.outsiderID,
+			asUser(fixture.outsiderID),
 			fixture.otherWorkspaceID,
 			CreateInput{
 				Name: "Secondary Backend",
@@ -269,7 +269,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -283,7 +283,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err = fixture.service.List(
 			ctx,
-			fixture.outsiderID,
+			asUser(fixture.outsiderID),
 			fixture.otherWorkspaceID,
 		)
 		if err != nil {
@@ -297,7 +297,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err = fixture.service.List(
 			ctx,
-			fixture.outsiderID,
+			asUser(fixture.outsiderID),
 			fixture.workspaceID,
 		)
 
@@ -321,7 +321,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			input,
 		)
@@ -331,7 +331,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err = fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			input,
 		)
@@ -364,7 +364,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Backend",
@@ -378,7 +378,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -400,7 +400,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Audited Project",
@@ -473,7 +473,7 @@ func TestProjectService(t *testing.T) {
 
 		_, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Rollback Project",
@@ -487,7 +487,7 @@ func TestProjectService(t *testing.T) {
 
 		result, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {

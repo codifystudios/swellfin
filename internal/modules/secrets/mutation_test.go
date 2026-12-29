@@ -39,7 +39,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	disabled, err := f.service.Disable(
 		logging.WithRequestID(f.ctx, requestID),
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		id,
 	)
@@ -73,7 +73,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	repeated, err := f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -95,7 +95,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	updated, err := f.service.UpdateValue(
 		f.ctx,
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -130,7 +130,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	enabled, err := f.service.Enable(
 		logging.WithRequestID(f.ctx, requestID),
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -162,7 +162,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	repeated, err = f.service.Enable(
 		f.ctx,
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		id,
 	)
@@ -243,7 +243,7 @@ func requireArchivedSecretOperations(
 
 	_, err := f.service.Get(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -252,7 +252,7 @@ func requireArchivedSecretOperations(
 
 	_, err = f.service.List(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 	)
 
@@ -260,7 +260,7 @@ func requireArchivedSecretOperations(
 
 	_, err = f.service.Create(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		CreateInput{
 			Name:  "BLOCKED_SECRET",
@@ -272,7 +272,7 @@ func requireArchivedSecretOperations(
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -284,7 +284,7 @@ func requireArchivedSecretOperations(
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -293,7 +293,7 @@ func requireArchivedSecretOperations(
 
 	_, err = f.service.Enable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)
@@ -353,7 +353,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err := f.service.Create(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		CreateInput{
 			Name:  "ROLLBACK_SECRET",
@@ -384,7 +384,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err = failedService.Create(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		CreateInput{
 			Name:  "FAILED_ENCRYPTION",
@@ -424,7 +424,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		id,
 		UpdateValueInput{
@@ -442,7 +442,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err = failedService.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		id,
 		UpdateValueInput{
@@ -464,7 +464,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		id,
 	)
@@ -504,7 +504,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	disabled, err := f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		id,
 	)
@@ -521,7 +521,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	_, err = f.service.Enable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.workspace,
 		id,
 	)
@@ -641,7 +641,7 @@ func TestSecretServiceConcurrentVersions(t *testing.T) {
 
 			result, err := f.service.UpdateValue(
 				f.ctx,
-				actorID,
+				asUser(actorID),
 				f.workspace,
 				id,
 				UpdateValueInput{

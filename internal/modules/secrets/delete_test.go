@@ -11,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func TestSecretDelete(t *testing.T) {
@@ -31,7 +32,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err := f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		UpdateValueInput{
@@ -48,7 +49,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		input,
@@ -61,7 +62,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.adminID,
+		principal.User(f.adminID),
 		scope,
 		id,
 	)
@@ -83,7 +84,7 @@ func TestSecretDelete(t *testing.T) {
 		t.Run(actor.name, func(t *testing.T) {
 			_, err := f.service.Delete(
 				f.ctx,
-				actor.id,
+				principal.User(actor.id),
 				scope,
 				id,
 				input,
@@ -107,7 +108,7 @@ func TestSecretDelete(t *testing.T) {
 	} {
 		_, err := f.service.Delete(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope,
 			id,
 			DeleteInput{
@@ -122,7 +123,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		uuid.Nil,
 		input,
@@ -131,7 +132,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		f.environment,
 		id,
 		input,
@@ -140,7 +141,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.outsiderID,
+		principal.User(f.outsiderID),
 		Scope{
 			WorkspaceID: f.foreign.WorkspaceID,
 		},
@@ -171,7 +172,7 @@ func TestSecretDelete(t *testing.T) {
 
 	result, err := service.Delete(
 		ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		input,
@@ -187,7 +188,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = f.service.Get(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 	)
@@ -199,7 +200,7 @@ func TestSecretDelete(t *testing.T) {
 
 	items, err := f.service.List(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 	)
 	requireSecretError(t, err, nil)
@@ -226,7 +227,7 @@ func TestSecretDelete(t *testing.T) {
 
 	_, err = service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		input,
@@ -270,7 +271,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	_, err := f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		UpdateValueInput{
@@ -281,7 +282,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 	)
@@ -318,7 +319,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		input,
@@ -363,7 +364,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		input,
@@ -372,7 +373,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	_, err = f.service.Get(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 	)

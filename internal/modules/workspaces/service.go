@@ -6,10 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 type Service struct {
@@ -22,13 +21,13 @@ func NewService(client *ent.Client) *Service {
 	}
 }
 
-func (s *Service) ListForUser(
+func (s *Service) List(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 ) ([]Summary, error) {
 	memberships, err := s.client.WorkspaceMembership.
 		Query().
-		Where(workspacemembership.UserIDEQ(userID)).
+		Where(workspacemembership.UserIDEQ(caller.ID)).
 		WithWorkspace().
 		All(ctx)
 	if err != nil {

@@ -76,7 +76,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		f.adminID,
+		asUser(f.adminID),
 		f.environment,
 		id,
 		UpdateValueInput{
@@ -88,7 +88,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		asUser(f.ownerID),
 		f.environment,
 		id,
 	)

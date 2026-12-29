@@ -19,29 +19,30 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Archive(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 ) (LifecycleResult, error) {
-	return s.setArchived(ctx, userID, workspaceID, targetID, true)
+	return s.setArchived(ctx, caller, workspaceID, targetID, true)
 }
 
 func (s *Service) Restore(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 ) (LifecycleResult, error) {
-	return s.setArchived(ctx, userID, workspaceID, targetID, false)
+	return s.setArchived(ctx, caller, workspaceID, targetID, false)
 }
 
 func (s *Service) setArchived(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 	archived bool,
@@ -64,7 +65,7 @@ func (s *Service) setArchived(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		func(txClient *ent.Client) error {
 			record, err := findTarget(
@@ -81,7 +82,7 @@ func (s *Service) setArchived(
 			if err := requireLifecycleAdmin(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				workspaceID,
 			); err != nil {
 				return err
@@ -152,7 +153,7 @@ func (s *Service) setArchived(
 			revokedTokenIDs, err = revokeTargetEnrollmentTokens(
 				ctx,
 				txClient,
-				userID,
+				caller,
 				workspaceID,
 				targetID,
 				now,
@@ -185,7 +186,7 @@ func (s *Service) setArchived(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				targetID,
 				action,
 			); err != nil {
@@ -212,8 +213,8 @@ func (s *Service) setArchived(
 			"workspace_id", workspaceID.String(),
 			"resource_type", string(audit.ResourceAgentEnrollmentToken),
 			"resource_id", tokenID.String(),
-			"actor_type", string(auditevent.ActorTypeUser),
-			"actor_id", userID.String(),
+			"actor_type", string(caller.ActorType()),
+			"actor_id", caller.ID.String(),
 			"request_id", logging.RequestID(ctx).String(),
 		)
 	}
@@ -224,7 +225,7 @@ func (s *Service) setArchived(
 			action,
 			workspaceID,
 			result.Target.ID,
-			userID,
+			caller,
 		)
 	}
 
@@ -234,30 +235,15 @@ func (s *Service) setArchived(
 func requireLifecycleAdmin(
 	ctx context.Context,
 	client *ent.Client,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 ) error {
-	membership, err := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(userID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		).
-		ForUpdate().
-		Only(ctx)
-
-	if ent.IsNotFound(err) {
-		return workspaces.ErrAccessDenied
-	}
-
+	role, err := workspaces.Role(ctx, client, caller, workspaceID, workspaces.UpdateLock)
 	if err != nil {
-		return fmt.Errorf(
-			"check target lifecycle membership: %w",
-			err,
-		)
+		return err
 	}
 
-	switch membership.Role {
+	switch role {
 	case workspacemembership.RoleOwner,
 		workspacemembership.RoleAdmin:
 		return nil
@@ -270,7 +256,7 @@ func requireLifecycleAdmin(
 func revokeTargetEnrollmentTokens(
 	ctx context.Context,
 	client *ent.Client,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 	now time.Time,
@@ -307,8 +293,8 @@ func revokeTargetEnrollmentTokens(
 			ctx,
 			audit.Event{
 				WorkspaceID:  workspaceID,
-				ActorType:    auditevent.ActorTypeUser,
-				ActorID:      userID,
+				ActorType:    caller.ActorType(),
+				ActorID:      caller.ID,
 				Action:       audit.ActionAgentEnrollmentTokenRevoked,
 				ResourceType: audit.ResourceAgentEnrollmentToken,
 				ResourceID:   token.ID,

@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -74,7 +75,7 @@ func TestProjectSecretScope(t *testing.T) {
 	for _, tt := range lists {
 		items, err := f.service.List(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			tt.scope,
 		)
 		requireSecretError(t, err, nil)
@@ -89,7 +90,7 @@ func TestProjectSecretScope(t *testing.T) {
 
 	_, err := f.service.Create(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		CreateInput{
 			Name:  name,
@@ -111,7 +112,7 @@ func TestProjectSecretScope(t *testing.T) {
 	} {
 		_, err := f.service.Get(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			wrongScope,
 			id,
 		)
@@ -127,7 +128,7 @@ func TestProjectSecretScope(t *testing.T) {
 	} {
 		_, err := f.service.Get(
 			f.ctx,
-			actorID,
+			principal.User(actorID),
 			scope,
 			id,
 		)
@@ -156,7 +157,7 @@ func TestProjectSecretScope(t *testing.T) {
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		f.adminID,
+		principal.User(f.adminID),
 		scope,
 		id,
 		UpdateValueInput{
@@ -293,7 +294,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 		_, err := service.Archive(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			projectID,
 		)
@@ -305,7 +306,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 		_, err := service.Restore(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			projectID,
 		)
@@ -317,7 +318,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 		_, err := service.Delete(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			scope.WorkspaceID,
 			projectID,
 			deleteInput,
@@ -351,7 +352,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.UpdateValue(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		UpdateValueInput{
@@ -364,7 +365,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.Disable(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 	)
@@ -381,7 +382,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		secretDeleteInput,
@@ -394,7 +395,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 	_, err = f.service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope,
 		id,
 		secretDeleteInput,
@@ -405,7 +406,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 
 	_, err = service.Delete(
 		f.ctx,
-		f.ownerID,
+		principal.User(f.ownerID),
 		scope.WorkspaceID,
 		projectID,
 		deleteInput,

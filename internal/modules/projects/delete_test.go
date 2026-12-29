@@ -91,7 +91,7 @@ func TestProjectDelete(t *testing.T) {
 
 		result, err := fixture.service.Delete(
 			logging.WithRequestID(ctx, requestID),
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			DeleteInput{
@@ -127,7 +127,7 @@ func TestProjectDelete(t *testing.T) {
 		} {
 			_, err := fixture.service.Get(
 				ctx,
-				userID,
+				asUser(userID),
 				fixture.workspaceID,
 				projectID,
 			)
@@ -141,7 +141,7 @@ func TestProjectDelete(t *testing.T) {
 
 		activeProjects, err := fixture.service.List(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -157,7 +157,7 @@ func TestProjectDelete(t *testing.T) {
 
 		archivedProjects, err := fixture.service.ListArchived(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 		)
 		if err != nil {
@@ -215,7 +215,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err = fixture.service.Delete(
 			logging.WithRequestID(ctx, uuid.New()),
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			DeleteInput{
@@ -231,7 +231,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err = fixture.service.Restore(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -252,7 +252,7 @@ func TestProjectDelete(t *testing.T) {
 
 		recreated, err := fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name:        "Recreated project",
@@ -278,7 +278,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err = fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -319,7 +319,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err := fixture.service.Delete(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			DeleteInput{
@@ -335,7 +335,7 @@ func TestProjectDelete(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -392,7 +392,7 @@ func TestProjectDelete(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := fixture.service.Delete(
 					ctx,
-					fixture.ownerID,
+					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
 					DeleteInput{
@@ -410,7 +410,7 @@ func TestProjectDelete(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -555,7 +555,7 @@ func TestProjectDelete(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := fixture.service.Delete(
 					ctx,
-					test.userID,
+					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
 					DeleteInput{
@@ -574,7 +574,7 @@ func TestProjectDelete(t *testing.T) {
 
 		localRecord, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			localID,
 		)
@@ -584,7 +584,7 @@ func TestProjectDelete(t *testing.T) {
 
 		foreignRecord, err := foreign.service.Get(
 			ctx,
-			foreign.ownerID,
+			asUser(foreign.ownerID),
 			foreign.workspaceID,
 			foreignID,
 		)
@@ -662,7 +662,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err := fixture.service.Delete(
 			logging.WithRequestID(ctx, uuid.New()),
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 			DeleteInput{
@@ -678,7 +678,7 @@ func TestProjectDelete(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -690,7 +690,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err = fixture.service.Create(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			CreateInput{
 				Name: "Duplicate project",
@@ -754,7 +754,7 @@ func TestProjectDelete(t *testing.T) {
 
 				result, err := fixture.service.Delete(
 					logging.WithRequestID(ctx, uuid.New()),
-					fixture.ownerID,
+					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
 					DeleteInput{
@@ -808,7 +808,7 @@ func TestProjectDelete(t *testing.T) {
 
 		_, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -858,7 +858,7 @@ func TestProjectDelete(t *testing.T) {
 
 			_, err := fixture.service.Delete(
 				logging.WithRequestID(ctx, uuid.New()),
-				fixture.ownerID,
+				asUser(fixture.ownerID),
 				fixture.workspaceID,
 				projectID,
 				DeleteInput{
@@ -878,7 +878,7 @@ func TestProjectDelete(t *testing.T) {
 
 			result, err := fixture.service.Restore(
 				logging.WithRequestID(ctx, uuid.New()),
-				fixture.adminID,
+				asUser(fixture.adminID),
 				fixture.workspaceID,
 				projectID,
 			)
@@ -936,7 +936,7 @@ func TestProjectDelete(t *testing.T) {
 
 		current, err := fixture.service.Get(
 			ctx,
-			fixture.ownerID,
+			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
 		)
@@ -1019,7 +1019,7 @@ func createArchivedDeletionTestProject(
 
 	result, err := service.Archive(
 		logging.WithRequestID(ctx, uuid.New()),
-		userID,
+		asUser(userID),
 		workspaceID,
 		projectID,
 	)

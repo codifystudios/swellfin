@@ -135,7 +135,7 @@ func TestProjectGetRPC(t *testing.T) {
 
 	primary, err := projectService.Create(
 		ctx,
-		owner.ID,
+		asUser(owner.ID),
 		workspace.ID,
 		projects.CreateInput{
 			Name:        "Primary Application",
@@ -149,7 +149,7 @@ func TestProjectGetRPC(t *testing.T) {
 
 	secondary, err := projectService.Create(
 		ctx,
-		foreignOwner.ID,
+		asUser(foreignOwner.ID),
 		foreignWorkspace.ID,
 		projects.CreateInput{
 			Name:        "Secondary Application",

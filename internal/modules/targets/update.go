@@ -9,11 +9,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func (s *Service) Update(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 	input UpdateInput,
@@ -26,7 +27,7 @@ func (s *Service) Update(
 
 	err := s.withMutation(
 		ctx,
-		userID,
+		caller,
 		workspaceID,
 		func(txClient *ent.Client) error {
 			record, err := findTarget(
@@ -77,7 +78,7 @@ func (s *Service) Update(
 				ctx,
 				txClient,
 				workspaceID,
-				userID,
+				caller,
 				targetID,
 				audit.ActionTargetUpdated,
 			); err != nil {
@@ -102,7 +103,7 @@ func (s *Service) Update(
 			audit.ActionTargetUpdated,
 			workspaceID,
 			result.Target.ID,
-			userID,
+			caller,
 		)
 	}
 

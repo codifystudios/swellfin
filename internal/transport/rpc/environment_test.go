@@ -195,7 +195,7 @@ func TestEnvironmentRPC(t *testing.T) {
 
 		result, err := projectService.Create(
 			ctx,
-			userID,
+			asUser(userID),
 			workspaceID,
 			projects.CreateInput{
 				Name: slug,
@@ -655,7 +655,7 @@ func TestEnvironmentRPC(t *testing.T) {
 	t.Run("enforces_scope_roles_and_request_validation", func(t *testing.T) {
 		created, err := environmentService.Create(
 			ctx,
-			owner.ID,
+			asUser(owner.ID),
 			workspace.ID,
 			projectID,
 			environments.CreateInput{
@@ -671,7 +671,7 @@ func TestEnvironmentRPC(t *testing.T) {
 
 		foreign, err := environmentService.Create(
 			ctx,
-			foreignOwner.ID,
+			asUser(foreignOwner.ID),
 			foreignWorkspace.ID,
 			foreignProjectID,
 			environments.CreateInput{
@@ -1080,7 +1080,7 @@ func TestEnvironmentRPC(t *testing.T) {
 	t.Run("preserves_committed_update_when_broker_fails", func(t *testing.T) {
 		item, err := environmentService.Create(
 			ctx,
-			owner.ID,
+			asUser(owner.ID),
 			workspace.ID,
 			projectID,
 			environments.CreateInput{
@@ -1161,7 +1161,7 @@ func TestEnvironmentRPC(t *testing.T) {
 	t.Run("does_not_publish_when_audit_persistence_fails", func(t *testing.T) {
 		item, err := environmentService.Create(
 			ctx,
-			owner.ID,
+			asUser(owner.ID),
 			workspace.ID,
 			projectID,
 			environments.CreateInput{
@@ -1177,7 +1177,7 @@ func TestEnvironmentRPC(t *testing.T) {
 
 		_, err = environmentService.Archive(
 			ctx,
-			owner.ID,
+			asUser(owner.ID),
 			workspace.ID,
 			projectID,
 			id,

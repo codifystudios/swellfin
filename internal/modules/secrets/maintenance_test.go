@@ -9,6 +9,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -31,7 +32,7 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		_, err := f.service.UpdateValue(
 			f.ctx,
-			f.adminID,
+			principal.User(f.adminID),
 			f.workspace,
 			id,
 			UpdateValueInput{
@@ -278,7 +279,7 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		_, err := f.service.UpdateValue(
 			f.ctx,
-			f.ownerID,
+			principal.User(f.ownerID),
 			f.workspace,
 			id,
 			UpdateValueInput{

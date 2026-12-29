@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -89,7 +90,7 @@ func (r *Router) authorizeWorkspaceSubscription(
 
 	err = r.workspaceService.RequireRole(
 		ctx,
-		actorID,
+		principal.User(actorID),
 		workspaceID,
 		roles...,
 	)
