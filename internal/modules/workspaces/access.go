@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -26,6 +28,8 @@ const (
 )
 
 // Role returns the role of the caller in the workspace, or ErrAccessDenied.
+// The role of a service is read from its token each time, so that revocation
+// and expiry hold within a transaction too.
 func Role(
 	ctx context.Context,
 	client *ent.Client,
@@ -33,14 +37,43 @@ func Role(
 	workspaceID uuid.UUID,
 	lock Lock,
 ) (workspacemembership.Role, error) {
-	if !caller.Valid() || workspaceID == uuid.Nil || caller.Kind != principal.KindUser {
+	if !caller.Valid() || workspaceID == uuid.Nil {
 		return "", ErrAccessDenied
 	}
 
+	var (
+		role workspacemembership.Role
+		err  error
+	)
+
+	if caller.Kind == principal.KindService {
+		role, err = serviceRole(ctx, client, caller.ID, workspaceID, lock)
+	} else {
+		role, err = userRole(ctx, client, caller.ID, workspaceID, lock)
+	}
+
+	if ent.IsNotFound(err) {
+		return "", ErrAccessDenied
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("query workspace role: %w", err)
+	}
+
+	return role, nil
+}
+
+func userRole(
+	ctx context.Context,
+	client *ent.Client,
+	userID uuid.UUID,
+	workspaceID uuid.UUID,
+	lock Lock,
+) (workspacemembership.Role, error) {
 	query := client.WorkspaceMembership.
 		Query().
 		Where(
-			workspacemembership.UserIDEQ(caller.ID),
+			workspacemembership.UserIDEQ(userID),
 			workspacemembership.WorkspaceIDEQ(workspaceID),
 		)
 
@@ -52,15 +85,43 @@ func Role(
 	}
 
 	membership, err := query.Only(ctx)
-	if ent.IsNotFound(err) {
-		return "", ErrAccessDenied
-	}
-
 	if err != nil {
-		return "", fmt.Errorf("query workspace membership: %w", err)
+		return "", err
 	}
 
 	return membership.Role, nil
+}
+
+func serviceRole(
+	ctx context.Context,
+	client *ent.Client,
+	tokenID uuid.UUID,
+	workspaceID uuid.UUID,
+	lock Lock,
+) (workspacemembership.Role, error) {
+	query := client.ServiceToken.
+		Query().
+		Where(
+			servicetoken.IDEQ(tokenID),
+			servicetoken.WorkspaceIDEQ(workspaceID),
+			servicetoken.RevokedAtIsNil(),
+			servicetoken.ExpiresAtGT(time.Now()),
+		)
+
+	switch lock {
+	case ShareLock:
+		query.ForShare()
+	case UpdateLock:
+		query.ForUpdate()
+	}
+
+	token, err := query.Only(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	// A token is never an owner: the column does not allow that value.
+	return workspacemembership.Role(token.Role), nil
 }
 
 // RequireRole allows the caller only with one of the given roles.

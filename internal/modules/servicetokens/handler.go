@@ -62,7 +62,7 @@ type tokenOutput struct{ Body Summary }
 func RegisterRoutes(api huma.API, service *Service) {
 	h := handler{service: service}
 	operation := func(id, method, path, summary string) huma.Operation {
-		return httpapi.NewOperation("service-tokens", id, method, path, summary)
+		return httpapi.SessionOnly(httpapi.NewOperation("service-tokens", id, method, path, summary))
 	}
 
 	huma.Register(api, operation("list-service-tokens", http.MethodGet, collectionPath,

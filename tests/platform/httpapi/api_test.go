@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 const (
@@ -37,14 +38,14 @@ type echoOutput struct {
 }
 
 func newHandler(userID uuid.UUID) http.Handler {
-	api, handler := httpapi.New(func(_ context.Context, token string) (uuid.UUID, error) {
-		switch token {
+	api, handler := httpapi.New(func(_ context.Context, credential httpapi.Credential) (principal.Principal, error) {
+		switch credential.Token {
 		case validToken:
-			return userID, nil
+			return principal.User(userID), nil
 		case "broken":
-			return uuid.Nil, errors.New("store down")
+			return principal.Principal{}, errors.New("store down")
 		default:
-			return uuid.Nil, httpapi.ErrUnauthenticated
+			return principal.Principal{}, httpapi.ErrUnauthenticated
 		}
 	})
 

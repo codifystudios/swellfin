@@ -16,7 +16,7 @@ const (
 	KindService
 )
 
-// Principal is an authenticated caller.
+// Principal is an authenticated caller. The ID of a service is that of its token.
 type Principal struct {
 	Kind Kind
 	ID   uuid.UUID
@@ -25,16 +25,35 @@ type Principal struct {
 // User is a person with an account.
 func User(id uuid.UUID) Principal { return Principal{Kind: KindUser, ID: id} }
 
+// Service is the holder of a service token.
+func Service(tokenID uuid.UUID) Principal { return Principal{Kind: KindService, ID: tokenID} }
+
 // Valid reports whether the principal names a caller.
 func (p Principal) Valid() bool {
 	return (p.Kind == KindUser || p.Kind == KindService) && p.ID != uuid.Nil
 }
 
-// ActorType is how audit events name this kind of caller.
+// ActorType is how audit events name this kind of caller. It is empty, and so
+// rejected by the audit log, for an invalid principal.
 func (p Principal) ActorType() auditevent.ActorType {
-	if p.Kind == KindUser {
+	switch p.Kind {
+	case KindUser:
 		return auditevent.ActorTypeUser
+	case KindService:
+		return auditevent.ActorTypeService
+	default:
+		return ""
 	}
+}
 
-	return ""
+// String names the kind for logs.
+func (k Kind) String() string {
+	switch k {
+	case KindUser:
+		return "user"
+	case KindService:
+		return "service"
+	default:
+		return "none"
+	}
 }

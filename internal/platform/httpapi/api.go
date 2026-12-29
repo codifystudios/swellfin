@@ -36,8 +36,9 @@ func New(authenticate Authenticator) (huma.API, http.Handler) {
 	config.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaName)
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		sessionScheme: {Type: "apiKey", In: "cookie", Name: "swellfin_session"},
+		tokenScheme:   {Type: "http", Scheme: "bearer"},
 	}
-	config.Security = []map[string][]string{{sessionScheme: {}}}
+	config.Security = []map[string][]string{{sessionScheme: {}}, {tokenScheme: {}}}
 
 	router := chi.NewRouter()
 	api := humachi.New(router, config)

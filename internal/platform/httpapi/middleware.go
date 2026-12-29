@@ -5,24 +5,32 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 const (
 	sessionScheme  = "session"
+	tokenScheme    = "serviceToken"
 	requestTimeout = 10 * time.Second
 )
 
-// ErrUnauthenticated reports a missing, unknown or expired login.
+// ErrUnauthenticated reports a missing, unknown or expired login or token.
 var ErrUnauthenticated = errors.New("unauthenticated")
 
-// Authenticator returns the user of a session token, or ErrUnauthenticated.
-type Authenticator func(ctx context.Context, sessionToken string) (uuid.UUID, error)
+// Credential is what a request identifies itself with.
+type Credential struct {
+	Token string
+	// Bearer marks a service token; otherwise Token is a session token.
+	Bearer bool
+}
+
+// Authenticator returns who holds the credential, or ErrUnauthenticated.
+type Authenticator func(ctx context.Context, credential Credential) (principal.Principal, error)
 
 type callerKey struct{}
 
@@ -31,6 +39,23 @@ func Caller(ctx context.Context) principal.Principal {
 	caller, _ := ctx.Value(callerKey{}).(principal.Principal)
 
 	return caller
+}
+
+// credential reads the request. With an Authorization header only that counts:
+// a wrong token must not fall back to the session of a browser.
+func credential(ctx huma.Context) (Credential, bool) {
+	if header := ctx.Header("Authorization"); header != "" {
+		scheme, token, _ := strings.Cut(header, " ")
+
+		return Credential{Token: token, Bearer: true}, strings.EqualFold(scheme, "Bearer") && token != ""
+	}
+
+	cookie, err := huma.ReadCookie(ctx, "swellfin_session")
+	if err != nil {
+		return Credential{}, true
+	}
+
+	return Credential{Token: cookie.Value}, true
 }
 
 // handle authenticates before Huma reads the request, so that anonymous
@@ -42,25 +67,28 @@ func handle(api huma.API, authenticate Authenticator) func(huma.Context, func(hu
 		timed, cancel := context.WithTimeout(ctx.Context(), requestTimeout)
 		defer cancel()
 
-		userID := uuid.Nil
+		var caller principal.Principal
 
 		defer func() {
 			slog.DebugContext(
 				timed,
 				"api request completed",
 				"operation", ctx.Operation().OperationID,
-				"user_id", userID.String(),
+				"caller_kind", caller.Kind.String(),
+				"caller_id", caller.ID.String(),
 				"status", ctx.Status(),
 				"duration_ms", time.Since(startedAt).Milliseconds(),
 			)
 		}()
 
-		token := ""
-		if cookie, err := huma.ReadCookie(ctx, "swellfin_session"); err == nil {
-			token = cookie.Value
+		sent, ok := credential(ctx)
+		err := ErrUnauthenticated
+
+		var found principal.Principal
+		if ok {
+			found, err = authenticate(timed, sent)
 		}
 
-		id, err := authenticate(timed, token)
 		if errors.Is(err, ErrUnauthenticated) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "authentication required")
 
@@ -74,7 +102,7 @@ func handle(api huma.API, authenticate Authenticator) func(huma.Context, func(hu
 			return
 		}
 
-		userID = id
-		next(huma.WithContext(ctx, context.WithValue(timed, callerKey{}, principal.User(id))))
+		caller = found
+		next(huma.WithContext(ctx, context.WithValue(timed, callerKey{}, caller)))
 	}
 }

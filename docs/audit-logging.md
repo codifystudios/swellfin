@@ -59,6 +59,10 @@ An audit event contains:
 - Optional request ID
 - Creation timestamp
 
+Where the table names a user as actor, a [service token](service-tokens.md) can
+act too, with the actor type `service` and the ID of the token. Signing in and
+out and managing tokens are reserved for users.
+
 Audit event creation is controlled exclusively by the backend.
 
 Audit events store internal resource identifiers independently

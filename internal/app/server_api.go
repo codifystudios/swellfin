@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
@@ -16,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -34,7 +34,7 @@ func newAPI(
 	tokenService *servicetokens.Service,
 	realtimeService *realtime.Service,
 ) apiHandler {
-	api, handler := httpapi.New(sessionAuthenticator(authService, sessions))
+	api, handler := httpapi.New(authenticator(authService, sessions, tokenService))
 
 	workspaces.RegisterRoutes(api, workspaceService)
 	events := realtimeService.Publisher()
@@ -48,16 +48,27 @@ func newAPI(
 	return apiHandler{handler}
 }
 
-func sessionAuthenticator(
+// authenticator accepts the session of a user or the token of a service.
+func authenticator(
 	authService *auth.Service,
 	sessions *scs.SessionManager,
+	tokenService *servicetokens.Service,
 ) httpapi.Authenticator {
-	return func(ctx context.Context, token string) (uuid.UUID, error) {
-		userID, err := authService.SessionUser(ctx, sessions, token)
-		if errors.Is(err, auth.ErrInvalidCredentials) {
-			return uuid.Nil, httpapi.ErrUnauthenticated
+	return func(ctx context.Context, credential httpapi.Credential) (principal.Principal, error) {
+		if credential.Bearer {
+			caller, err := tokenService.Authenticate(ctx, credential.Token)
+			if errors.Is(err, servicetokens.ErrNotFound) {
+				return principal.Principal{}, httpapi.ErrUnauthenticated
+			}
+
+			return caller, err
 		}
 
-		return userID, err
+		userID, err := authService.SessionUser(ctx, sessions, credential.Token)
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			return principal.Principal{}, httpapi.ErrUnauthenticated
+		}
+
+		return principal.User(userID), err
 	}
 }

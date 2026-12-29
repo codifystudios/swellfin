@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -25,6 +27,10 @@ func (s *Service) List(
 	ctx context.Context,
 	caller principal.Principal,
 ) ([]Summary, error) {
+	if caller.Kind == principal.KindService {
+		return s.listForService(ctx, caller)
+	}
+
 	memberships, err := s.client.WorkspaceMembership.
 		Query().
 		Where(workspacemembership.UserIDEQ(caller.ID)).
@@ -59,4 +65,30 @@ func (s *Service) List(
 	})
 
 	return result, nil
+}
+
+func (s *Service) listForService(ctx context.Context, caller principal.Principal) ([]Summary, error) {
+	token, err := s.client.ServiceToken.
+		Query().
+		Where(
+			servicetoken.IDEQ(caller.ID),
+			servicetoken.RevokedAtIsNil(),
+			servicetoken.ExpiresAtGT(time.Now()),
+		).
+		WithWorkspace().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrAccessDenied
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("query service token workspace: %w", err)
+	}
+
+	ws := token.Edges.Workspace
+	if ws == nil {
+		return nil, fmt.Errorf("workspace missing for service token %s", token.ID)
+	}
+
+	return []Summary{{ID: ws.ID.String(), Name: ws.Name, Slug: ws.Slug, Role: string(token.Role)}}, nil
 }
