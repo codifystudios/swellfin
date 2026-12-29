@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
@@ -82,6 +83,8 @@ func (e *Env) deleteWorkspace(t *testing.T, id uuid.UUID) {
 	_, environmentErr := e.Client.Environment.Delete().
 		Where(environment.HasProjectWith(project.WorkspaceIDEQ(id))).Exec(ctx)
 	_, projectErr := e.Client.Project.Delete().Where(project.WorkspaceIDEQ(id)).Exec(ctx)
+	_, enrollmentErr := e.Client.AgentEnrollmentToken.Delete().
+		Where(agentenrollmenttoken.HasTargetWith(deploymenttarget.WorkspaceIDEQ(id))).Exec(ctx)
 	_, targetErr := e.Client.DeploymentTarget.Delete().
 		Where(deploymenttarget.WorkspaceIDEQ(id)).Exec(ctx)
 	_, tokenErr := e.Client.ServiceToken.Delete().Where(servicetoken.WorkspaceIDEQ(id)).Exec(ctx)
@@ -89,7 +92,7 @@ func (e *Env) deleteWorkspace(t *testing.T, id uuid.UUID) {
 		Where(workspacemembership.WorkspaceIDEQ(id)).Exec(ctx)
 	workspaceErr := e.Client.Workspace.DeleteOneID(id).Exec(ctx)
 
-	for _, err := range []error{tokenErr, auditErr, versionErr, secretErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
+	for _, err := range []error{enrollmentErr, tokenErr, auditErr, versionErr, secretErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
 		if err != nil {
 			t.Errorf("cleanup workspace: %v", err)
 		}

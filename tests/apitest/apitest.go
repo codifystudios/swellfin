@@ -5,6 +5,7 @@ package apitest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,11 +16,13 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
@@ -94,14 +97,25 @@ func New(t *testing.T, register Register) *Env {
 		env.OutsiderID: workspacemembership.RoleOwner,
 	})
 
-	// The session token of a request is the ID of the user.
-	api, handler := httpapi.New(func(_ context.Context, token string) (uuid.UUID, error) {
-		id, err := uuid.Parse(token)
-		if err != nil {
-			return uuid.Nil, httpapi.ErrUnauthenticated
+	// The session token of a request is the ID of the user. Service tokens
+	// are checked against the database.
+	tokens := servicetokens.NewService(store.Client)
+	api, handler := httpapi.New(func(ctx context.Context, credential httpapi.Credential) (principal.Principal, error) {
+		if credential.Bearer {
+			caller, err := tokens.Authenticate(ctx, credential.Token)
+			if errors.Is(err, servicetokens.ErrNotFound) {
+				return principal.Principal{}, httpapi.ErrUnauthenticated
+			}
+
+			return caller, err
 		}
 
-		return id, nil
+		id, err := uuid.Parse(credential.Token)
+		if err != nil {
+			return principal.Principal{}, httpapi.ErrUnauthenticated
+		}
+
+		return principal.User(id), nil
 	})
 	register(api, store.Client, env.Events)
 	env.handler = handler
@@ -119,12 +133,29 @@ func (e *Env) Base() string {
 func (e *Env) Call(t *testing.T, user uuid.UUID, method, path, body string, status int, code string) []byte {
 	t.Helper()
 
+	header := http.Header{}
+	if user != uuid.Nil {
+		header.Set("Cookie", "swellfin_session="+user.String())
+	}
+
+	return e.Send(t, header, method, path, body, status, code)
+}
+
+// CallToken is Call with a service token.
+func (e *Env) CallToken(t *testing.T, token, method, path, body string, status int, code string) []byte {
+	t.Helper()
+
+	return e.Send(t, http.Header{"Authorization": {"Bearer " + token}}, method, path, body, status, code)
+}
+
+// Send is Call with headers of its own.
+func (e *Env) Send(t *testing.T, header http.Header, method, path, body string, status int, code string) []byte {
+	t.Helper()
+
 	request := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	request.Header = header
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
-	}
-	if user != uuid.Nil {
-		request.AddCookie(&http.Cookie{Name: "swellfin_session", Value: user.String()})
 	}
 
 	response := httptest.NewRecorder()

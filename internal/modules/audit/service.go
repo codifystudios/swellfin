@@ -107,7 +107,8 @@ func validateEvent(event Event) error {
 	case ActionServiceTokenCreated,
 		ActionServiceTokenRevoked:
 
-		if !validWorkspaceResourceEvent(
+		// Only users manage tokens.
+		if event.ActorType != auditevent.ActorTypeUser || !validWorkspaceResourceEvent(
 			event,
 			ResourceServiceToken,
 		) {
@@ -227,7 +228,10 @@ func validWorkspaceResourceEvent(
 	event Event,
 	resourceType ResourceType,
 ) bool {
-	return event.ActorType == auditevent.ActorTypeUser &&
+	callerType := event.ActorType == auditevent.ActorTypeUser ||
+		event.ActorType == auditevent.ActorTypeService
+
+	return callerType &&
 		event.ActorID != uuid.Nil &&
 		event.WorkspaceID != uuid.Nil &&
 		event.ResourceType == resourceType &&
@@ -255,6 +259,10 @@ func validAgentEvent(event Event) bool {
 	isUser := event.ActorType == auditevent.ActorTypeUser &&
 		event.ActorID != uuid.Nil
 
+	// Archiving a target revokes its enrollment tokens, which a service may do.
+	isService := event.ActorType == auditevent.ActorTypeService &&
+		event.ActorID != uuid.Nil
+
 	isSystem := event.ActorType == auditevent.ActorTypeSystem &&
 		event.ActorID == uuid.Nil
 
@@ -264,7 +272,7 @@ func validAgentEvent(event Event) bool {
 			event.ResourceType == ResourceAgentEnrollmentToken
 
 	case ActionAgentEnrollmentTokenRevoked:
-		return (isUser || isSystem) &&
+		return (isUser || isSystem || isService) &&
 			event.ResourceType == ResourceAgentEnrollmentToken
 
 	case ActionAgentEnrollmentTokenConsumed:

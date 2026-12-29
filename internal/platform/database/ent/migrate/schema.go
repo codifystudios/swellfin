@@ -236,7 +236,7 @@ var (
 	AuditEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
 		{Name: "workspace_id", Type: field.TypeUUID, Nullable: true},
-		{Name: "actor_type", Type: field.TypeEnum, Enums: []string{"user", "system"}},
+		{Name: "actor_type", Type: field.TypeEnum, Enums: []string{"user", "system", "service"}},
 		{Name: "actor_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "action", Type: field.TypeString, Size: 120},
 		{Name: "resource_type", Type: field.TypeString, Size: 64},

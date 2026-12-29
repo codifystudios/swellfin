@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 func openTestDatabase(t *testing.T) *database.Store {
@@ -97,8 +98,8 @@ func TestListWorkspacesShowsOnlyMemberships(t *testing.T) {
 	userID, workspaceID := createMember(t, store.Client)
 	createMember(t, store.Client)
 
-	api, handler := httpapi.New(func(context.Context, string) (uuid.UUID, error) {
-		return userID, nil
+	api, handler := httpapi.New(func(context.Context, httpapi.Credential) (principal.Principal, error) {
+		return principal.User(userID), nil
 	})
 	workspaces.RegisterRoutes(api, workspaces.NewService(store.Client))
 

@@ -77,8 +77,9 @@ type ActorType string
 
 // ActorType values.
 const (
-	ActorTypeUser   ActorType = "user"
-	ActorTypeSystem ActorType = "system"
+	ActorTypeUser    ActorType = "user"
+	ActorTypeSystem  ActorType = "system"
+	ActorTypeService ActorType = "service"
 )
 
 func (at ActorType) String() string {
@@ -88,7 +89,7 @@ func (at ActorType) String() string {
 // ActorTypeValidator is a validator for the "actor_type" field enum values. It is called by the builders before save.
 func ActorTypeValidator(at ActorType) error {
 	switch at {
-	case ActorTypeUser, ActorTypeSystem:
+	case ActorTypeUser, ActorTypeSystem, ActorTypeService:
 		return nil
 	default:
 		return fmt.Errorf("auditevent: invalid enum value for actor_type field: %q", at)

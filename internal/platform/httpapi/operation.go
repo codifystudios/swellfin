@@ -25,3 +25,11 @@ func NewOperation(tag, id, method, path, summary string) huma.Operation {
 		},
 	}
 }
+
+// SessionOnly documents that services cannot use an operation. The module has
+// to enforce it.
+func SessionOnly(operation huma.Operation) huma.Operation {
+	operation.Security = []map[string][]string{{sessionScheme: {}}}
+
+	return operation
+}

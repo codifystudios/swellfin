@@ -25,7 +25,7 @@ func (AuditEvent) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("actor_type").
-			Values("user", "system").
+			Values("user", "system", "service").
 			Immutable(),
 
 		field.UUID("actor_id", uuid.UUID{}).

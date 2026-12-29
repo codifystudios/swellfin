@@ -22,6 +22,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -146,12 +147,14 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 			Where(project.WorkspaceIDEQ(workspaceID)).Exec(ctx)
 		_, auditErr := client.AuditEvent.Delete().
 			Where(auditevent.WorkspaceIDEQ(workspaceID)).Exec(ctx)
+		_, tokenErr := client.ServiceToken.Delete().
+			Where(servicetoken.WorkspaceIDEQ(workspaceID)).Exec(ctx)
 		_, memberErr := client.WorkspaceMembership.Delete().
 			Where(workspacemembership.WorkspaceIDEQ(workspaceID)).Exec(ctx)
 		workspaceErr := client.Workspace.DeleteOneID(workspaceID).Exec(ctx)
 		userErr := client.User.DeleteOneID(userID).Exec(ctx)
 
-		for _, err := range []error{projectErr, auditErr, memberErr, workspaceErr, userErr} {
+		for _, err := range []error{projectErr, auditErr, tokenErr, memberErr, workspaceErr, userErr} {
 			if err != nil {
 				t.Errorf("cleanup: %v", err)
 			}
@@ -283,6 +286,7 @@ func TestRunServerIntegration(t *testing.T) {
 	}
 
 	requireProjectEvent(t, client, cfg.HTTPAddress, cookie, workspaceID)
+	requireServiceToken(t, cfg.HTTPAddress, cookie, workspaceID)
 
 	client.Close()
 	stop()
