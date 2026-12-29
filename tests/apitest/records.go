@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
 
@@ -83,11 +84,12 @@ func (e *Env) deleteWorkspace(t *testing.T, id uuid.UUID) {
 	_, projectErr := e.Client.Project.Delete().Where(project.WorkspaceIDEQ(id)).Exec(ctx)
 	_, targetErr := e.Client.DeploymentTarget.Delete().
 		Where(deploymenttarget.WorkspaceIDEQ(id)).Exec(ctx)
+	_, tokenErr := e.Client.ServiceToken.Delete().Where(servicetoken.WorkspaceIDEQ(id)).Exec(ctx)
 	_, memberErr := e.Client.WorkspaceMembership.Delete().
 		Where(workspacemembership.WorkspaceIDEQ(id)).Exec(ctx)
 	workspaceErr := e.Client.Workspace.DeleteOneID(id).Exec(ctx)
 
-	for _, err := range []error{auditErr, versionErr, secretErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
+	for _, err := range []error{tokenErr, auditErr, versionErr, secretErr, environmentErr, projectErr, targetErr, memberErr, workspaceErr} {
 		if err != nil {
 			t.Errorf("cleanup workspace: %v", err)
 		}

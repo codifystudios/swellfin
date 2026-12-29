@@ -21,6 +21,9 @@ const (
 	ActionEnvironmentRestored Action = "environment.restored"
 	ActionEnvironmentDeleted  Action = "environment.deleted"
 
+	ActionServiceTokenCreated Action = "service_token.created"
+	ActionServiceTokenRevoked Action = "service_token.revoked"
+
 	ActionTargetCreated  Action = "target.created"
 	ActionTargetUpdated  Action = "target.updated"
 	ActionTargetArchived Action = "target.archived"
@@ -47,6 +50,7 @@ const (
 	ResourceProject       ResourceType = "project"
 	ResourceEnvironment   ResourceType = "environment"
 	ResourceTarget        ResourceType = "deployment_target"
+	ResourceServiceToken  ResourceType = "service_token"
 	ResourceSecret        ResourceType = "secret"
 	ResourceSecretVersion ResourceType = "secret_version"
 	ResourceUser          ResourceType = "user"

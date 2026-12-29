@@ -532,6 +532,44 @@ var (
 			},
 		},
 	}
+	// ServiceTokensColumns holds the columns for the "service_tokens" table.
+	ServiceTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "role", Type: field.TypeEnum, Enums: []string{"admin", "member", "viewer"}},
+		{Name: "token_hash", Type: field.TypeBytes},
+		{Name: "created_by", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// ServiceTokensTable holds the schema information for the "service_tokens" table.
+	ServiceTokensTable = &schema.Table{
+		Name:       "service_tokens",
+		Columns:    ServiceTokensColumns,
+		PrimaryKey: []*schema.Column{ServiceTokensColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "service_tokens_workspaces_service_tokens",
+				Columns:    []*schema.Column{ServiceTokensColumns[8]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "servicetoken_token_hash",
+				Unique:  true,
+				Columns: []*schema.Column{ServiceTokensColumns[3]},
+			},
+			{
+				Name:    "servicetoken_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ServiceTokensColumns[8], ServiceTokensColumns[5]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -616,6 +654,7 @@ var (
 		ProjectsTable,
 		SecretsTable,
 		SecretVersionsTable,
+		ServiceTokensTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembershipsTable,
@@ -693,6 +732,13 @@ func init() {
 		"secret_key_version_range":       "key_version BETWEEN 1 AND 4294967295",
 		"secret_version_positive":        "version > 0",
 		"secret_wrapped_key_size":        "octet_length(wrapped_key) BETWEEN 1 AND 16384",
+	}
+	ServiceTokensTable.ForeignKeys[0].RefTable = WorkspacesTable
+	ServiceTokensTable.Annotation = &entsql.Annotation{}
+	ServiceTokensTable.Annotation.Checks = map[string]string{
+		"service_token_expiration":  "\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= created_at + INTERVAL '8760 hours'\n\t\t\t\t",
+		"service_token_hash_length": "\n\t\t\t\t\toctet_length(token_hash) = 32\n\t\t\t\t",
+		"service_token_revoked_at":  "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\trevoked_at >= created_at\n\t\t\t\t",
 	}
 	WorkspaceMembershipsTable.ForeignKeys[0].RefTable = UsersTable
 	WorkspaceMembershipsTable.ForeignKeys[1].RefTable = WorkspacesTable

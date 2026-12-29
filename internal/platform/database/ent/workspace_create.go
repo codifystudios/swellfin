@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
@@ -139,6 +140,21 @@ func (_c *WorkspaceCreate) AddSecrets(v ...*Secret) *WorkspaceCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSecretIDs(ids...)
+}
+
+// AddServiceTokenIDs adds the "service_tokens" edge to the ServiceToken entity by IDs.
+func (_c *WorkspaceCreate) AddServiceTokenIDs(ids ...uuid.UUID) *WorkspaceCreate {
+	_c.mutation.AddServiceTokenIDs(ids...)
+	return _c
+}
+
+// AddServiceTokens adds the "service_tokens" edges to the ServiceToken entity.
+func (_c *WorkspaceCreate) AddServiceTokens(v ...*ServiceToken) *WorkspaceCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddServiceTokenIDs(ids...)
 }
 
 // AddOperationIDs adds the "operations" edge to the Operation entity by IDs.
@@ -337,6 +353,22 @@ func (_c *WorkspaceCreate) createSpec() (*Workspace, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(secret.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ServiceTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

@@ -29,6 +29,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -61,6 +62,8 @@ type Client struct {
 	Secret *SecretClient
 	// SecretVersion is the client for interacting with the SecretVersion builders.
 	SecretVersion *SecretVersionClient
+	// ServiceToken is the client for interacting with the ServiceToken builders.
+	ServiceToken *ServiceTokenClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -89,6 +92,7 @@ func (c *Client) init() {
 	c.Project = NewProjectClient(c.config)
 	c.Secret = NewSecretClient(c.config)
 	c.SecretVersion = NewSecretVersionClient(c.config)
+	c.ServiceToken = NewServiceTokenClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMembership = NewWorkspaceMembershipClient(c.config)
@@ -195,6 +199,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Project:              NewProjectClient(cfg),
 		Secret:               NewSecretClient(cfg),
 		SecretVersion:        NewSecretVersionClient(cfg),
+		ServiceToken:         NewServiceTokenClient(cfg),
 		User:                 NewUserClient(cfg),
 		Workspace:            NewWorkspaceClient(cfg),
 		WorkspaceMembership:  NewWorkspaceMembershipClient(cfg),
@@ -228,6 +233,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Project:              NewProjectClient(cfg),
 		Secret:               NewSecretClient(cfg),
 		SecretVersion:        NewSecretVersionClient(cfg),
+		ServiceToken:         NewServiceTokenClient(cfg),
 		User:                 NewUserClient(cfg),
 		Workspace:            NewWorkspaceClient(cfg),
 		WorkspaceMembership:  NewWorkspaceMembershipClient(cfg),
@@ -262,7 +268,8 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Agent, c.AgentCommand, c.AgentCredential, c.AgentEnrollmentToken,
 		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Operation, c.Project,
-		c.Secret, c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
+		c.Secret, c.SecretVersion, c.ServiceToken, c.User, c.Workspace,
+		c.WorkspaceMembership,
 	} {
 		n.Use(hooks...)
 	}
@@ -274,7 +281,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Agent, c.AgentCommand, c.AgentCredential, c.AgentEnrollmentToken,
 		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Operation, c.Project,
-		c.Secret, c.SecretVersion, c.User, c.Workspace, c.WorkspaceMembership,
+		c.Secret, c.SecretVersion, c.ServiceToken, c.User, c.Workspace,
+		c.WorkspaceMembership,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -305,6 +313,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Secret.mutate(ctx, m)
 	case *SecretVersionMutation:
 		return c.SecretVersion.mutate(ctx, m)
+	case *ServiceTokenMutation:
+		return c.ServiceToken.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *WorkspaceMutation:
@@ -2131,6 +2141,155 @@ func (c *SecretVersionClient) mutate(ctx context.Context, m *SecretVersionMutati
 	}
 }
 
+// ServiceTokenClient is a client for the ServiceToken schema.
+type ServiceTokenClient struct {
+	config
+}
+
+// NewServiceTokenClient returns a client for the ServiceToken from the given config.
+func NewServiceTokenClient(c config) *ServiceTokenClient {
+	return &ServiceTokenClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `servicetoken.Hooks(f(g(h())))`.
+func (c *ServiceTokenClient) Use(hooks ...Hook) {
+	c.hooks.ServiceToken = append(c.hooks.ServiceToken, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `servicetoken.Intercept(f(g(h())))`.
+func (c *ServiceTokenClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ServiceToken = append(c.inters.ServiceToken, interceptors...)
+}
+
+// Create returns a builder for creating a ServiceToken entity.
+func (c *ServiceTokenClient) Create() *ServiceTokenCreate {
+	mutation := newServiceTokenMutation(c.config, OpCreate)
+	return &ServiceTokenCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ServiceToken entities.
+func (c *ServiceTokenClient) CreateBulk(builders ...*ServiceTokenCreate) *ServiceTokenCreateBulk {
+	return &ServiceTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ServiceTokenClient) MapCreateBulk(slice any, setFunc func(*ServiceTokenCreate, int)) *ServiceTokenCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ServiceTokenCreateBulk{err: fmt.Errorf("calling to ServiceTokenClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ServiceTokenCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ServiceTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ServiceToken.
+func (c *ServiceTokenClient) Update() *ServiceTokenUpdate {
+	mutation := newServiceTokenMutation(c.config, OpUpdate)
+	return &ServiceTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ServiceTokenClient) UpdateOne(_m *ServiceToken) *ServiceTokenUpdateOne {
+	mutation := newServiceTokenMutation(c.config, OpUpdateOne, withServiceToken(_m))
+	return &ServiceTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ServiceTokenClient) UpdateOneID(id uuid.UUID) *ServiceTokenUpdateOne {
+	mutation := newServiceTokenMutation(c.config, OpUpdateOne, withServiceTokenID(id))
+	return &ServiceTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ServiceToken.
+func (c *ServiceTokenClient) Delete() *ServiceTokenDelete {
+	mutation := newServiceTokenMutation(c.config, OpDelete)
+	return &ServiceTokenDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ServiceTokenClient) DeleteOne(_m *ServiceToken) *ServiceTokenDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ServiceTokenClient) DeleteOneID(id uuid.UUID) *ServiceTokenDeleteOne {
+	builder := c.Delete().Where(servicetoken.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ServiceTokenDeleteOne{builder}
+}
+
+// Query returns a query builder for ServiceToken.
+func (c *ServiceTokenClient) Query() *ServiceTokenQuery {
+	return &ServiceTokenQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeServiceToken},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ServiceToken entity by its id.
+func (c *ServiceTokenClient) Get(ctx context.Context, id uuid.UUID) (*ServiceToken, error) {
+	return c.Query().Where(servicetoken.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ServiceTokenClient) GetX(ctx context.Context, id uuid.UUID) *ServiceToken {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryWorkspace queries the workspace edge of a ServiceToken.
+func (c *ServiceTokenClient) QueryWorkspace(_m *ServiceToken) *WorkspaceQuery {
+	query := (&WorkspaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(servicetoken.Table, servicetoken.FieldID, id),
+			sqlgraph.To(workspace.Table, workspace.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, servicetoken.WorkspaceTable, servicetoken.WorkspaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ServiceTokenClient) Hooks() []Hook {
+	return c.hooks.ServiceToken
+}
+
+// Interceptors returns the client interceptors.
+func (c *ServiceTokenClient) Interceptors() []Interceptor {
+	return c.inters.ServiceToken
+}
+
+func (c *ServiceTokenClient) mutate(ctx context.Context, m *ServiceTokenMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ServiceTokenCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ServiceTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ServiceTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ServiceTokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ServiceToken mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -2452,6 +2611,22 @@ func (c *WorkspaceClient) QuerySecrets(_m *Workspace) *SecretQuery {
 	return query
 }
 
+// QueryServiceTokens queries the service_tokens edge of a Workspace.
+func (c *WorkspaceClient) QueryServiceTokens(_m *Workspace) *ServiceTokenQuery {
+	query := (&ServiceTokenClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, id),
+			sqlgraph.To(servicetoken.Table, servicetoken.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.ServiceTokensTable, workspace.ServiceTokensColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryOperations queries the operations edge of a Workspace.
 func (c *WorkspaceClient) QueryOperations(_m *Workspace) *OperationQuery {
 	query := (&OperationClient{config: c.config}).Query()
@@ -2662,12 +2837,12 @@ func (c *WorkspaceMembershipClient) mutate(ctx context.Context, m *WorkspaceMemb
 type (
 	hooks struct {
 		Agent, AgentCommand, AgentCredential, AgentEnrollmentToken, AuditEvent,
-		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion, User,
-		Workspace, WorkspaceMembership []ent.Hook
+		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion,
+		ServiceToken, User, Workspace, WorkspaceMembership []ent.Hook
 	}
 	inters struct {
 		Agent, AgentCommand, AgentCredential, AgentEnrollmentToken, AuditEvent,
-		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion, User,
-		Workspace, WorkspaceMembership []ent.Interceptor
+		DeploymentTarget, Environment, Operation, Project, Secret, SecretVersion,
+		ServiceToken, User, Workspace, WorkspaceMembership []ent.Interceptor
 	}
 )

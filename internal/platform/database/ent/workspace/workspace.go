@@ -31,6 +31,8 @@ const (
 	EdgeDeploymentTargets = "deployment_targets"
 	// EdgeSecrets holds the string denoting the secrets edge name in mutations.
 	EdgeSecrets = "secrets"
+	// EdgeServiceTokens holds the string denoting the service_tokens edge name in mutations.
+	EdgeServiceTokens = "service_tokens"
 	// EdgeOperations holds the string denoting the operations edge name in mutations.
 	EdgeOperations = "operations"
 	// Table holds the table name of the workspace in the database.
@@ -63,6 +65,13 @@ const (
 	SecretsInverseTable = "secrets"
 	// SecretsColumn is the table column denoting the secrets relation/edge.
 	SecretsColumn = "workspace_id"
+	// ServiceTokensTable is the table that holds the service_tokens relation/edge.
+	ServiceTokensTable = "service_tokens"
+	// ServiceTokensInverseTable is the table name for the ServiceToken entity.
+	// It exists in this package in order to avoid circular dependency with the "servicetoken" package.
+	ServiceTokensInverseTable = "service_tokens"
+	// ServiceTokensColumn is the table column denoting the service_tokens relation/edge.
+	ServiceTokensColumn = "workspace_id"
 	// OperationsTable is the table that holds the operations relation/edge.
 	OperationsTable = "operations"
 	// OperationsInverseTable is the table name for the Operation entity.
@@ -190,6 +199,20 @@ func BySecrets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByServiceTokensCount orders the results by service_tokens count.
+func ByServiceTokensCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newServiceTokensStep(), opts...)
+	}
+}
+
+// ByServiceTokens orders the results by service_tokens terms.
+func ByServiceTokens(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newServiceTokensStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByOperationsCount orders the results by operations count.
 func ByOperationsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -229,6 +252,13 @@ func newSecretsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SecretsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SecretsTable, SecretsColumn),
+	)
+}
+func newServiceTokensStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ServiceTokensInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ServiceTokensTable, ServiceTokensColumn),
 	)
 }
 func newOperationsStep() *sqlgraph.Step {

@@ -34,6 +34,8 @@ type Tx struct {
 	Secret *SecretClient
 	// SecretVersion is the client for interacting with the SecretVersion builders.
 	SecretVersion *SecretVersionClient
+	// ServiceToken is the client for interacting with the ServiceToken builders.
+	ServiceToken *ServiceTokenClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -182,6 +184,7 @@ func (tx *Tx) init() {
 	tx.Project = NewProjectClient(tx.config)
 	tx.Secret = NewSecretClient(tx.config)
 	tx.SecretVersion = NewSecretVersionClient(tx.config)
+	tx.ServiceToken = NewServiceTokenClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMembership = NewWorkspaceMembershipClient(tx.config)
