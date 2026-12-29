@@ -19,6 +19,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -557,6 +558,34 @@ func init() {
 	secretversionDescID := secretversionFields[0].Descriptor()
 	// secretversion.DefaultID holds the default value on creation for the id field.
 	secretversion.DefaultID = secretversionDescID.Default.(func() uuid.UUID)
+	servicetokenFields := schema.ServiceToken{}.Fields()
+	_ = servicetokenFields
+	// servicetokenDescName is the schema descriptor for name field.
+	servicetokenDescName := servicetokenFields[2].Descriptor()
+	// servicetoken.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	servicetoken.NameValidator = func() func(string) error {
+		validators := servicetokenDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// servicetokenDescCreatedAt is the schema descriptor for created_at field.
+	servicetokenDescCreatedAt := servicetokenFields[6].Descriptor()
+	// servicetoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	servicetoken.DefaultCreatedAt = servicetokenDescCreatedAt.Default.(func() time.Time)
+	// servicetokenDescID is the schema descriptor for id field.
+	servicetokenDescID := servicetokenFields[0].Descriptor()
+	// servicetoken.DefaultID holds the default value on creation for the id field.
+	servicetoken.DefaultID = servicetokenDescID.Default.(func() uuid.UUID)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescEmail is the schema descriptor for email field.

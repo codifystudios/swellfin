@@ -379,6 +379,29 @@ func HasSecretsWith(preds ...predicate.Secret) predicate.Workspace {
 	})
 }
 
+// HasServiceTokens applies the HasEdge predicate on the "service_tokens" edge.
+func HasServiceTokens() predicate.Workspace {
+	return predicate.Workspace(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ServiceTokensTable, ServiceTokensColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasServiceTokensWith applies the HasEdge predicate on the "service_tokens" edge with a given conditions (other predicates).
+func HasServiceTokensWith(preds ...predicate.ServiceToken) predicate.Workspace {
+	return predicate.Workspace(func(s *sql.Selector) {
+		step := newServiceTokensStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasOperations applies the HasEdge predicate on the "operations" edge.
 func HasOperations() predicate.Workspace {
 	return predicate.Workspace(func(s *sql.Selector) {

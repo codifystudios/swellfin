@@ -37,6 +37,8 @@ operational structured logs.
 | `secret.enabled` | User | Secret | Workspace |
 | `secret.deleted` | User | Secret | Workspace |
 | `secret.key.rewrapped` | System (maintenance CLI) | Secret version | Workspace |
+| `service_token.created` | User | Service token | Workspace |
+| `service_token.revoked` | User | Service token | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside

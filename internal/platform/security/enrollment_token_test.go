@@ -181,7 +181,7 @@ func TestEnrollmentTokenRedaction(t *testing.T) {
 
 			if !strings.Contains(
 				output,
-				redactedEnrollmentToken,
+				redactedToken,
 			) {
 				t.Fatal("missing redaction marker")
 			}
@@ -209,7 +209,7 @@ func TestEnrollmentTokenRedaction(t *testing.T) {
 
 		if !strings.Contains(
 			output.String(),
-			redactedEnrollmentToken,
+			redactedToken,
 		) {
 			t.Fatal("missing logging redaction")
 		}

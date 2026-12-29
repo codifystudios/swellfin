@@ -18,6 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
@@ -129,6 +130,21 @@ func (_u *WorkspaceUpdate) AddSecrets(v ...*Secret) *WorkspaceUpdate {
 	return _u.AddSecretIDs(ids...)
 }
 
+// AddServiceTokenIDs adds the "service_tokens" edge to the ServiceToken entity by IDs.
+func (_u *WorkspaceUpdate) AddServiceTokenIDs(ids ...uuid.UUID) *WorkspaceUpdate {
+	_u.mutation.AddServiceTokenIDs(ids...)
+	return _u
+}
+
+// AddServiceTokens adds the "service_tokens" edges to the ServiceToken entity.
+func (_u *WorkspaceUpdate) AddServiceTokens(v ...*ServiceToken) *WorkspaceUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddServiceTokenIDs(ids...)
+}
+
 // AddOperationIDs adds the "operations" edge to the Operation entity by IDs.
 func (_u *WorkspaceUpdate) AddOperationIDs(ids ...uuid.UUID) *WorkspaceUpdate {
 	_u.mutation.AddOperationIDs(ids...)
@@ -231,6 +247,27 @@ func (_u *WorkspaceUpdate) RemoveSecrets(v ...*Secret) *WorkspaceUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSecretIDs(ids...)
+}
+
+// ClearServiceTokens clears all "service_tokens" edges to the ServiceToken entity.
+func (_u *WorkspaceUpdate) ClearServiceTokens() *WorkspaceUpdate {
+	_u.mutation.ClearServiceTokens()
+	return _u
+}
+
+// RemoveServiceTokenIDs removes the "service_tokens" edge to ServiceToken entities by IDs.
+func (_u *WorkspaceUpdate) RemoveServiceTokenIDs(ids ...uuid.UUID) *WorkspaceUpdate {
+	_u.mutation.RemoveServiceTokenIDs(ids...)
+	return _u
+}
+
+// RemoveServiceTokens removes "service_tokens" edges to ServiceToken entities.
+func (_u *WorkspaceUpdate) RemoveServiceTokens(v ...*ServiceToken) *WorkspaceUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveServiceTokenIDs(ids...)
 }
 
 // ClearOperations clears all "operations" edges to the Operation entity.
@@ -506,6 +543,51 @@ func (_u *WorkspaceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ServiceTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedServiceTokensIDs(); len(nodes) > 0 && !_u.mutation.ServiceTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ServiceTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.OperationsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -665,6 +747,21 @@ func (_u *WorkspaceUpdateOne) AddSecrets(v ...*Secret) *WorkspaceUpdateOne {
 	return _u.AddSecretIDs(ids...)
 }
 
+// AddServiceTokenIDs adds the "service_tokens" edge to the ServiceToken entity by IDs.
+func (_u *WorkspaceUpdateOne) AddServiceTokenIDs(ids ...uuid.UUID) *WorkspaceUpdateOne {
+	_u.mutation.AddServiceTokenIDs(ids...)
+	return _u
+}
+
+// AddServiceTokens adds the "service_tokens" edges to the ServiceToken entity.
+func (_u *WorkspaceUpdateOne) AddServiceTokens(v ...*ServiceToken) *WorkspaceUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddServiceTokenIDs(ids...)
+}
+
 // AddOperationIDs adds the "operations" edge to the Operation entity by IDs.
 func (_u *WorkspaceUpdateOne) AddOperationIDs(ids ...uuid.UUID) *WorkspaceUpdateOne {
 	_u.mutation.AddOperationIDs(ids...)
@@ -767,6 +864,27 @@ func (_u *WorkspaceUpdateOne) RemoveSecrets(v ...*Secret) *WorkspaceUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSecretIDs(ids...)
+}
+
+// ClearServiceTokens clears all "service_tokens" edges to the ServiceToken entity.
+func (_u *WorkspaceUpdateOne) ClearServiceTokens() *WorkspaceUpdateOne {
+	_u.mutation.ClearServiceTokens()
+	return _u
+}
+
+// RemoveServiceTokenIDs removes the "service_tokens" edge to ServiceToken entities by IDs.
+func (_u *WorkspaceUpdateOne) RemoveServiceTokenIDs(ids ...uuid.UUID) *WorkspaceUpdateOne {
+	_u.mutation.RemoveServiceTokenIDs(ids...)
+	return _u
+}
+
+// RemoveServiceTokens removes "service_tokens" edges to ServiceToken entities.
+func (_u *WorkspaceUpdateOne) RemoveServiceTokens(v ...*ServiceToken) *WorkspaceUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveServiceTokenIDs(ids...)
 }
 
 // ClearOperations clears all "operations" edges to the Operation entity.
@@ -1065,6 +1183,51 @@ func (_u *WorkspaceUpdateOne) sqlSave(ctx context.Context) (_node *Workspace, er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(secret.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ServiceTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedServiceTokensIDs(); len(nodes) > 0 && !_u.mutation.ServiceTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ServiceTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.ServiceTokensTable,
+			Columns: []string{workspace.ServiceTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(servicetoken.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

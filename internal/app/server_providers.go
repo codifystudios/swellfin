@@ -17,6 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
+	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
@@ -53,6 +54,7 @@ func serverOptions(
 		audit.Module(),
 		auth.Module(),
 		workspaces.Module(),
+		servicetokens.Module(),
 		projects.Module(),
 		environments.Module(),
 		targets.Module(),

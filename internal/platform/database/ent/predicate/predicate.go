@@ -39,6 +39,9 @@ type Secret func(*sql.Selector)
 // SecretVersion is the predicate function for secretversion builders.
 type SecretVersion func(*sql.Selector)
 
+// ServiceToken is the predicate function for servicetoken builders.
+type ServiceToken func(*sql.Selector)
+
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
 

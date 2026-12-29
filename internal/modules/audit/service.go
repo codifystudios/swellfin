@@ -104,6 +104,19 @@ func validateEvent(event Event) error {
 			)
 		}
 
+	case ActionServiceTokenCreated,
+		ActionServiceTokenRevoked:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceServiceToken,
+		) {
+			return fmt.Errorf(
+				"%w: invalid service token event",
+				ErrInvalidEvent,
+			)
+		}
+
 	case ActionTargetCreated,
 		ActionTargetUpdated,
 		ActionTargetArchived,
