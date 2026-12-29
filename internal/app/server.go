@@ -36,17 +36,21 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("postgres connected")
 
-	// Valkey
-	cacheCtx, cacheCancel := context.WithTimeout(ctx, 10*time.Second)
-	cacheStore, err := cache.Open(cacheCtx, cfg.ValkeyURL)
-	cacheCancel()
+	// Valkey carries the sessions and realtime events of the dashboard.
+	var cacheStore *cache.Store
 
-	if err != nil {
-		return fmt.Errorf("valkey connection failed: %w", err)
+	if !cfg.Headless {
+		cacheCtx, cacheCancel := context.WithTimeout(ctx, 10*time.Second)
+		cacheStore, err = cache.Open(cacheCtx, cfg.ValkeyURL)
+		cacheCancel()
+
+		if err != nil {
+			return fmt.Errorf("valkey connection failed: %w", err)
+		}
+		defer cacheStore.Close()
+
+		slog.Info("valkey connected")
 	}
-	defer cacheStore.Close()
-
-	slog.Info("valkey connected")
 
 	// Secret encryption infrastructure
 	encryptionCtx, encryptionCancel := context.WithTimeout(
