@@ -19,7 +19,7 @@ const (
 	collectionPath = httpapi.Prefix + "/workspaces/{workspaceId}/secrets"
 	itemPath       = collectionPath + "/{secretId}"
 
-	// maxValueBodyBytes covers the largest value in base64, like the RPC limit.
+	// maxValueBodyBytes covers the largest value in base64.
 	maxValueBodyBytes = 96 * 1024
 )
 
@@ -291,7 +291,7 @@ func (h handler) delete(ctx context.Context, input *deleteInput) (*deleteOutput,
 	return &deleteOutput{Body: result}, nil
 }
 
-// apiError maps the errors of the module to stable codes, as the RPC does.
+// apiError maps the errors of the module to stable codes.
 // Error details are not logged: they could carry provider responses.
 func apiError(ctx context.Context, err error) error {
 	switch {

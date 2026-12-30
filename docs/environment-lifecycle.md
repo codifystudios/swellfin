@@ -123,7 +123,7 @@ Deleting an eligible archived environment removes only that
 environment's reference; it does not archive or delete the target.
 
 Metadata updates do not change target assignments. Assignments are
-managed through separate RPC methods and identify configuration only;
+managed through separate operations and identify configuration only;
 they do not connect to a host or trigger deployment operations.
 
 See [Deployment Targets](deployment-targets.md).
@@ -176,144 +176,29 @@ No dependent environment or secret is silently deleted by project deletion.
 
 See [Project Lifecycle](project-lifecycle.md).
 
-## Application RPC
+## HTTP API
 
-| Method | Required scope | Result |
-| --- | --- | --- |
-| `environment.list` | Workspace and project | Environment list |
-| `environment.get` | Workspace, project and environment | Environment metadata |
-| `environment.create` | Workspace and project | Created environment |
-| `environment.update` | Workspace, project and environment | Updated environment |
-| `environment.archive` | Workspace, project and environment | Environment metadata |
-| `environment.restore` | Workspace, project and environment | Environment metadata |
-| `environment.delete` | Workspace, project and environment | Deleted resource identifiers |
-| `environment.bindTarget` | Workspace, project, environment and target | Updated environment |
-| `environment.unbindTarget` | Workspace, project and environment | Updated environment |
+All routes are below `/api/v1/workspaces/{workspaceId}` and described in
+[`api/openapi.json`](../api/openapi.json). The actor comes from the session or
+[service token](service-tokens.md), never from the request. Errors are problem
+documents with a stable `code`.
 
-All RPC methods use the authenticated session to determine the actor.
-Clients must not supply a user identifier or role as authorization.
+Routes are below `/projects/{projectId}/environments`.
 
-### List
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "archived": false
-}
-```
-
-The optional boolean `archived` filter defaults to false. When true,
-only archived environments are returned. The response is an object
-with an `environments` array. Empty results use an empty array.
-
-### Create
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "name": "Production",
-  "slug": "production",
-  "description": "Production deployment context"
-}
-```
-
-### Update
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "environmentId": "<environment-id>",
-  "name": "Production",
-  "slug": "production",
-  "description": "Updated description"
-}
-```
-
-Metadata updates supply the name, slug and description together.
-
-### Retrieve, Archive and Restore
-
-Each of these methods uses the same identifier structure:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "environmentId": "<environment-id>"
-}
-```
-
-A metadata response includes `id`, `workspaceId`, `projectId`,
-`name`, `slug`, `description`, `createdAt`, `updatedAt` and
-the nullable `archivedAt` and `deploymentTargetId` fields.
-
-### Assign or replace a target
-
-`environment.bindTarget` accepts:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "environmentId": "<environment-id>",
-  "targetId": "<target-id>"
-}
-```
-
-The target must be active and scoped to the same workspace. An unknown
-or foreign target uses the same generic not-found response. An archived
-target returns conflict.
-
-`environment.unbindTarget` accepts only the workspace, project and
-environment identifiers. It clears the assignment. Both methods return
-environment metadata with the resulting `deploymentTargetId` (UUID
-string or null). Repeating an unchanged assignment or unassignment
-is a no-op.
-
-### Permanent Deletion
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "environmentId": "<environment-id>",
-  "confirmationSlug": "production"
-}
-```
-
-The confirmation must match the current environment slug exactly.
-No trimming or normalization is performed on the confirmation value.
-
-Deletion requires an archived environment, an active parent project and
-no directly associated secrets (including disabled secrets). A successful response contains only the deleted resource
-identifiers:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "environmentId": "<deleted-environment-id>"
-}
-```
-
-Repeated deletion of a deleted environment returns not found.
-
-### Error Responses
-
-| Code | Description |
+| Route | Description |
 | --- | --- |
-| `100` | Internal operation failure. |
-| `101` | Invalid or expired session. |
-| `103` | Insufficient permissions. |
-| `107` | Invalid request, metadata or slug confirmation. |
-| `404` | Project, environment or target not found in the requested scope. |
-| `409` | Slug, lifecycle or database constraint conflict. |
+| `GET ?archived=false` | List active or archived environments |
+| `GET /{environmentId}` | Get an environment |
+| `POST` | Create: `name`, `slug`, optional `description` |
+| `PUT /{environmentId}` | Update `name`, `slug` and `description` together |
+| `POST /{environmentId}/archive` | Archive |
+| `POST /{environmentId}/restore` | Restore |
+| `DELETE /{environmentId}?confirmationSlug=…` | Permanently delete an archived environment |
+| `PUT /{environmentId}/target` | Assign a target: `targetId` |
+| `DELETE /{environmentId}/target` | Remove the assignment |
 
-Missing and out-of-scope resources are not disclosed through
-cross-project or cross-workspace lookups.
+Errors use `environment_not_found` and `environment_conflict` besides the common
+codes.
 
 ## Transactions and Concurrency
 
@@ -361,7 +246,7 @@ notifications with matching event names:
 | `environment.target.unbound` | Environment target assignment removed. |
 
 Audit events use resource type `environment`. They contain actor,
-workspace and environment identifiers and, for RPC requests,
+workspace and environment identifiers and, for requests,
 the server-generated request ID. They do not contain previous
 or updated metadata values, previous/new target identifiers or the deletion confirmation slug.
 
@@ -433,11 +318,10 @@ Environment service tests:
 go test -count=1 -v ./internal/modules/environments
 ```
 
-Environment RPC and distributed realtime tests:
+API tests:
 
 ```bash
-go test -count=1 -v ./internal/transport/rpc \
-  -run '^(TestEnvironmentRPC|TestDistributedEnvironmentEvents)$'
+go test -count=1 -v ./tests/modules/environments ./tests/modules/targets
 ```
 
 The full integration suite should also be run to cover the existing

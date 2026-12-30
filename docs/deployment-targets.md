@@ -76,33 +76,35 @@ parent project and environment when necessary before removing or
 changing their bindings. Archival never implicitly removes assignments.
 
 Archived targets remain readable through the archived list and detail
-RPC, reserve their slugs, and cannot be edited or newly assigned.
+API, reserve their slugs, and cannot be edited or newly assigned.
 Restoration returns the target to the active list.
 
 Deleting an environment does not delete its target. There is no
-permanent target deletion RPC at this stage.
+permanent target deletion at this stage.
 
 Repeated archive or restore requests, unchanged normalized metadata,
 and unchanged assignment/removal requests are no-ops after their
 applicable authorization and lifecycle checks. They do not update
 timestamps, create audit events or publish realtime notifications.
 
-## RPC Contract
+## HTTP API
 
-All methods use the authenticated WebSocket RPC connection. The actor
-is determined from the validated session, never supplied by the client.
+All routes are below `/api/v1/workspaces/{workspaceId}` and described in
+[`api/openapi.json`](../api/openapi.json). The actor comes from the session or
+[service token](service-tokens.md), never from the request. Errors are problem
+documents with a stable `code`.
 
-| Method | Request fields | Response |
-| --- | --- | --- |
-| `target.providers` | `workspaceId` | `{ providers: [...] }` |
-| `target.list` | `workspaceId`, optional `archived` (boolean, default false) | `{ targets: [...] }` |
-| `target.get` | `workspaceId`, `targetId` | Target summary |
-| `target.create` | `workspaceId`, `name`, `slug`, `provider`, optional `description` | Target summary |
-| `target.update` | `workspaceId`, `targetId`, `name`, `slug`, `description` | Target summary |
-| `target.archive` | `workspaceId`, `targetId` | Target summary |
-| `target.restore` | `workspaceId`, `targetId` | Target summary |
-| `environment.bindTarget` | `workspaceId`, `projectId`, `environmentId`, `targetId` | Environment summary |
-| `environment.unbindTarget` | `workspaceId`, `projectId`, `environmentId` | Environment summary |
+| Route | Description |
+| --- | --- |
+| `GET /target-providers` | Provider catalog |
+| `GET /targets?archived=false` | List active or archived targets |
+| `GET /targets/{targetId}` | Get a target |
+| `POST /targets` | Create: `name`, `slug`, `provider`, optional `description` |
+| `PUT /targets/{targetId}` | Update `name`, `slug` and `description` |
+| `POST /targets/{targetId}/archive` | Archive |
+| `POST /targets/{targetId}/restore` | Restore |
+| `PUT /projects/{projectId}/environments/{environmentId}/target` | Assign: `targetId` |
+| `DELETE /projects/{projectId}/environments/{environmentId}/target` | Remove the assignment |
 
 Provider catalog entries contain `id`, `name` and `description`.
 Target summaries contain `id`, `workspaceId`, `name`, `slug`,
@@ -114,11 +116,10 @@ Malformed requests, unsupported fields and invalid identifiers are
 rejected. Host endpoints and credential fields are not accepted by
 target registration.
 
-Missing or invalid sessions produce unauthorized errors. Insufficient
-workspace roles produce permission-denied errors. Missing and foreign
-resources in an authorized workspace use the same not-found response.
-Duplicate slugs, unsafe lifecycle operations and referenced target
-archival produce conflict errors.
+Errors use `target_not_found` and `target_conflict` besides the common codes.
+Missing and foreign resources in an authorized workspace give the same answer.
+Duplicate slugs, unsafe lifecycle operations and archiving a referenced target
+are conflicts.
 
 ## Consistency
 
@@ -153,8 +154,7 @@ new target IDs are not stored in the audit record. Request IDs correlate
 successful mutations with operational logs.
 
 Workspace notifications are published only after a successful commit.
-Events contain only their type and are delivered through the existing
-authorized workspace channel. Publication failures are logged without
+Events contain only their type and reach members of the workspace. Publication failures are logged without
 rolling back committed data.
 
 Target and environment queries are invalidated on relevant events.
@@ -181,7 +181,7 @@ that the target is reachable or deployment-ready.
 Go tests cover provider validation, workspace isolation, role checks,
 slug reservation, lifecycle transitions, assignment constraints,
 idempotence, audit rollback, concurrent binding versus archival,
-RPC validation, session revocation and distributed event delivery.
+request validation, session revocation and event delivery between servers.
 
 Configure the isolated PostgreSQL and Valkey test services as described
 in [Local Development](development.md), then run:
@@ -190,8 +190,7 @@ in [Local Development](development.md), then run:
 go test -count=1 -v ./internal/modules/environments \
   -run '^(TestDeploymentTarget|TestEnvironmentTargetBinding)'
 
-go test -count=1 -v ./internal/transport/rpc \
-  -run '^(TestTargetRPC|TestDistributedTargetEvents)'
+go test -count=1 -v ./tests/modules/targets ./tests/transport/events
 ```
 
 These tests verify the management foundation, not actual Docker or

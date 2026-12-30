@@ -38,7 +38,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 - **Deployment targets** — workspace-scoped Docker Engine and Podman target records, authorized environment assignment, archival and restoration. Host connectivity and health checks are planned separately.
 - **Secret management** — workspace-, project- and environment-scoped encrypted, versioned secrets; local keyring or optional OpenBao Transit; privileged write-only management, key rotation and explicit deletion. Secret delivery to builds and workloads is planned separately.
 - **Durable job execution** — PostgreSQL-backed River queues, atomic operation enqueueing, persistent execution state, bounded retries, cancellation, reconciliation and a separately runnable worker process.
-- **Realtime communication** — Centrifuge RPC and distributed workspace events over WebSocket, with automatic client state synchronization.
+- **Live updates** — Server-Sent Events, distributed between servers with PostgreSQL `LISTEN/NOTIFY`.
 - **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup, project, environment and deployment target mutations, including target assignments, and secret lifecycle and wrapping-key changes.
 - **Web interface** — responsive workspace navigation, active and archived project views, project detail pages with environment management, workspace deployment target management, scoped secret management and light, dark and system themes.
 - **Continuous integration** — backend and frontend quality checks, isolated Go integration tests, vulnerability scanning and protected main-branch workflows.
@@ -51,7 +51,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Database | PostgreSQL, Ent, Atlas |
 | Cache and sessions | Valkey |
 | Durable jobs | River OSS, PostgreSQL |
-| Realtime | Centrifuge |
+| API and live updates | Huma (OpenAPI), Server-Sent Events |
 | Secret encryption | AES-256-GCM envelope encryption; local keyring or OpenBao Transit |
 | Web application | TypeScript, React, Refine, Vite |
 | UI | shadcn/ui, Tailwind CSS, Base UI |
@@ -62,21 +62,21 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 
 ## Architecture
 
-The web application uses HTTP for authentication and a persistent WebSocket connection for application RPC and realtime workspace events.
+The web application uses the HTTP API for every operation and follows changes over Server-Sent Events.
 
-The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data and audit events, while Valkey supports sessions and distributed realtime messaging.
+The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data and audit events, while Valkey stores sessions.
 
 Asynchronous operations are persisted in PostgreSQL and enqueued transactionally through River. A separate Go worker executes jobs, handles retries and cancellation, and reconciles operation state. See [Durable Job Execution](docs/job-execution.md).
 
 Database mutations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits.
 
-Clients subscribe to workspace channels and reload authoritative state when notified of changes. Additional project- or environment-specific WebSocket connections are not required.
+Clients follow one event stream per workspace and reload authoritative state when notified of changes.
 
 Projects and environments can be archived and restored without losing their metadata or reserved slugs. Workspace owners can permanently delete archived resources with exact slug confirmation. Projects cannot be deleted while any environments or project-scoped secrets remain. Environments cannot be deleted while scoped secrets remain. These safeguards include disabled secrets.
 
 Environments provide logical organization within a project and can be assigned to an active deployment target in the same workspace. Docker Engine and Podman are selectable target providers; registrations do not connect to a host or indicate readiness. Referenced targets cannot be archived until all environment assignments are removed. Runtime connectivity, capability checks, builds and workloads are not yet implemented.
 
-Recoverable secret values are encrypted under versioned, context-bound envelopes; master wrapping keys stay outside PostgreSQL. Only workspace owners and administrators may manage secret metadata and values, with owner-only confirmed deletion. Stored values are never returned by application RPC. Secret changes use a separate privileged realtime channel.
+Recoverable secret values are encrypted under versioned, context-bound envelopes; master wrapping keys stay outside PostgreSQL. Only workspace owners and administrators may manage secret metadata and values, with owner-only confirmed deletion. Stored values are never returned by the API. Only owners and administrators learn that secrets changed.
 
 See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md), [Environment Lifecycle](docs/environment-lifecycle.md), [Deployment Targets](docs/deployment-targets.md), [Secret Management](docs/secret-management.md) and [Audit Logging](docs/audit-logging.md) for additional information.
 
@@ -214,7 +214,7 @@ Detailed acceptance criteria and current progress are tracked in [GitHub Issues]
 | [Secret Management](docs/secret-management.md) | Encrypted scopes, providers, key rotation, access control, backup and recovery |
 | [Durable Job Execution](docs/job-execution.md) | River migrations, operation lifecycle, retries, cancellation, worker recovery and health checks |
 | [Architecture](docs/architecture.md) | Delivery platform architecture and engineering decisions |
-| [Realtime Architecture](docs/realtime.md) | WebSocket RPC, workspace subscriptions and distributed event delivery |
+| [Realtime Architecture](docs/realtime.md) | Event stream and delivery between servers |
 | [Audit Logging](docs/audit-logging.md) | Audit events, request correlation, consistency and retention |
 | [Contributing](CONTRIBUTING.md) | Engineering conventions, branches, commits and pull requests |
 | [Security Policy](SECURITY.md) | Private vulnerability reporting and security practices |

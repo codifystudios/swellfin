@@ -20,7 +20,7 @@ import (
 )
 
 // MaintenanceService is restricted to administrative infrastructure
-// operations. Never expose it directly through public RPC methods.
+// operations. Never expose it directly through the API.
 type MaintenanceService struct {
 	client     *ent.Client
 	encryption *encryption.Service

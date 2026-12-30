@@ -212,7 +212,7 @@ func (h handler) delete(ctx context.Context, input *deleteInput) (*deleteOutput,
 	return &deleteOutput{Body: result}, nil
 }
 
-// apiError maps the errors of the module to stable codes, as the RPC does.
+// apiError maps the errors of the module to stable codes.
 func apiError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, workspaces.ErrAccessDenied):

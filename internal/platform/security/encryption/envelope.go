@@ -103,7 +103,7 @@ type WrappedKey struct {
 }
 
 // Envelope is the persistable encrypted value.
-// Never serialize it into public RPC responses.
+// Never serialize it into responses.
 type Envelope struct {
 	FormatVersion int
 	Algorithm     string

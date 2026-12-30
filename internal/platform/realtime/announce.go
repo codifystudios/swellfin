@@ -35,11 +35,6 @@ func Announce(
 	}
 }
 
-// Publisher returns the publisher of the running node.
-func (s *Service) Publisher() *Publisher {
-	return NewPublisher(s.node)
-}
-
 // SecretPublisher tells dashboards that the secrets of a workspace changed.
 type SecretPublisher interface {
 	PublishSecretChanged(workspaceID uuid.UUID) error

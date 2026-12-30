@@ -12,7 +12,6 @@ import (
 
 func NewRouter(
 	ready func(context.Context) error,
-	websocket http.Handler,
 	events http.Handler,
 	authHandler http.Handler,
 	apiHandler http.Handler,
@@ -69,11 +68,6 @@ func NewRouter(
 		router.Handle("/api/v1/*", apiHandler)
 		router.Handle("/api/openapi.json", apiHandler)
 		router.Handle("/api/openapi.yaml", apiHandler)
-	}
-
-	// Centrifuge
-	if websocket != nil {
-		router.Method(http.MethodGet, "/ws", websocket)
 	}
 
 	return router

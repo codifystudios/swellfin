@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// MaxBodyBytes limits request bodies, like the RPC requests.
+// MaxBodyBytes limits request bodies.
 const MaxBodyBytes = 8 * 1024
 
 // ParseIDs parses the identifiers of a path into their targets.

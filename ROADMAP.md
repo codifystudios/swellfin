@@ -15,7 +15,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 - Workspace-owned Docker Engine and Podman target metadata, lifecycle and explicit environment bindings.
 - Versioned, scoped encrypted secret storage, local keyring and OpenBao Transit wrapping providers, privileged secret lifecycle and key rotation maintenance.
 - Durable PostgreSQL-backed River jobs, transactional enqueueing, persistent operation state, retries, cancellation, reconciliation and a separate worker process.
-- Centrifuge RPC and workspace events over WebSocket, including distributed event delivery and authorization refresh.
+- HTTP API with OpenAPI document, live updates over Server-Sent Events with distributed delivery and authorization checks.
 - Structured logging, server-generated request IDs and transactional audit events for project, environment and target mutations, including environment-to-target assignments, and secret lifecycle and wrapping-key changes.
 - Authentication and initial setup audit logging.
 - React, Refine and shadcn-based web application with light, dark and system themes.
@@ -285,7 +285,7 @@ The initial release is intended to support the following workflow:
 - Persist durable jobs in PostgreSQL through River. Enqueue atomically with associated state changes or use a tested transactional outbox.
 - Design for retries, cancellation, reconciliation and idempotency rather than assuming exactly-once execution.
 - Record security-sensitive changes in a centralized audit trail. Commit state changes and required audit records atomically.
-- Notify realtime subscribers only after successful commits. Treat RPC responses and database state as authoritative.
+- Notify realtime subscribers only after successful commits. Treat API responses and database state as authoritative.
 - Persist meaningful Git and target changes and make user actions explicitly authorized. Automation is opt-in and policy-driven.
 - Isolate build execution, caches, secrets and resources. Do not equate rootless execution with complete hostile multi-tenant isolation.
 - Write all automated unit and integration tests in Go. Run formatting, linting and production builds for the web application in CI.

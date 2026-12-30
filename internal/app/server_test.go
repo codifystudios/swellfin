@@ -1,10 +1,8 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/centrifugal/centrifuge-go"
 	"github.com/google/uuid"
 	"go.uber.org/fx"
 
@@ -248,44 +245,6 @@ func TestRunServerIntegration(t *testing.T) {
 
 	cookie := loginCookie(t, cfg.HTTPAddress, email)
 
-	client := centrifuge.NewJsonClient(
-		"ws://"+cfg.HTTPAddress+"/ws",
-		centrifuge.Config{
-			Header: http.Header{
-				"Cookie": []string{cookie},
-				"Origin": []string{"http://" + cfg.HTTPAddress},
-			},
-		},
-	)
-	defer client.Close()
-
-	if err := client.Connect(); err != nil {
-		t.Fatal(err)
-	}
-
-	data, err := json.Marshal(map[string]uuid.UUID{"workspaceId": workspaceID})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rpcCtx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-
-	// Fails with an internal error if the router lacks the secret service.
-	if _, err := client.RPC(rpcCtx, "secret.list", data); err != nil {
-		t.Fatalf("list secrets: %v", err)
-	}
-
-	reply, err := client.RPC(rpcCtx, "workspace.list", []byte("{}"))
-	if err != nil {
-		t.Fatalf("list workspaces over RPC: %v", err)
-	}
-
-	// Both APIs answer the same; the HTTP body ends with a newline.
-	if got := getWorkspaces(t, cfg.HTTPAddress, cookie); !bytes.Equal(bytes.TrimSpace(got), reply.Data) {
-		t.Fatalf("HTTP %s differs from RPC %s", got, reply.Data)
-	}
-
 	requireEventRoles(t, cfg.DatabaseURL, cfg.HTTPAddress, cookie, workspaceID)
 
 	_, read := openEvents(t, cfg.HTTPAddress, cookie, workspaceID)
@@ -295,8 +254,8 @@ func TestRunServerIntegration(t *testing.T) {
 
 	requireProjectEvent(t, read, cfg.HTTPAddress, cookie, workspaceID)
 	requireServiceToken(t, cfg.HTTPAddress, cookie, workspaceID)
+	requireLogout(t, cfg.HTTPAddress, cookie, workspaceID)
 
-	client.Close()
 	stop()
 	stopped := time.Now()
 
@@ -331,32 +290,6 @@ func TestRunServerAddressInUse(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Fatalf("expected address error, got %v", err)
 	}
-}
-
-// getWorkspaces calls the HTTP API with the session of the dashboard.
-func getWorkspaces(t *testing.T, address, cookie string) []byte {
-	t.Helper()
-
-	request, err := http.NewRequestWithContext(
-		t.Context(), http.MethodGet, "http://"+address+"/api/v1/workspaces", nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("Cookie", cookie)
-
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = response.Body.Close() }()
-
-	body, err := io.ReadAll(response.Body)
-	if err != nil || response.StatusCode != http.StatusOK {
-		t.Fatalf("list workspaces: HTTP %d %v: %s", response.StatusCode, err, body)
-	}
-
-	return body
 }
 
 // requireProjectEvent checks that a change over HTTP reaches open dashboards.

@@ -26,7 +26,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
-// Events stands in for Centrifuge and keeps what was published.
+// Events keeps what was published.
 type Events []realtime.WorkspaceEventType
 
 // SecretChanged records a secret notification, which has a channel of its own.
