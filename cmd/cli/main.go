@@ -25,6 +25,7 @@ func main() {
 		cli.NewSetupCommand(),
 		cli.NewTokenCommand(),
 		cli.NewTLSCommand(),
+		cli.NewHealthCommand(),
 		cli.NewSecretsCommand(),
 		cli.NewJobsCommand(),
 		cli.NewAgentCommand(),
