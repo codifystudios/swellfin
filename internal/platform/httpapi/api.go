@@ -14,10 +14,13 @@ import (
 // Prefix starts the path of every operation.
 const Prefix = "/api/v1"
 
-// Huma builds its own errors through a package variable. Replacing it once
-// gives them the format of this API and drops the submitted values, which
+// Huma is configured through package variables. Errors built by it get
+// the format of this API and drop the submitted values, which
 // may be secrets.
 var installErrors = sync.OnceFunc(func() {
+	// Lists are always sent as arrays, never as null.
+	huma.DefaultArrayNullable = false
+
 	huma.NewError = newProblem
 })
 

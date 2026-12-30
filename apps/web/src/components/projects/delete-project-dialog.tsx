@@ -26,19 +26,19 @@ type DeleteProjectDialogProps = {
 
 function getErrorMessage(error: unknown): string {
   switch (getProjectErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
 
-    case 103:
+    case "permission_denied":
       return "Only workspace owners can permanently delete projects.";
 
-    case 107:
+    case "invalid_request":
       return "The project slug confirmation is invalid.";
 
-    case 404:
+    case "project_not_found":
       return "This project could not be found.";
 
-    case 409:
+    case "project_conflict":
       return "The project must be archived, unchanged and contain no environments before deletion. Restore the project to remove any remaining environments.";
 
     default:

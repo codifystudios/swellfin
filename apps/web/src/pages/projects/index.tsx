@@ -15,7 +15,7 @@ import { useWorkspace } from "@/providers/workspace-context";
 
 export default function ProjectsPage() {
   const { data: identity } = useGetIdentity<Identity>();
-  const { client, connection } = useRealtime();
+  const { connection } = useRealtime();
   const { activeWorkspace, status } = useWorkspace();
 
   const [searchParams] = useSearchParams();
@@ -40,7 +40,7 @@ export default function ProjectsPage() {
         throw new Error("No workspace selected.");
       }
 
-      return listProjects(client, workspaceId, archived);
+      return listProjects(workspaceId, archived);
     },
 
     enabled: connected && status === "ready" && Boolean(userId) && Boolean(workspaceId),

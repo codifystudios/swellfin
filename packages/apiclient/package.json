@@ -1,0 +1,12 @@
+{
+  "name": "apiclient",
+  "private": true,
+  "description": "Generates the API types of the web app. openapi-typescript needs TypeScript 5.",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -62,6 +62,13 @@ pnpm --dir apps/web check
 
 The default backend test task may skip integrations if their service environment variables are not configured. Run the isolated integration tests before submitting backend changes that affect persistence, sessions or realtime behavior.
 
+After changing an HTTP API operation, update the committed document and the types of the web app; CI fails otherwise:
+
+```sh
+go run ./cmd/openapi > api/openapi.json
+pnpm --filter apiclient generate
+```
+
 ## Commits and pull requests
 
 Use concise English commit messages, following the existing Conventional Commits style where practical:

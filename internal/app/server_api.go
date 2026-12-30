@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/alexedwards/scs/v2"
@@ -77,3 +80,37 @@ func sessionAuthenticator(
 		return principal.User(userID), err
 	}
 }
+
+// OpenAPI returns the OpenAPI document of the HTTP API. Describing the
+// operations needs no database and no running server.
+func OpenAPI() ([]byte, error) {
+	handler := newAPI(dashboard{}, nil, nil, nil, nil, nil, nil)
+
+	recorder := &documentRecorder{header: http.Header{}}
+
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/openapi.json", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	handler.ServeHTTP(recorder, request)
+
+	var document bytes.Buffer
+	if err := json.Indent(&document, recorder.body.Bytes(), "", "  "); err != nil {
+		return nil, fmt.Errorf("read OpenAPI document: %w", err)
+	}
+
+	document.WriteByte('\n')
+
+	return document.Bytes(), nil
+}
+
+// documentRecorder keeps a response in memory.
+type documentRecorder struct {
+	header http.Header
+	body   bytes.Buffer
+}
+
+func (r *documentRecorder) Header() http.Header         { return r.header }
+func (r *documentRecorder) Write(p []byte) (int, error) { return r.body.Write(p) }
+func (r *documentRecorder) WriteHeader(int)             {}

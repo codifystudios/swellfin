@@ -41,16 +41,16 @@ function generateSlug(name: string): string {
 function getErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error) {
     switch (error.code) {
-      case 101:
+      case "unauthenticated":
         return "Your session is no longer valid.";
 
-      case 103:
+      case "permission_denied":
         return "You do not have permission to create projects.";
 
-      case 107:
+      case "invalid_request":
         return "Please check your project details.";
 
-      case 409:
+      case "project_conflict":
         return "A project with this slug already exists.";
     }
   }
@@ -81,7 +81,7 @@ export function CreateProjectDialog({
         throw new Error("Realtime connection unavailable.");
       }
 
-      return createProject(client, input);
+      return createProject(input);
     },
 
     retry: false,
