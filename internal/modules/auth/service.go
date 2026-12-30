@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -22,16 +22,16 @@ type Account struct {
 	DisplayName string
 }
 
-func toAccount(record *ent.User) Account {
+func toAccount(record model.User) Account {
 	return Account{ID: record.ID, Email: record.Email, DisplayName: record.DisplayName}
 }
 
 type Service struct {
-	store     *database.Store
+	db        database.Session
 	dummyHash string
 }
 
-func NewService(store *database.Store) (*Service, error) {
+func NewService(db database.Session) (*Service, error) {
 	dummyHash, err := security.HashPassword(
 		"swellfin-dummy-password-not-for-login",
 	)
@@ -40,7 +40,7 @@ func NewService(store *database.Store) (*Service, error) {
 	}
 
 	return &Service{
-		store:     store,
+		db:        db,
 		dummyHash: dummyHash,
 	}, nil
 }
@@ -59,12 +59,10 @@ func (s *Service) Authenticate(
 		return Account{}, ErrInvalidCredentials
 	}
 
-	account, err := s.store.Client.User.
-		Query().
-		Where(user.EmailEQ(email)).
-		Only(ctx)
+	var account model.User
 
-	if ent.IsNotFound(err) {
+	err := s.db.ORM.WithContext(ctx).Where("email = ?", email).Take(&account).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		_, verifyErr := security.VerifyPassword(
 			password,
 			s.dummyHash,
@@ -104,9 +102,10 @@ func (s *Service) CurrentUser(
 		return Account{}, ErrInvalidCredentials
 	}
 
-	account, err := s.store.Client.User.Get(ctx, id)
+	var account model.User
 
-	if ent.IsNotFound(err) {
+	err = s.db.ORM.WithContext(ctx).Where("id = ?", id).Take(&account).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Account{}, ErrInvalidCredentials
 	}
 

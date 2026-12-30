@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
 func validProjectEvent() Event {
@@ -110,27 +111,17 @@ func TestAuditService(t *testing.T) {
 		context.Background(),
 		30*time.Second,
 	)
-	defer cancel()
+	t.Cleanup(cancel)
 
 	store, err := database.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	t.Cleanup(func() { _ = store.Close() })
 
-	tx, err := store.Client.Tx(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() {
-		if err := tx.Rollback(); err != nil {
-			t.Errorf("rollback failed: %v", err)
-		}
-	}()
-
-	client := tx.Client()
-	service := NewService(database.Session{Ent: client})
+	session := rollback.Session(ctx, t, store)
+	client := session.Ent
+	service := NewService(session)
 
 	t.Run("persists audit event", func(t *testing.T) {
 		event := validProjectEvent()

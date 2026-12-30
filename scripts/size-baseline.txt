@@ -25,4 +25,4 @@ lines 728 internal/transport/agenthttp/handler_test.go
 lines 740 internal/transport/agenthttp/integration_test.go
 lines 509 internal/transport/agenthttp/tls_test.go
 lines 721 internal/transport/cli/secret_maintenance_test.go
-lines 767 internal/transport/http/auth_test.go
+lines 758 internal/transport/http/auth_test.go

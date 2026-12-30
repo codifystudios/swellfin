@@ -2,15 +2,17 @@ package workspaces
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -24,6 +26,18 @@ func NewService(db database.Session) *Service {
 	}
 }
 
+// listed is a workspace together with the role the caller has in it.
+type listed struct {
+	ID   uuid.UUID
+	Name string
+	Slug string
+	Role model.Role
+}
+
+func (l listed) summary() Summary {
+	return Summary{ID: l.ID.String(), Name: l.Name, Slug: l.Slug, Role: string(l.Role)}
+}
+
 func (s *Service) List(
 	ctx context.Context,
 	caller principal.Principal,
@@ -32,35 +46,25 @@ func (s *Service) List(
 		return s.listForService(ctx, caller)
 	}
 
-	memberships, err := s.db.Ent.WorkspaceMembership.
-		Query().
-		Where(workspacemembership.UserIDEQ(caller.ID)).
-		WithWorkspace().
-		All(ctx)
+	var rows []listed
+
+	err := s.db.ORM.WithContext(ctx).
+		Table("workspace_memberships AS m").
+		Select("w.id, w.name, w.slug, m.role").
+		Joins("JOIN workspaces AS w ON w.id = m.workspace_id").
+		Where("m.user_id = ?", caller.ID).
+		Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("query workspace memberships: %w", err)
 	}
 
-	result := make([]Summary, 0, len(memberships))
+	result := make([]Summary, 0, len(rows))
 
-	for _, membership := range memberships {
-		ws := membership.Edges.Workspace
-
-		if ws == nil {
-			return nil, fmt.Errorf(
-				"workspace missing for membership %s",
-				membership.ID,
-			)
-		}
-
-		result = append(result, Summary{
-			ID:   ws.ID.String(),
-			Name: ws.Name,
-			Slug: ws.Slug,
-			Role: string(membership.Role),
-		})
+	for _, row := range rows {
+		result = append(result, row.summary())
 	}
 
+	// Sorted here, so that the collation of the database does not decide.
 	slices.SortFunc(result, func(a, b Summary) int {
 		return strings.Compare(a.Slug, b.Slug)
 	})
@@ -69,16 +73,15 @@ func (s *Service) List(
 }
 
 func (s *Service) listForService(ctx context.Context, caller principal.Principal) ([]Summary, error) {
-	token, err := s.db.Ent.ServiceToken.
-		Query().
-		Where(
-			servicetoken.IDEQ(caller.ID),
-			servicetoken.RevokedAtIsNil(),
-			servicetoken.ExpiresAtGT(time.Now()),
-		).
-		WithWorkspace().
-		Only(ctx)
-	if ent.IsNotFound(err) {
+	var row listed
+
+	err := s.db.ORM.WithContext(ctx).
+		Table("service_tokens AS t").
+		Select("w.id, w.name, w.slug, t.role").
+		Joins("JOIN workspaces AS w ON w.id = t.workspace_id").
+		Where("t.id = ? AND t.revoked_at IS NULL AND t.expires_at > ?", caller.ID, time.Now()).
+		Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrAccessDenied
 	}
 
@@ -86,10 +89,5 @@ func (s *Service) listForService(ctx context.Context, caller principal.Principal
 		return nil, fmt.Errorf("query service token workspace: %w", err)
 	}
 
-	ws := token.Edges.Workspace
-	if ws == nil {
-		return nil, fmt.Errorf("workspace missing for service token %s", token.ID)
-	}
-
-	return []Summary{{ID: ws.ID.String(), Name: ws.Name, Slug: ws.Slug, Role: string(token.Role)}}, nil
+	return []Summary{row.summary()}, nil
 }
