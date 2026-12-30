@@ -101,6 +101,9 @@ func (_u *ServiceTokenUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	if _u.mutation.CreatedByCleared() {
+		_spec.ClearField(servicetoken.FieldCreatedBy, field.TypeUUID)
+	}
 	if value, ok := _u.mutation.RevokedAt(); ok {
 		_spec.SetField(servicetoken.FieldRevokedAt, field.TypeTime, value)
 	}
@@ -228,6 +231,9 @@ func (_u *ServiceTokenUpdateOne) sqlSave(ctx context.Context) (_node *ServiceTok
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.CreatedByCleared() {
+		_spec.ClearField(servicetoken.FieldCreatedBy, field.TypeUUID)
 	}
 	if value, ok := _u.mutation.RevokedAt(); ok {
 		_spec.SetField(servicetoken.FieldRevokedAt, field.TypeTime, value)

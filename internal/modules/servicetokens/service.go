@@ -2,11 +2,6 @@ package servicetokens
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
-	"strings"
-	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -14,12 +9,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
-	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
-	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
 // Service manages the service tokens of workspaces.
@@ -34,28 +25,15 @@ func NewService(client *ent.Client) *Service {
 
 // List returns the tokens of the workspace, newest first, revoked ones too.
 func (s *Service) List(ctx context.Context, caller principal.Principal, workspaceID uuid.UUID) ([]Summary, error) {
-	result := make([]Summary, 0)
+	var result []Summary
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) error {
-		records, err := client.ServiceToken.Query().
-			Where(servicetoken.WorkspaceIDEQ(workspaceID)).
-			Order(ent.Desc(servicetoken.FieldCreatedAt)).
-			All(ctx)
-		if err != nil {
-			return fmt.Errorf("query service tokens: %w", err)
-		}
+	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
+		result, err = list(ctx, client, workspaceID)
 
-		for _, record := range records {
-			result = append(result, toSummary(record))
-		}
-
-		return nil
+		return err
 	})
-	if err != nil {
-		return nil, err
-	}
 
-	return result, nil
+	return result, err
 }
 
 // Create issues a token. The result is the only time it can be read.
@@ -67,40 +45,10 @@ func (s *Service) Create(
 ) (Created, error) {
 	var result Created
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) error {
-		name := strings.TrimSpace(input.Name)
-		role := servicetoken.Role(input.Role)
+	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
+		result, err = issue(ctx, client, caller, workspaceID, input)
 
-		days := defaultLifetimeDays
-		if input.ExpiresInDays != nil {
-			days = *input.ExpiresInDays
-		}
-
-		if name == "" || utf8.RuneCountInString(name) > maxNameRunes ||
-			servicetoken.RoleValidator(role) != nil ||
-			days < 1 || days > maxLifetimeDays {
-			return ErrInvalidInput
-		}
-
-		token, digest := security.GenerateServiceToken()
-		now := time.Now()
-
-		record, err := client.ServiceToken.Create().
-			SetWorkspaceID(workspaceID).
-			SetName(name).
-			SetRole(role).
-			SetTokenHash(digest[:]).
-			SetCreatedBy(caller.ID).
-			SetCreatedAt(now).
-			SetExpiresAt(now.Add(time.Duration(days) * 24 * time.Hour)).
-			Save(ctx)
-		if err != nil {
-			return fmt.Errorf("create service token: %w", err)
-		}
-
-		result = Created{Summary: toSummary(record), Token: token}
-
-		return recordAudit(ctx, client, caller, workspaceID, record.ID, audit.ActionServiceTokenCreated)
+		return err
 	})
 	if err != nil {
 		return Created{}, err
@@ -123,38 +71,10 @@ func (s *Service) Revoke(
 		changed bool
 	)
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) error {
-		record, err := client.ServiceToken.Query().
-			Where(servicetoken.IDEQ(tokenID), servicetoken.WorkspaceIDEQ(workspaceID)).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
+	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
+		result, changed, err = revoke(ctx, client, caller, workspaceID, tokenID)
 
-		if err != nil {
-			return fmt.Errorf("query service token: %w", err)
-		}
-
-		if record.RevokedAt != nil {
-			result = toSummary(record)
-
-			return nil
-		}
-
-		now := time.Now()
-		if now.Before(record.CreatedAt) {
-			now = record.CreatedAt
-		}
-
-		record, err = record.Update().SetRevokedAt(now).Save(ctx)
-		if err != nil {
-			return fmt.Errorf("revoke service token: %w", err)
-		}
-
-		result, changed = toSummary(record), true
-
-		return recordAudit(ctx, client, caller, workspaceID, record.ID, audit.ActionServiceTokenRevoked)
+		return err
 	})
 	if err != nil {
 		return Summary{}, err
@@ -168,7 +88,8 @@ func (s *Service) Revoke(
 }
 
 // asOwner runs fn in a transaction if the caller is a user who owns the
-// workspace. A service can therefore never issue or revoke tokens.
+// workspace. A service can therefore never issue or revoke tokens over the
+// API, not even with an owner token.
 func (s *Service) asOwner(
 	ctx context.Context,
 	caller principal.Principal,
@@ -191,58 +112,4 @@ func (s *Service) asOwner(
 
 		return fn(client)
 	})
-}
-
-func toSummary(record *ent.ServiceToken) Summary {
-	return Summary{
-		ID:        record.ID.String(),
-		Name:      record.Name,
-		Role:      string(record.Role),
-		CreatedBy: record.CreatedBy.String(),
-		CreatedAt: record.CreatedAt,
-		ExpiresAt: record.ExpiresAt,
-		RevokedAt: record.RevokedAt,
-	}
-}
-
-func recordAudit(
-	ctx context.Context,
-	client *ent.Client,
-	caller principal.Principal,
-	workspaceID uuid.UUID,
-	tokenID uuid.UUID,
-	action audit.Action,
-) error {
-	err := audit.NewService(client).Record(ctx, audit.Event{
-		WorkspaceID:  workspaceID,
-		ActorType:    caller.ActorType(),
-		ActorID:      caller.ID,
-		Action:       action,
-		ResourceType: audit.ResourceServiceToken,
-		ResourceID:   tokenID,
-		Outcome:      auditevent.OutcomeSuccess,
-		RequestID:    logging.RequestID(ctx),
-	})
-	if err != nil {
-		return fmt.Errorf("record service token audit: %w", err)
-	}
-
-	return nil
-}
-
-func logMutation(
-	ctx context.Context,
-	action audit.Action,
-	caller principal.Principal,
-	workspaceID uuid.UUID,
-	tokenID string,
-) {
-	slog.InfoContext(
-		ctx,
-		"service token changed",
-		"action", string(action),
-		"workspace_id", workspaceID.String(),
-		"service_token_id", tokenID,
-		"actor_id", caller.ID.String(),
-	)
 }

@@ -212,3 +212,35 @@ func TestServiceAudit(t *testing.T) {
 		t.Fatalf("actions: %v", actions)
 	}
 }
+
+func TestOwnerTokenFromTheCommandLine(t *testing.T) {
+	env := newFullEnv(t)
+	tokens := servicetokens.NewService(env.Client)
+
+	workspace, err := env.Client.Workspace.Get(t.Context(), env.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := tokens.OperatorCreate(t.Context(), workspace.Slug,
+		servicetokens.CreateInput{Name: "operator", Role: "owner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := created.Token.Reveal()
+
+	// What is reserved for owners, apart from managing tokens.
+	project := env.Base() + "/projects/" +
+		id(t, env.CallToken(t, owner, http.MethodPost, env.Base()+"/projects", shop, http.StatusCreated, ""))
+	env.CallToken(t, owner, http.MethodPost, project+"/archive", "", http.StatusOK, "")
+	env.CallToken(t, owner, http.MethodDelete, project+"?confirmationSlug=shop", "", http.StatusOK, "")
+
+	env.CallToken(t, owner, http.MethodPost, collection(env), newToken, http.StatusForbidden, "permission_denied")
+
+	// Not even an owner of the workspace gets an owner token over the API.
+	_, err = tokens.Create(t.Context(), principal.User(env.OwnerID), env.WorkspaceID,
+		servicetokens.CreateInput{Name: "api", Role: "owner"})
+	if err != servicetokens.ErrInvalidInput {
+		t.Fatalf("owner token over the API: %v", err)
+	}
+}

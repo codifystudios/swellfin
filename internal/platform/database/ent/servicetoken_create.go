@@ -53,6 +53,14 @@ func (_c *ServiceTokenCreate) SetCreatedBy(v uuid.UUID) *ServiceTokenCreate {
 	return _c
 }
 
+// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
+func (_c *ServiceTokenCreate) SetNillableCreatedBy(v *uuid.UUID) *ServiceTokenCreate {
+	if v != nil {
+		_c.SetCreatedBy(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *ServiceTokenCreate) SetCreatedAt(v time.Time) *ServiceTokenCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -175,9 +183,6 @@ func (_c *ServiceTokenCreate) check() error {
 	if _, ok := _c.mutation.TokenHash(); !ok {
 		return &ValidationError{Name: "token_hash", err: errors.New(`ent: missing required field "ServiceToken.token_hash"`)}
 	}
-	if _, ok := _c.mutation.CreatedBy(); !ok {
-		return &ValidationError{Name: "created_by", err: errors.New(`ent: missing required field "ServiceToken.created_by"`)}
-	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ServiceToken.created_at"`)}
 	}
@@ -236,7 +241,7 @@ func (_c *ServiceTokenCreate) createSpec() (*ServiceToken, *sqlgraph.CreateSpec)
 	}
 	if value, ok := _c.mutation.CreatedBy(); ok {
 		_spec.SetField(servicetoken.FieldCreatedBy, field.TypeUUID, value)
-		_node.CreatedBy = value
+		_node.CreatedBy = &value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(servicetoken.FieldCreatedAt, field.TypeTime, value)

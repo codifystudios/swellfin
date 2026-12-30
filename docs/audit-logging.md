@@ -37,8 +37,8 @@ operational structured logs.
 | `secret.enabled` | User | Secret | Workspace |
 | `secret.deleted` | User | Secret | Workspace |
 | `secret.key.rewrapped` | System (maintenance CLI) | Secret version | Workspace |
-| `service_token.created` | User | Service token | Workspace |
-| `service_token.revoked` | User | Service token | Workspace |
+| `service_token.created` | User or system (CLI) | Service token | Workspace |
+| `service_token.revoked` | User or system (CLI) | Service token | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -61,7 +61,7 @@ An audit event contains:
 
 Where the table names a user as actor, a [service token](service-tokens.md) can
 act too, with the actor type `service` and the ID of the token. Signing in and
-out and managing tokens are reserved for users.
+out are reserved for users; managing tokens for users and the CLI.
 
 Audit event creation is controlled exclusively by the backend.
 

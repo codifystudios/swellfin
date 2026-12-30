@@ -120,7 +120,7 @@ func serviceRole(
 		return "", err
 	}
 
-	// A token is never an owner: the column does not allow that value.
+	// Owner tokens come from the command line only.
 	return workspacemembership.Role(token.Role), nil
 }
 

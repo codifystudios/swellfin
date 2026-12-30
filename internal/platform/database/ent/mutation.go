@@ -11560,7 +11560,7 @@ func (m *ServiceTokenMutation) CreatedBy() (r uuid.UUID, exists bool) {
 // OldCreatedBy returns the old "created_by" field's value of the ServiceToken entity.
 // If the ServiceToken object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ServiceTokenMutation) OldCreatedBy(ctx context.Context) (v uuid.UUID, err error) {
+func (m *ServiceTokenMutation) OldCreatedBy(ctx context.Context) (v *uuid.UUID, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
 	}
@@ -11574,9 +11574,22 @@ func (m *ServiceTokenMutation) OldCreatedBy(ctx context.Context) (v uuid.UUID, e
 	return oldValue.CreatedBy, nil
 }
 
+// ClearCreatedBy clears the value of the "created_by" field.
+func (m *ServiceTokenMutation) ClearCreatedBy() {
+	m.created_by = nil
+	m.clearedFields[servicetoken.FieldCreatedBy] = struct{}{}
+}
+
+// CreatedByCleared returns if the "created_by" field was cleared in this mutation.
+func (m *ServiceTokenMutation) CreatedByCleared() bool {
+	_, ok := m.clearedFields[servicetoken.FieldCreatedBy]
+	return ok
+}
+
 // ResetCreatedBy resets all changes to the "created_by" field.
 func (m *ServiceTokenMutation) ResetCreatedBy() {
 	m.created_by = nil
+	delete(m.clearedFields, servicetoken.FieldCreatedBy)
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -11930,6 +11943,9 @@ func (m *ServiceTokenMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ServiceTokenMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(servicetoken.FieldCreatedBy) {
+		fields = append(fields, servicetoken.FieldCreatedBy)
+	}
 	if m.FieldCleared(servicetoken.FieldRevokedAt) {
 		fields = append(fields, servicetoken.FieldRevokedAt)
 	}
@@ -11947,6 +11963,9 @@ func (m *ServiceTokenMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ServiceTokenMutation) ClearField(name string) error {
 	switch name {
+	case servicetoken.FieldCreatedBy:
+		m.ClearCreatedBy()
+		return nil
 	case servicetoken.FieldRevokedAt:
 		m.ClearRevokedAt()
 		return nil
