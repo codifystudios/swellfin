@@ -67,19 +67,19 @@ const actions = {
 
 function getErrorMessage(error: unknown): string {
   switch (getEnvironmentErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to perform this operation.";
 
-    case 107:
+    case "invalid_request":
       return "The environment request or slug confirmation is invalid.";
 
-    case 404:
+    case "environment_not_found":
       return "The project or environment could not be found.";
 
-    case 409:
+    case "environment_conflict":
       return "The project or environment is not in the required state. Refresh before retrying.";
 
     default:

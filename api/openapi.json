@@ -617,6 +617,10 @@
             "type": "string"
           },
           "id": {
+            "enum": [
+              "docker",
+              "podman"
+            ],
             "type": "string"
           },
           "name": {
@@ -669,6 +673,10 @@
             "type": "string"
           },
           "provider": {
+            "enum": [
+              "docker",
+              "podman"
+            ],
             "type": "string"
           },
           "slug": {

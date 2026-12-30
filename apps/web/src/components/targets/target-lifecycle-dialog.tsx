@@ -26,13 +26,13 @@ type TargetLifecycleDialogProps = {
 
 function errorMessage(error: unknown, action: TargetLifecycleAction): string {
   switch (getTargetErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
-    case 103:
+    case "permission_denied":
       return "You do not have permission to manage this target.";
-    case 404:
+    case "target_not_found":
       return "The deployment target could not be found.";
-    case 409:
+    case "target_conflict":
       return action === "archive"
         ? "This target may still be assigned to an environment. Remove all assignments before archiving."
         : "The target could not be restored. Refresh before retrying.";

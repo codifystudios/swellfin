@@ -36,6 +36,7 @@ import {
   environmentListQueryKey,
   environmentProjectQueryKey,
   getEnvironmentErrorCode,
+  isFinalEnvironmentError,
   listEnvironments,
   restoreEnvironment,
   updateEnvironment,
@@ -113,16 +114,16 @@ const successMessages = {
 
 function getListErrorMessage(error: unknown): string {
   switch (getEnvironmentErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid. Please sign in again.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to access these environments.";
 
-    case 107:
+    case "invalid_request":
       return "The environment request is invalid.";
 
-    case 404:
+    case "environment_not_found":
       return "This project could not be found.";
 
     default:
@@ -152,7 +153,7 @@ export function ProjectEnvironments({
   const query = useQuery({
     queryKey: environmentListQueryKey(userId, project.workspaceId, project.id, archived),
 
-    queryFn: () => listEnvironments(client, project.workspaceId, project.id, archived),
+    queryFn: () => listEnvironments(project.workspaceId, project.id, archived),
 
     enabled: connected,
 
@@ -160,19 +161,13 @@ export function ProjectEnvironments({
     gcTime: 0,
 
     retry: (failureCount, error) => {
-      const code = getEnvironmentErrorCode(error);
-
-      if (code === 101 || code === 103 || code === 107 || code === 404) {
-        return false;
-      }
-
-      return failureCount < 1;
+      return !isFinalEnvironmentError(error) && failureCount < 1;
     },
   });
 
   const targetsQuery = useQuery({
     queryKey: targetListQueryKey(userId, project.workspaceId),
-    queryFn: () => listTargets(client, project.workspaceId),
+    queryFn: () => listTargets(project.workspaceId),
     enabled: connected,
     staleTime: 0,
     gcTime: 0,
@@ -196,26 +191,26 @@ export function ProjectEnvironments({
 
       switch (input.action) {
         case "create":
-          return createEnvironment(client, {
+          return createEnvironment({
             ...scope,
             ...input.values,
           });
 
         case "update":
-          return updateEnvironment(client, {
+          return updateEnvironment({
             ...scope,
             environmentId: input.environmentId,
             ...input.values,
           });
 
         case "archive":
-          return archiveEnvironment(client, {
+          return archiveEnvironment({
             ...scope,
             environmentId: input.environmentId,
           });
 
         case "restore":
-          return restoreEnvironment(client, {
+          return restoreEnvironment({
             ...scope,
             environmentId: input.environmentId,
           });
@@ -225,7 +220,7 @@ export function ProjectEnvironments({
             throw new Error("Target management unavailable.");
           }
 
-          return bindEnvironmentTarget(client, {
+          return bindEnvironmentTarget({
             ...scope,
             environmentId: input.environmentId,
             targetId: input.targetId,
@@ -236,13 +231,13 @@ export function ProjectEnvironments({
             throw new Error("Target management unavailable.");
           }
 
-          return unbindEnvironmentTarget(client, {
+          return unbindEnvironmentTarget({
             ...scope,
             environmentId: input.environmentId,
           });
 
         case "delete":
-          return deleteEnvironment(client, {
+          return deleteEnvironment({
             ...scope,
             environmentId: input.environmentId,
             confirmationSlug: input.confirmationSlug,
