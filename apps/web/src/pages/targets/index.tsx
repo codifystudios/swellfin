@@ -1,6 +1,5 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import {
   ArchiveIcon,
   PencilIcon,
@@ -36,7 +35,6 @@ import {
   type DeploymentTarget,
 } from "@/lib/targets";
 import { cn } from "@/lib/utils";
-import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
 
 type TargetDialog =
@@ -87,17 +85,13 @@ function TargetMessage({ message, error = false }: { message: string; error?: bo
 }
 
 function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetScreenProps) {
-  const { client, connection } = useRealtime();
   const queryClient = useQueryClient();
   const [archived, setArchived] = useState(false);
   const [dialog, setDialog] = useState<TargetDialog | null>(null);
 
-  const connected = connection === State.Connected;
-
   const query = useQuery({
     queryKey: targetListQueryKey(userId, workspaceId, archived),
     queryFn: () => listTargets(workspaceId, archived),
-    enabled: connected,
     staleTime: 0,
     gcTime: 0,
     retry: retryTargetQuery,
@@ -106,7 +100,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
   const providers = useQuery({
     queryKey: targetProvidersQueryKey(userId, workspaceId),
     queryFn: () => listTargetProviders(workspaceId),
-    enabled: connected && canManage && dialog?.kind === "create",
+    enabled: canManage && dialog?.kind === "create",
     staleTime: 0,
     gcTime: 0,
     retry: retryTargetQuery,
@@ -114,7 +108,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
 
   const mutation = useMutation<DeploymentTarget, unknown, TargetMutation>({
     mutationFn: (input: TargetMutation) => {
-      if (client.state !== State.Connected || !canManage) {
+      if (!canManage) {
         throw new Error("Target management unavailable.");
       }
 
@@ -157,12 +151,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
   });
 
   const canMutate =
-    connected &&
-    canManage &&
-    !query.isError &&
-    !query.isPending &&
-    !query.isFetching &&
-    !mutation.isPending;
+    canManage && !query.isError && !query.isPending && !query.isFetching && !mutation.isPending;
 
   const currentTarget =
     dialog && dialog.kind !== "create"
@@ -244,7 +233,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
             type="button"
             variant="outline"
             size="sm"
-            disabled={!connected || query.isFetching || mutation.isPending}
+            disabled={query.isFetching || mutation.isPending}
             className="rounded-md"
             onClick={() => {
               void query.refetch();
@@ -453,12 +442,11 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
 
 export default function TargetsPage() {
   const { data: identity } = useGetIdentity<Identity>();
-  const { connection } = useRealtime();
   const { activeWorkspace, status } = useWorkspace();
 
   return (
     <section className="space-y-6">
-      {connection === State.Connected && status === "ready" && identity?.id && activeWorkspace ? (
+      {status === "ready" && identity?.id && activeWorkspace ? (
         <TargetScreen
           key={`${identity.id}:${activeWorkspace.id}`}
           userId={identity.id}
@@ -471,13 +459,11 @@ export default function TargetsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Deployment Targets</h1>
           <TargetMessage
             message={
-              connection !== State.Connected
-                ? "Realtime connection unavailable."
-                : status === "error"
-                  ? "Workspaces could not be loaded."
-                  : status === "loading" || !identity?.id
-                    ? "Loading workspace..."
-                    : "No workspace selected."
+              status === "error"
+                ? "Workspaces could not be loaded."
+                : status === "loading" || !identity?.id
+                  ? "Loading workspace..."
+                  : "No workspace selected."
             }
             error={status === "error"}
           />

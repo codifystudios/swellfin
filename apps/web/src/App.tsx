@@ -14,7 +14,6 @@ import ProjectDetailsPage from "@/pages/projects/details";
 import SecretsPage from "@/pages/secrets";
 import TargetsPage from "@/pages/targets";
 import { authProvider } from "@/providers/auth-provider";
-import { RealtimeProvider } from "@/providers/realtime-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
 
 const resources = [
@@ -85,11 +84,9 @@ export default function App() {
                     <div className="flex min-h-svh items-center justify-center">Loading...</div>
                   }
                 >
-                  <RealtimeProvider>
-                    <WorkspaceProvider>
-                      <AppLayout />
-                    </WorkspaceProvider>
-                  </RealtimeProvider>
+                  <WorkspaceProvider>
+                    <AppLayout />
+                  </WorkspaceProvider>
                 </Authenticated>
               }
             >

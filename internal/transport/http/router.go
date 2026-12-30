@@ -13,6 +13,7 @@ import (
 func NewRouter(
 	ready func(context.Context) error,
 	websocket http.Handler,
+	events http.Handler,
 	authHandler http.Handler,
 	apiHandler http.Handler,
 ) http.Handler {
@@ -56,6 +57,11 @@ func NewRouter(
 	// Authentication
 	if authHandler != nil {
 		router.Mount("/api/auth", authHandler)
+	}
+
+	// Live updates of the dashboard
+	if events != nil {
+		router.Method(http.MethodGet, "/api/v1/workspaces/{workspaceId}/events", events)
 	}
 
 	// HTTP API and its OpenAPI document

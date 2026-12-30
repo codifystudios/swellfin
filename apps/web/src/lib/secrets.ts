@@ -47,18 +47,6 @@ export function secretsPath(workspaceId: string | undefined): string {
   return workspaceId ? `/secrets?workspaceId=${encodeURIComponent(workspaceId)}` : "/secrets";
 }
 
-export function secretChannel(workspaceId: string): string {
-  return `workspace-secrets:${workspaceId}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function isSecretChanged(value: unknown): boolean {
-  return isRecord(value) && Object.keys(value).length === 1 && value.type === "secret.changed";
-}
-
 export function getSecretErrorCode(error: unknown): string | undefined {
   return error instanceof SecretError ? error.code : undefined;
 }

@@ -15,7 +15,6 @@ import { useWorkspace, type WorkspaceStatus } from "@/providers/workspace-contex
 const statusLabels: Record<WorkspaceStatus, string> = {
   loading: "Loading workspaces...",
   ready: "No workspaces",
-  offline: "Connecting...",
   error: "Workspaces unavailable",
 };
 

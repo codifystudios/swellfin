@@ -158,7 +158,7 @@ func (f *authFixture) setAuditRecorder(
 		func(context.Context) error {
 			return nil
 		},
-		http.NotFoundHandler(),
+		http.NotFoundHandler(), nil,
 		NewAuthHandler(
 			f.service,
 			f.sessions,

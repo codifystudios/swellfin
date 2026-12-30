@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -18,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createProject, projectQueryKey, type CreateProjectInput } from "@/lib/projects";
-import { useRealtime } from "@/providers/realtime-context";
 
 type CreateProjectDialogProps = {
   userId: string;
@@ -63,7 +61,6 @@ export function CreateProjectDialog({
   workspaceId,
   workspaceName,
 }: CreateProjectDialogProps) {
-  const { client, connection } = useRealtime();
   const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
@@ -73,14 +70,8 @@ export function CreateProjectDialog({
 
   const slug = slugOverride ?? generateSlug(name);
 
-  const connected = connection === State.Connected;
-
   const mutation = useMutation({
     mutationFn: (input: CreateProjectInput) => {
-      if (client.state !== State.Connected) {
-        throw new Error("Realtime connection unavailable.");
-      }
-
       return createProject(input);
     },
 
@@ -122,7 +113,7 @@ export function CreateProjectDialog({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!connected || mutation.isPending) {
+    if (mutation.isPending) {
       return;
     }
 
@@ -136,7 +127,7 @@ export function CreateProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button disabled={!connected} className="rounded-md" />}>
+      <DialogTrigger render={<Button className="rounded-md" />}>
         <PlusIcon className="size-4" />
         New project
       </DialogTrigger>
@@ -228,7 +219,7 @@ export function CreateProjectDialog({
 
             <Button
               type="submit"
-              disabled={!connected || mutation.isPending || !name.trim() || !slug.trim()}
+              disabled={mutation.isPending || !name.trim() || !slug.trim()}
               className="rounded-md"
             >
               {mutation.isPending && <LoaderCircleIcon className="size-4 animate-spin" />}

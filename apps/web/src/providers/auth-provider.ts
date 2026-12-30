@@ -1,7 +1,6 @@
 import type { AuthProvider } from "@refinedev/core";
 
 import { auth, type LoginInput } from "@/lib/auth";
-import { realtime } from "@/lib/realtime";
 
 export const authProvider: AuthProvider = {
   login: async ({ email, password }: LoginInput) => {
@@ -27,8 +26,6 @@ export const authProvider: AuthProvider = {
     try {
       await auth.logout();
 
-      realtime.disconnect();
-
       return {
         success: true,
         redirectTo: "/login",
@@ -49,8 +46,6 @@ export const authProvider: AuthProvider = {
         authenticated: true,
       };
     } catch {
-      realtime.disconnect();
-
       return {
         authenticated: false,
         redirectTo: "/login",
@@ -62,8 +57,6 @@ export const authProvider: AuthProvider = {
 
   onError: async (error) => {
     if (error?.statusCode === 401) {
-      realtime.disconnect();
-
       return {
         logout: true,
         redirectTo: "/login",
