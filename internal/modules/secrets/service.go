@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
@@ -17,16 +18,16 @@ import (
 )
 
 type Service struct {
-	client     *ent.Client
+	store      *database.Store
 	encryption *encryption.Service
 }
 
 func NewService(
-	client *ent.Client,
+	store *database.Store,
 	encryptionService *encryption.Service,
 ) *Service {
 	return &Service{
-		client:     client,
+		store:      store,
 		encryption: encryptionService,
 	}
 }
@@ -43,7 +44,9 @@ func (s *Service) List(
 		caller,
 		scope,
 		readAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			records, err := scopedQuery(
 				txClient,
 				scope,
@@ -88,7 +91,9 @@ func (s *Service) Get(
 		caller,
 		scope,
 		readAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findSecret(
 				ctx,
 				txClient,
@@ -309,7 +314,7 @@ func ensureRequestID(ctx context.Context) context.Context {
 
 func recordAudit(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	scope Scope,
 	resourceID uuid.UUID,
@@ -321,7 +326,7 @@ func recordAudit(
 		resourceType = audit.ResourceSecretVersion
 	}
 
-	return audit.NewService(client).Record(
+	return audit.NewService(db).Record(
 		ctx,
 		audit.Event{
 			WorkspaceID:  scope.WorkspaceID,

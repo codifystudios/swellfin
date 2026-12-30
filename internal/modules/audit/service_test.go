@@ -130,7 +130,7 @@ func TestAuditService(t *testing.T) {
 	}()
 
 	client := tx.Client()
-	service := NewService(client)
+	service := NewService(database.Session{Ent: client})
 
 	t.Run("persists audit event", func(t *testing.T) {
 		event := validProjectEvent()

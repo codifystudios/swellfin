@@ -17,8 +17,8 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 	scope := f.environment
 
 	environmentService := environments.NewService(
-		f.client,
-		workspaces.NewService(f.client),
+		f.store,
+		workspaces.NewService(f.store.Session()),
 	)
 
 	environmentDeleteInput := environments.DeleteInput{

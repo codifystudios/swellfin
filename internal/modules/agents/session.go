@@ -9,7 +9,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -40,9 +40,11 @@ func (s *Service) Hello(
 		connection,
 		true,
 		func(
-			client *ent.Client,
+			tx database.Tx,
 			auth access.Authenticated,
 		) error {
+			client := tx.Ent
+
 			if auth.Agent.LastSeenAt != nil &&
 				auth.Now.Before(*auth.Agent.LastSeenAt) {
 				return ErrUnavailable
@@ -52,7 +54,7 @@ func (s *Service) Hello(
 				model.CredentialStatePending {
 				activationEvents, err := activatePendingCredential(
 					ctx,
-					client,
+					tx.Session,
 					auth,
 					requestID,
 				)
@@ -122,9 +124,11 @@ func (s *Service) Heartbeat(
 		connection,
 		false,
 		func(
-			client *ent.Client,
+			tx database.Tx,
 			auth access.Authenticated,
 		) error {
+			client := tx.Ent
+
 			if err := access.RequireSession(
 				auth,
 				request.Session,
@@ -158,10 +162,12 @@ func (s *Service) Heartbeat(
 
 func activatePendingCredential(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	auth access.Authenticated,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
+	client := db.Ent
+
 	if auth.Credential.State != model.CredentialStatePending {
 		return nil, ErrInvalidCredential
 	}
@@ -216,7 +222,7 @@ func activatePendingCredential(
 	for _, event := range events {
 		if err := access.RecordAudit(
 			ctx,
-			client,
+			db,
 			event,
 		); err != nil {
 			return nil, err

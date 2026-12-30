@@ -52,6 +52,7 @@ func TestDatabaseChecks(t *testing.T) {
 			{"operation_idempotency_key_length", "operations", "idempotency_key", r.operation.ID, ""},
 			{"operation_error_code_length", "operations", "error_code", r.operation.ID, long(81)},
 			{"agent_version_length", "agents", "agent_version", r.agent.ID, long(65)},
+			{"agent_command_error_code_length", "agent_commands", "error_code", r.command.ID, long(65)},
 			{"secret_version_algorithm_length", "secret_versions", "algorithm", r.version.ID, ""},
 			{"secret_version_key_provider_length", "secret_versions", "key_provider", r.version.ID, long(65)},
 			{"secret_version_key_id_length", "secret_versions", "key_id", r.version.ID, long(513)},

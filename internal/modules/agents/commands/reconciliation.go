@@ -22,12 +22,14 @@ import (
 // and agent row locks within the current transaction.
 func Reconcile(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	agentID uuid.UUID,
 	now time.Time,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
+	client := db.Ent
+
 	records, err := client.AgentCommand.
 		Query().
 		Where(
@@ -89,7 +91,7 @@ func Reconcile(
 
 		if err := access.RecordAudit(
 			ctx,
-			client,
+			db,
 			event,
 		); err != nil {
 			return nil, err
@@ -105,13 +107,15 @@ func Reconcile(
 // holds the target and agent row locks and has reconciled the commands.
 func Cancel(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	agentID uuid.UUID,
 	userID uuid.UUID,
 	now time.Time,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
+	client := db.Ent
+
 	records, err := client.AgentCommand.
 		Query().
 		Where(
@@ -155,7 +159,7 @@ func Cancel(
 			requestID,
 		)
 
-		if err := access.RecordAudit(ctx, client, event); err != nil {
+		if err := access.RecordAudit(ctx, db, event); err != nil {
 			return nil, err
 		}
 
@@ -174,15 +178,15 @@ const (
 // Reconciler finishes commands of agents that no longer reach the
 // queue. It needs no certificate authority, so the worker can run it.
 type Reconciler struct {
-	client *ent.Client
-	Now    func() time.Time
+	store *database.Store
+	Now   func() time.Time
 }
 
 // NewReconciler returns a reconciler on the given database.
-func NewReconciler(client *ent.Client) *Reconciler {
+func NewReconciler(store *database.Store) *Reconciler {
 	return &Reconciler{
-		client: client,
-		Now:    time.Now,
+		store: store,
+		Now:   time.Now,
 	}
 }
 
@@ -207,7 +211,7 @@ func (r *Reconciler) ReconcileBatch(
 
 	now := r.Now().UTC().Truncate(time.Microsecond)
 
-	records, err := r.client.Agent.
+	records, err := r.store.Client.Agent.
 		Query().
 		Where(
 			agent.IDGT(afterID),
@@ -257,39 +261,38 @@ func (r *Reconciler) reconcileAgent(
 
 	var events []audit.Event
 
-	err := database.WithTx(
-		ctx,
-		r.client,
-		func(client *ent.Client) error {
-			if _, err := access.LockTarget(
-				ctx,
-				client,
-				target.WorkspaceID,
-				target.ID,
-			); err != nil {
-				return err
-			}
+	err := r.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			if _, err := client.Agent.
-				Query().
-				Where(agent.IDEQ(record.ID)).
-				ForUpdate().
-				Only(ctx); err != nil {
-				return access.ErrUnavailable
-			}
-
-			reconciled, err := Reconcile(
-				ctx,
-				client,
-				target.WorkspaceID,
-				record.ID,
-				r.Now().UTC().Truncate(time.Microsecond),
-				uuid.New(),
-			)
-			events = reconciled
-
+		if _, err := access.LockTarget(
+			ctx,
+			client,
+			target.WorkspaceID,
+			target.ID,
+		); err != nil {
 			return err
-		},
+		}
+
+		if _, err := client.Agent.
+			Query().
+			Where(agent.IDEQ(record.ID)).
+			ForUpdate().
+			Only(ctx); err != nil {
+			return access.ErrUnavailable
+		}
+
+		reconciled, err := Reconcile(
+			ctx,
+			tx.Session,
+			target.WorkspaceID,
+			record.ID,
+			r.Now().UTC().Truncate(time.Microsecond),
+			uuid.New(),
+		)
+		events = reconciled
+
+		return err
+	},
 	)
 	if err != nil {
 		return 0, access.SanitizeError(err)

@@ -24,6 +24,7 @@ import (
 
 type environmentFixture struct {
 	client         *ent.Client
+	store          *database.Store
 	service        *Service
 	projectService *projects.Service
 
@@ -44,21 +45,24 @@ type environmentFixture struct {
 func newEnvironmentFixture(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	store *database.Store,
 	hash string,
 ) environmentFixture {
 	t.Helper()
 
-	workspaceService := workspaces.NewService(client)
+	client := store.Client
+
+	workspaceService := workspaces.NewService(store.Session())
 
 	fixture := environmentFixture{
 		client: client,
+		store:  store,
 		service: NewService(
-			client,
+			store,
 			workspaceService,
 		),
 		projectService: projects.NewService(
-			client,
+			store,
 			workspaceService,
 		),
 
@@ -80,136 +84,135 @@ func newEnvironmentFixture(
 		cleanupEnvironmentFixture(t, fixture)
 	})
 
-	err := database.WithTx(
-		ctx,
-		client,
-		func(txClient *ent.Client) error {
-			users := []struct {
-				id   uuid.UUID
-				name string
-			}{
-				{fixture.ownerID, "owner"},
-				{fixture.adminID, "admin"},
-				{fixture.memberID, "member"},
-				{fixture.viewerID, "viewer"},
-				{fixture.outsiderID, "outsider"},
-			}
+	err := store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			for _, account := range users {
-				_, err := txClient.User.Create().
-					SetID(account.id).
-					SetEmail(
-						account.name + "-" +
-							account.id.String() + "@example.com",
-					).
-					SetDisplayName(account.name).
-					SetPasswordHash(hash).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
+		users := []struct {
+			id   uuid.UUID
+			name string
+		}{
+			{fixture.ownerID, "owner"},
+			{fixture.adminID, "admin"},
+			{fixture.memberID, "member"},
+			{fixture.viewerID, "viewer"},
+			{fixture.outsiderID, "outsider"},
+		}
 
-			for _, id := range []uuid.UUID{
+		for _, account := range users {
+			_, err := txClient.User.Create().
+				SetID(account.id).
+				SetEmail(
+					account.name + "-" +
+						account.id.String() + "@example.com",
+				).
+				SetDisplayName(account.name).
+				SetPasswordHash(hash).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		for _, id := range []uuid.UUID{
+			fixture.workspaceID,
+			fixture.otherWorkspaceID,
+		} {
+			_, err := txClient.Workspace.Create().
+				SetID(id).
+				SetName("Environment Integration Test").
+				SetSlug("test-" + id.String()).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		memberships := []struct {
+			userID      uuid.UUID
+			workspaceID uuid.UUID
+			role        model.Role
+		}{
+			{
+				fixture.ownerID,
 				fixture.workspaceID,
+				model.RoleOwner,
+			},
+			{
+				fixture.adminID,
+				fixture.workspaceID,
+				model.RoleAdmin,
+			},
+			{
+				fixture.memberID,
+				fixture.workspaceID,
+				model.RoleMember,
+			},
+			{
+				fixture.viewerID,
+				fixture.workspaceID,
+				model.RoleViewer,
+			},
+			{
+				fixture.outsiderID,
 				fixture.otherWorkspaceID,
-			} {
-				_, err := txClient.Workspace.Create().
-					SetID(id).
-					SetName("Environment Integration Test").
-					SetSlug("test-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
+				model.RoleOwner,
+			},
+			{
+				fixture.ownerID,
+				fixture.otherWorkspaceID,
+				model.RoleViewer,
+			},
+		}
 
-			memberships := []struct {
-				userID      uuid.UUID
-				workspaceID uuid.UUID
-				role        model.Role
-			}{
-				{
-					fixture.ownerID,
-					fixture.workspaceID,
-					model.RoleOwner,
-				},
-				{
-					fixture.adminID,
-					fixture.workspaceID,
-					model.RoleAdmin,
-				},
-				{
-					fixture.memberID,
-					fixture.workspaceID,
-					model.RoleMember,
-				},
-				{
-					fixture.viewerID,
-					fixture.workspaceID,
-					model.RoleViewer,
-				},
-				{
-					fixture.outsiderID,
-					fixture.otherWorkspaceID,
-					model.RoleOwner,
-				},
-				{
-					fixture.ownerID,
-					fixture.otherWorkspaceID,
-					model.RoleViewer,
-				},
+		for _, membership := range memberships {
+			_, err := txClient.WorkspaceMembership.
+				Create().
+				SetUserID(membership.userID).
+				SetWorkspaceID(membership.workspaceID).
+				SetRole(membership.role).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			for _, membership := range memberships {
-				_, err := txClient.WorkspaceMembership.
-					Create().
-					SetUserID(membership.userID).
-					SetWorkspaceID(membership.workspaceID).
-					SetRole(membership.role).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		testProjects := []struct {
+			id          uuid.UUID
+			workspaceID uuid.UUID
+			slug        string
+		}{
+			{
+				fixture.projectID,
+				fixture.workspaceID,
+				"primary",
+			},
+			{
+				fixture.siblingID,
+				fixture.workspaceID,
+				"sibling",
+			},
+			{
+				fixture.otherProjectID,
+				fixture.otherWorkspaceID,
+				"foreign",
+			},
+		}
+
+		for _, item := range testProjects {
+			_, err := txClient.Project.Create().
+				SetID(item.id).
+				SetWorkspaceID(item.workspaceID).
+				SetName(item.slug).
+				SetSlug(item.slug).
+				SetDescription("Integration test project").
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			testProjects := []struct {
-				id          uuid.UUID
-				workspaceID uuid.UUID
-				slug        string
-			}{
-				{
-					fixture.projectID,
-					fixture.workspaceID,
-					"primary",
-				},
-				{
-					fixture.siblingID,
-					fixture.workspaceID,
-					"sibling",
-				},
-				{
-					fixture.otherProjectID,
-					fixture.otherWorkspaceID,
-					"foreign",
-				},
-			}
-
-			for _, item := range testProjects {
-				_, err := txClient.Project.Create().
-					SetID(item.id).
-					SetWorkspaceID(item.workspaceID).
-					SetName(item.slug).
-					SetSlug(item.slug).
-					SetDescription("Integration test project").
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -160,7 +160,7 @@ func TestSecretDelete(t *testing.T) {
 	t.Log("deleting without an encryption provider")
 
 	// Deletion must not depend on key availability.
-	service := NewService(f.client, nil)
+	service := NewService(f.store, nil)
 
 	requestID := uuid.New()
 

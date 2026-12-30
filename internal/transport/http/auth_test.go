@@ -123,7 +123,7 @@ func newAuthFixture(
 		t.Fatal(err)
 	}
 
-	service, err := auth.NewService(txClient)
+	service, err := auth.NewService(&database.Store{Client: txClient})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func newAuthFixture(
 		client:       txClient,
 		account:      account,
 		service:      service,
-		auditService: audit.NewService(txClient),
+		auditService: audit.NewService(database.Session{Ent: txClient}),
 		sessions:     sessions,
 		sessionStore: sessionStore,
 	}

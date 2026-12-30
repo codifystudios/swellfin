@@ -24,16 +24,16 @@ var (
 )
 
 type Service struct {
-	client     *ent.Client
+	store      *database.Store
 	workspaces *workspaces.Service
 }
 
 func NewService(
-	client *ent.Client,
+	store *database.Store,
 	workspaceService *workspaces.Service,
 ) *Service {
 	return &Service{
-		client:     client,
+		store:      store,
 		workspaces: workspaceService,
 	}
 }
@@ -83,7 +83,7 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.client.Project.
+	query := s.store.Client.Project.
 		Query().
 		Where(project.WorkspaceIDEQ(workspaceID))
 
@@ -135,7 +135,7 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := s.client.Project.
+	record, err := s.store.Client.Project.
 		Query().
 		Where(
 			project.IDEQ(projectID),
@@ -165,72 +165,71 @@ func (s *Service) Create(
 ) (Summary, error) {
 	var result Summary
 
-	err := database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			workspaceService := workspaces.NewService(txClient)
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			err := workspaceService.RequireRole(
-				ctx,
-				caller,
-				workspaceID,
-				model.RoleOwner,
-				model.RoleAdmin,
-				model.RoleMember,
+		workspaceService := workspaces.NewService(tx.Session)
+
+		err := workspaceService.RequireRole(
+			ctx,
+			caller,
+			workspaceID,
+			model.RoleOwner,
+			model.RoleAdmin,
+			model.RoleMember,
+		)
+		if err != nil {
+			return err
+		}
+
+		validated, err := validateCreateInput(input)
+		if err != nil {
+			return err
+		}
+
+		record, err := txClient.Project.Create().
+			SetWorkspaceID(workspaceID).
+			SetName(validated.Name).
+			SetSlug(validated.Slug).
+			SetDescription(validated.Description).
+			Save(ctx)
+
+		if ent.IsConstraintError(err) {
+			return fmt.Errorf(
+				"%w: database constraint violated",
+				ErrConflict,
 			)
-			if err != nil {
-				return err
-			}
+		}
 
-			validated, err := validateCreateInput(input)
-			if err != nil {
-				return err
-			}
+		if err != nil {
+			return fmt.Errorf(
+				"create project: %w",
+				err,
+			)
+		}
 
-			record, err := txClient.Project.Create().
-				SetWorkspaceID(workspaceID).
-				SetName(validated.Name).
-				SetSlug(validated.Slug).
-				SetDescription(validated.Description).
-				Save(ctx)
+		auditService := audit.NewService(tx.Session)
 
-			if ent.IsConstraintError(err) {
-				return fmt.Errorf(
-					"%w: database constraint violated",
-					ErrConflict,
-				)
-			}
+		err = auditService.Record(ctx, audit.Event{
+			WorkspaceID:  workspaceID,
+			ActorType:    caller.ActorType(),
+			ActorID:      caller.ID,
+			Action:       audit.ActionProjectCreated,
+			ResourceType: audit.ResourceProject,
+			ResourceID:   record.ID,
+			Outcome:      model.OutcomeSuccess,
+		})
+		if err != nil {
+			return fmt.Errorf(
+				"audit project creation: %w",
+				err,
+			)
+		}
 
-			if err != nil {
-				return fmt.Errorf(
-					"create project: %w",
-					err,
-				)
-			}
+		result = toSummary(record)
 
-			auditService := audit.NewService(txClient)
-
-			err = auditService.Record(ctx, audit.Event{
-				WorkspaceID:  workspaceID,
-				ActorType:    caller.ActorType(),
-				ActorID:      caller.ID,
-				Action:       audit.ActionProjectCreated,
-				ResourceType: audit.ResourceProject,
-				ResourceID:   record.ID,
-				Outcome:      model.OutcomeSuccess,
-			})
-			if err != nil {
-				return fmt.Errorf(
-					"audit project creation: %w",
-					err,
-				)
-			}
-
-			result = toSummary(record)
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		return Summary{}, err

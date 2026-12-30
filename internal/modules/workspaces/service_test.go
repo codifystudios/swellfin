@@ -46,7 +46,7 @@ func TestWorkspaceService(t *testing.T) {
 	}()
 
 	client := tx.Client()
-	service := NewService(client)
+	service := NewService(database.Session{Ent: client})
 
 	suffix := uuid.NewString()
 

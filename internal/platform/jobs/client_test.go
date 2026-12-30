@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,9 +55,12 @@ func TestRiverProducer(t *testing.T) {
 			t.Fatal("expected missing transaction error")
 		}
 
-		err = store.WithSQLTx(
+		err = store.InTx(
 			ctx,
-			func(tx *sql.Tx) error {
+			nil,
+			func(shared database.Tx) error {
+				tx := shared.SQL
+
 				_, err := producer.EnqueueOperationTx(
 					ctx,
 					tx,
@@ -128,9 +130,12 @@ func TestRiverProducer(t *testing.T) {
 				}
 			})
 
-			err := store.WithSharedTx(
+			err := store.InTx(
 				ctx,
-				func(client *ent.Client, tx *sql.Tx) error {
+				nil,
+				func(shared database.Tx) error {
+					client, tx := shared.Ent, shared.SQL
+
 					_, err := client.Workspace.Create().
 						SetID(workspaceID).
 						SetName("River Transaction Test").

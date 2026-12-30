@@ -56,7 +56,7 @@ func TestProjectGet(t *testing.T) {
 	fixture := newProjectFixture(
 		t,
 		ctx,
-		store.Client,
+		store,
 		hash,
 	)
 

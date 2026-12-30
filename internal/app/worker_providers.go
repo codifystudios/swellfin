@@ -37,7 +37,7 @@ func workerOptions(
 		fx.Supply(startup, cfg, store),
 		operations.Module(),
 		commands.Module(),
-		fx.Provide(newEntClient, newProducer, newWorkerClient),
+		fx.Provide(newProducer, newWorkerClient),
 		fx.Invoke(func(
 			service *operations.Service,
 			client *river.Client[*sql.Tx],

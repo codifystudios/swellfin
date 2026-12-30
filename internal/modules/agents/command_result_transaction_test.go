@@ -45,7 +45,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 			for i := range workers {
 				request := f.result(delivery, test.codes[i%len(test.codes)])
 
-				service := NewService(f.store.Client, f.authority)
+				service := NewService(f.store, f.authority)
 				service.guard.Now = f.service.guard.Now
 
 				go func() {

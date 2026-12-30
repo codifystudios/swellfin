@@ -10,7 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
@@ -163,7 +163,7 @@ func TestAgentRevocationAuthorization(t *testing.T) {
 		connection,
 		false,
 		func(
-			_ *ent.Client,
+			_ database.Tx,
 			_ access.Authenticated,
 		) error {
 			return nil
@@ -398,7 +398,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		replacementConnection,
 		false,
 		func(
-			_ *ent.Client,
+			_ database.Tx,
 			auth access.Authenticated,
 		) error {
 			if auth.Agent.ID != enrolled.Identity.AgentID {
@@ -535,7 +535,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		connection,
 		false,
 		func(
-			_ *ent.Client,
+			_ database.Tx,
 			_ access.Authenticated,
 		) error {
 			return nil

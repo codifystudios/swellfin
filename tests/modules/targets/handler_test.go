@@ -11,7 +11,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/tests/apitest"
 )
@@ -21,8 +21,8 @@ const newTarget = `{"name":"Host","slug":"host","provider":"docker"}`
 func newEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
-		targets.RegisterRoutes(api, targets.NewService(client, workspaces.NewService(client)), events)
+	return apitest.New(t, func(api huma.API, store *database.Store, events *apitest.Events) {
+		targets.RegisterRoutes(api, targets.NewService(store, workspaces.NewService(store.Session())), events)
 	})
 }
 

@@ -29,10 +29,10 @@ func (s *Guard) WithAuthenticatedAgent(
 	ctx context.Context,
 	connection *tls.ConnectionState,
 	allowPending bool,
-	fn func(*ent.Client, Authenticated) error,
+	fn func(database.Tx, Authenticated) error,
 ) error {
 	if s == nil ||
-		s.Client == nil ||
+		s.Store == nil || s.Store.Client == nil ||
 		s.Authority == nil ||
 		s.Now == nil {
 		return ErrUnavailable
@@ -52,95 +52,94 @@ func (s *Guard) WithAuthenticatedAgent(
 
 	identity := verified.Identity
 
-	err = database.WithTx(
-		ctx,
-		s.Client,
-		func(client *ent.Client) error {
-			target, err := LockTarget(
-				ctx,
-				client,
-				identity.Identity.WorkspaceID,
-				identity.Identity.TargetID,
-			)
-			if err == ErrTargetNotFound {
-				return ErrInvalidCredential
-			}
-			if err != nil {
-				return err
-			}
+	err = s.Store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			if target.ArchivedAt != nil {
-				return ErrInvalidCredential
-			}
+		target, err := LockTarget(
+			ctx,
+			client,
+			identity.Identity.WorkspaceID,
+			identity.Identity.TargetID,
+		)
+		if err == ErrTargetNotFound {
+			return ErrInvalidCredential
+		}
+		if err != nil {
+			return err
+		}
 
-			record, err := client.Agent.Query().
-				Where(
-					agent.IDEQ(identity.Identity.AgentID),
-					agent.TargetIDEQ(target.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+		if target.ArchivedAt != nil {
+			return ErrInvalidCredential
+		}
 
-			if ent.IsNotFound(err) {
-				return ErrInvalidCredential
-			}
-			if err != nil {
-				return ErrUnavailable
-			}
+		record, err := client.Agent.Query().
+			Where(
+				agent.IDEQ(identity.Identity.AgentID),
+				agent.TargetIDEQ(target.ID),
+			).
+			ForUpdate().
+			Only(ctx)
 
-			if record.RevokedAt != nil {
-				return ErrAgentRevoked
-			}
+		if ent.IsNotFound(err) {
+			return ErrInvalidCredential
+		}
+		if err != nil {
+			return ErrUnavailable
+		}
 
-			credential, err := client.AgentCredential.
-				Query().
-				Where(
-					agentcredential.IDEQ(
-						identity.CredentialID,
-					),
-					agentcredential.AgentIDEQ(record.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+		if record.RevokedAt != nil {
+			return ErrAgentRevoked
+		}
 
-			if ent.IsNotFound(err) {
-				return ErrInvalidCredential
-			}
-			if err != nil {
-				return ErrUnavailable
-			}
+		credential, err := client.AgentCredential.
+			Query().
+			Where(
+				agentcredential.IDEQ(
+					identity.CredentialID,
+				),
+				agentcredential.AgentIDEQ(record.ID),
+			).
+			ForUpdate().
+			Only(ctx)
 
-			now := s.Now().UTC().Truncate(time.Microsecond)
+		if ent.IsNotFound(err) {
+			return ErrInvalidCredential
+		}
+		if err != nil {
+			return ErrUnavailable
+		}
 
-			verified, err := s.verifyTLSConnection(
-				connection,
-				now,
-			)
-			if err != nil {
-				return err
-			}
+		now := s.Now().UTC().Truncate(time.Microsecond)
 
-			if !ValidStoredCredential(
-				credential,
-				verified,
-				connection.PeerCertificates[0].Raw,
-				now,
-				allowPending,
-			) {
-				return ErrInvalidCredential
-			}
+		verified, err := s.verifyTLSConnection(
+			connection,
+			now,
+		)
+		if err != nil {
+			return err
+		}
 
-			return fn(
-				client,
-				Authenticated{
-					Target:      target,
-					Agent:       record,
-					Credential:  credential,
-					Certificate: verified,
-					Now:         now,
-				},
-			)
-		},
+		if !ValidStoredCredential(
+			credential,
+			verified,
+			connection.PeerCertificates[0].Raw,
+			now,
+			allowPending,
+		) {
+			return ErrInvalidCredential
+		}
+
+		return fn(
+			tx,
+			Authenticated{
+				Target:      target,
+				Agent:       record,
+				Credential:  credential,
+				Certificate: verified,
+				Now:         now,
+			},
+		)
+	},
 	)
 
 	return SanitizeError(err)

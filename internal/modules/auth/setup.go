@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -33,7 +34,7 @@ var slugPattern = regexp.MustCompile(
 
 func Setup(
 	ctx context.Context,
-	client *ent.Client,
+	store *database.Store,
 	input SetupInput,
 ) error {
 	if logging.RequestID(ctx) == uuid.Nil {
@@ -66,71 +67,71 @@ func Setup(
 		return err
 	}
 
-	tx, err := client.BeginTx(ctx, &sql.TxOptions{
-		Isolation: sql.LevelSerializable,
+	var (
+		account   *ent.User
+		workspace *ent.Workspace
+	)
+
+	// Serializable, so that two setups cannot both find the instance empty.
+	err = store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx database.Tx) error {
+		client := tx.Ent
+
+		exists, err := client.User.Query().Exist(ctx)
+		if err != nil {
+			return err
+		}
+
+		if exists {
+			return errors.New("swellfin has already been initialized")
+		}
+
+		account, err = client.User.Create().
+			SetEmail(email).
+			SetDisplayName(name).
+			SetPasswordHash(hash).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+
+		workspace, err = client.Workspace.Create().
+			SetName(workspaceName).
+			SetSlug(slug).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+
+		_, err = client.WorkspaceMembership.Create().
+			SetUserID(account.ID).
+			SetWorkspaceID(workspace.ID).
+			SetRole(model.RoleOwner).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+
+		auditService := audit.NewService(tx.Session)
+
+		err = auditService.Record(ctx, audit.Event{
+			WorkspaceID:  workspace.ID,
+			ActorType:    model.ActorTypeSystem,
+			Action:       audit.ActionSetupCompleted,
+			ResourceType: audit.ResourceUser,
+			ResourceID:   account.ID,
+			Outcome:      model.OutcomeSuccess,
+		})
+		if err != nil {
+			return fmt.Errorf(
+				"audit initial setup: %w",
+				err,
+			)
+		}
+
+		return nil
 	})
 	if err != nil {
 		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	exists, err := tx.User.Query().Exist(ctx)
-	if err != nil {
-		return err
-	}
-
-	if exists {
-		return errors.New("swellfin has already been initialized")
-	}
-
-	account, err := tx.User.Create().
-		SetEmail(email).
-		SetDisplayName(name).
-		SetPasswordHash(hash).
-		Save(ctx)
-	if err != nil {
-		return err
-	}
-
-	workspace, err := tx.Workspace.Create().
-		SetName(workspaceName).
-		SetSlug(slug).
-		Save(ctx)
-	if err != nil {
-		return err
-	}
-
-	_, err = tx.WorkspaceMembership.Create().
-		SetUserID(account.ID).
-		SetWorkspaceID(workspace.ID).
-		SetRole(model.RoleOwner).
-		Save(ctx)
-	if err != nil {
-		return err
-	}
-
-	auditService := audit.NewService(tx.Client())
-
-	err = auditService.Record(ctx, audit.Event{
-		WorkspaceID:  workspace.ID,
-		ActorType:    model.ActorTypeSystem,
-		Action:       audit.ActionSetupCompleted,
-		ResourceType: audit.ResourceUser,
-		ResourceID:   account.ID,
-		Outcome:      model.OutcomeSuccess,
-	})
-	if err != nil {
-		return fmt.Errorf(
-			"audit initial setup: %w",
-			err,
-		)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf(
-			"commit initial setup: %w",
-			err,
-		)
 	}
 
 	slog.InfoContext(

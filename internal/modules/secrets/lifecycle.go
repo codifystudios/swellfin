@@ -8,7 +8,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -70,7 +69,9 @@ func (s *Service) setDisabled(
 		caller,
 		scope,
 		writeAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findSecret(
 				ctx,
 				txClient,
@@ -125,7 +126,7 @@ func (s *Service) setDisabled(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				scope,
 				record.ID,
@@ -193,7 +194,9 @@ func (s *Service) Delete(
 		caller,
 		scope,
 		ownerWriteAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findSecret(
 				ctx,
 				txClient,
@@ -255,7 +258,7 @@ func (s *Service) Delete(
 			// together.
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				scope,
 				record.ID,

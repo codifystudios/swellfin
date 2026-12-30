@@ -9,6 +9,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
@@ -43,9 +44,11 @@ func (s *Service) EnqueueCommand(
 		workspaceID,
 		targetID,
 		func(
-			txClient *ent.Client,
+			tx database.Tx,
 			target *ent.DeploymentTarget,
 		) error {
+			txClient := tx.Ent
+
 			record, err := txClient.Agent.
 				Query().
 				Where(
@@ -71,7 +74,7 @@ func (s *Service) EnqueueCommand(
 
 			reconciled, err := Reconcile(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				record.ID,
 				now,
@@ -131,7 +134,7 @@ func (s *Service) EnqueueCommand(
 
 			if err := access.RecordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				event,
 			); err != nil {
 				return err

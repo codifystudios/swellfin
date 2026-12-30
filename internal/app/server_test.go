@@ -16,7 +16,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
@@ -106,7 +105,9 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 	userID, workspaceID := uuid.New(), uuid.New()
 	email := userID.String() + "@example.com"
 
-	err = database.WithTx(t.Context(), store.Client, func(client *ent.Client) error {
+	err = store.InTx(t.Context(), nil, func(tx database.Tx) error {
+		client := tx.Ent
+
 		if _, err := client.User.Create().
 			SetID(userID).
 			SetEmail(email).

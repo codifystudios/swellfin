@@ -23,7 +23,7 @@ import (
 
 // emptyInstance gives the commands a schema of their own, because setup only
 // works where nothing exists yet.
-func emptyInstance(t *testing.T) *ent.Client {
+func emptyInstance(t *testing.T) *database.Store {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -68,7 +68,7 @@ func emptyInstance(t *testing.T) *ent.Client {
 		t.Fatal(err)
 	}
 
-	return store.Client
+	return store
 }
 
 func run(t *testing.T, cmd *cobra.Command, args ...string) (stdout, stderr string, err error) {
@@ -104,7 +104,8 @@ func tokenCount(t *testing.T, client *ent.Client) int {
 }
 
 func TestHeadlessSetup(t *testing.T) {
-	client := emptyInstance(t)
+	store := emptyInstance(t)
+	client := store.Client
 	file := filepath.Join(t.TempDir(), "token")
 
 	stdout, stderr, err := setup(t, "--token-name", "tidefly", "--token-role", "owner", "--token-file", file)
@@ -127,7 +128,7 @@ func TestHeadlessSetup(t *testing.T) {
 		t.Fatalf("mode %v, output %q %q", info.Mode(), stdout, stderr)
 	}
 
-	if _, err := servicetokens.NewService(client).Authenticate(t.Context(), token); err != nil {
+	if _, err := servicetokens.NewService(store).Authenticate(t.Context(), token); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +153,8 @@ func TestHeadlessSetup(t *testing.T) {
 }
 
 func TestHeadlessSetupKeepsExistingFiles(t *testing.T) {
-	client := emptyInstance(t)
+	store := emptyInstance(t)
+	client := store.Client
 	file := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(file, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
@@ -182,8 +184,8 @@ func TestHeadlessSetupKeepsExistingFiles(t *testing.T) {
 }
 
 func TestTokenCommands(t *testing.T) {
-	client := emptyInstance(t)
-	tokens := servicetokens.NewService(client)
+	store := emptyInstance(t)
+	tokens := servicetokens.NewService(store)
 	if _, _, err := setup(t, "--token-name", "first"); err != nil {
 		t.Fatal(err)
 	}

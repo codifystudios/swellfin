@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -33,11 +34,13 @@ const (
 // and expiry hold within a transaction too.
 func Role(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	lock Lock,
 ) (model.Role, error) {
+	client := db.Ent
+
 	if !caller.Valid() || workspaceID == uuid.Nil {
 		return "", ErrAccessDenied
 	}
@@ -132,7 +135,7 @@ func (s *Service) RequireRole(
 	workspaceID uuid.UUID,
 	allowedRoles ...model.Role,
 ) error {
-	role, err := Role(ctx, s.client, caller, workspaceID, NoLock)
+	role, err := Role(ctx, s.db, caller, workspaceID, NoLock)
 	if err != nil {
 		return err
 	}

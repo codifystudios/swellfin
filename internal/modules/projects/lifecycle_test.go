@@ -51,7 +51,7 @@ func TestProjectLifecycle(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -220,7 +220,7 @@ func TestProjectLifecycle(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -389,14 +389,14 @@ func TestProjectLifecycle(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
 		foreign := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -630,7 +630,7 @@ func TestProjectLifecycle(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -807,7 +807,7 @@ func TestProjectLifecycle(t *testing.T) {
 				fixture := newProjectFixture(
 					t,
 					ctx,
-					store.Client,
+					store,
 					hash,
 				)
 
@@ -902,7 +902,7 @@ func TestProjectLifecycle(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 

@@ -11,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -41,9 +42,11 @@ func (s *Service) RotateCredential(
 		connection,
 		false,
 		func(
-			client *ent.Client,
+			tx database.Tx,
 			auth access.Authenticated,
 		) error {
+			client := tx.Ent
+
 			if err := access.RequireSession(
 				auth,
 				request.Session,
@@ -135,7 +138,7 @@ func (s *Service) RotateCredential(
 
 				if err := access.RecordAudit(
 					ctx,
-					client,
+					tx.Session,
 					event,
 				); err != nil {
 					return err
@@ -195,7 +198,7 @@ func (s *Service) RotateCredential(
 
 			if err := access.RecordAudit(
 				ctx,
-				client,
+				tx.Session,
 				event,
 			); err != nil {
 				return err

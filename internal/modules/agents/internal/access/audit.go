@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -22,12 +22,12 @@ func AuditRequestID(ctx context.Context) uuid.UUID {
 
 func RecordAudit(
 	ctx context.Context,
-	txClient *ent.Client,
+	db database.Session,
 	event audit.Event,
 ) error {
 	event.Outcome = model.OutcomeSuccess
 
-	if err := audit.NewService(txClient).
+	if err := audit.NewService(db).
 		Record(ctx, event); err != nil {
 		return ErrUnavailable
 	}

@@ -72,7 +72,7 @@ func newKeyringStatusCommand() *cobra.Command {
 			// Status only requires database metadata.
 			// Encryption providers are deliberately not initialized.
 			maintenance := secrets.NewMaintenanceService(
-				store.Client,
+				store,
 				nil,
 			)
 
@@ -225,7 +225,7 @@ with its audit event. Interrupted batches can be safely resumed.`,
 			defer store.Close()
 
 			observer := secrets.NewMaintenanceService(
-				store.Client,
+				store,
 				nil,
 			)
 
@@ -317,7 +317,7 @@ with its audit event. Interrupted batches can be safely resumed.`,
 			defer cleanup()
 
 			maintenance := secrets.NewMaintenanceService(
-				store.Client,
+				store,
 				cryptoService,
 			)
 

@@ -57,7 +57,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -190,7 +190,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -241,7 +241,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -409,7 +409,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -531,7 +531,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 
@@ -635,7 +635,7 @@ func TestProjectUpdate(t *testing.T) {
 		fixture := newProjectFixture(
 			t,
 			ctx,
-			store.Client,
+			store,
 			hash,
 		)
 

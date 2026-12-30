@@ -10,12 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -24,7 +23,7 @@ import (
 
 func newSetupTestClient(
 	t *testing.T,
-) (context.Context, *ent.Client, *faultdb.Faults) {
+) (context.Context, *database.Store, *faultdb.Faults) {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -93,19 +92,15 @@ func newSetupTestClient(
 
 	parsedURL.RawQuery = query.Encode()
 
-	db, faults := faultdb.OpenDB(t, parsedURL.String())
-
-	driver := entsql.OpenDB(dialect.Postgres, db)
-
-	client := ent.NewClient(
-		ent.Driver(driver),
-	)
+	store, faults := faultdb.Open(ctx, t, parsedURL.String())
 
 	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Errorf("close test client: %v", err)
+		if err := store.Close(); err != nil {
+			t.Errorf("close test store: %v", err)
 		}
 	})
+
+	client, db := store.Client, store.SQLDB()
 
 	// Verify isolation before creating or modifying any tables.
 	var currentSchema string
@@ -125,7 +120,7 @@ func newSetupTestClient(
 		t.Fatal(err)
 	}
 
-	return ctx, client, faults
+	return ctx, store, faults
 }
 
 func testSetupInput() SetupInput {
@@ -187,14 +182,15 @@ func requireSetupCounts(
 
 func TestSetupAudit(t *testing.T) {
 	t.Run("initializes workspace and records audit event", func(t *testing.T) {
-		ctx, client, _ := newSetupTestClient(t)
+		ctx, store, _ := newSetupTestClient(t)
+		client := store.Client
 
 		requestID := uuid.New()
 		ctx = logging.WithRequestID(ctx, requestID)
 
 		input := testSetupInput()
 
-		if err := Setup(ctx, client, input); err != nil {
+		if err := Setup(ctx, store, input); err != nil {
 			t.Fatal(err)
 		}
 
@@ -245,11 +241,12 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("generates request ID when missing", func(t *testing.T) {
-		ctx, client, _ := newSetupTestClient(t)
+		ctx, store, _ := newSetupTestClient(t)
+		client := store.Client
 
 		if err := Setup(
 			ctx,
-			client,
+			store,
 			testSetupInput(),
 		); err != nil {
 			t.Fatal(err)
@@ -267,17 +264,18 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("rejects repeated initialization", func(t *testing.T) {
-		ctx, client, _ := newSetupTestClient(t)
+		ctx, store, _ := newSetupTestClient(t)
+		client := store.Client
 
 		input := testSetupInput()
 
-		if err := Setup(ctx, client, input); err != nil {
+		if err := Setup(ctx, store, input); err != nil {
 			t.Fatal(err)
 		}
 
 		input.Email = "another-owner@example.test"
 
-		if err := Setup(ctx, client, input); err == nil {
+		if err := Setup(ctx, store, input); err == nil {
 			t.Fatal("repeated initialization was accepted")
 		}
 
@@ -285,7 +283,8 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("rolls back setup when audit fails", func(t *testing.T) {
-		ctx, client, faults := newSetupTestClient(t)
+		ctx, store, faults := newSetupTestClient(t)
+		client := store.Client
 
 		auditError := errors.New("audit unavailable")
 
@@ -295,7 +294,7 @@ func TestSetupAudit(t *testing.T) {
 
 		err := Setup(
 			ctx,
-			client,
+			store,
 			testSetupInput(),
 		)
 
@@ -310,12 +309,13 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("does not audit invalid setup", func(t *testing.T) {
-		ctx, client, _ := newSetupTestClient(t)
+		ctx, store, _ := newSetupTestClient(t)
+		client := store.Client
 
 		input := testSetupInput()
 		input.Email = "invalid-email"
 
-		if err := Setup(ctx, client, input); err == nil {
+		if err := Setup(ctx, store, input); err == nil {
 			t.Fatal("invalid setup was accepted")
 		}
 

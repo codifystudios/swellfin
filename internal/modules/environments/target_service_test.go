@@ -21,7 +21,7 @@ import (
 )
 
 func targetServiceForTest(f environmentFixture) *targets.Service {
-	return targets.NewService(f.client, workspaces.NewService(f.client))
+	return targets.NewService(f.store, workspaces.NewService(f.store.Session()))
 }
 
 func createTestTarget(
@@ -176,10 +176,10 @@ func getTestTarget(
 }
 
 func TestDeploymentTargetService(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, store, client, hash := openEnvironmentTest(t)
 
 	t.Run("authorizes reads and provider catalog", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		z := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "z-docker", targets.ProviderDocker)
@@ -274,7 +274,7 @@ func TestDeploymentTargetService(t *testing.T) {
 	})
 
 	t.Run("creates normalized metadata and correlated audit", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		requestID := uuid.New()
@@ -360,7 +360,7 @@ func TestDeploymentTargetService(t *testing.T) {
 	})
 
 	t.Run("updates metadata transactionally without changing provider", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		item := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "primary", targets.ProviderPodman)
@@ -447,7 +447,7 @@ func TestDeploymentTargetService(t *testing.T) {
 	})
 
 	t.Run("archives and restores targets safely", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		item := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "archive", targets.ProviderDocker)
@@ -563,8 +563,8 @@ func installTargetAuditFailure(
 }
 
 func TestDeploymentTargetAuditRollback(t *testing.T) {
-	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
-	f := newEnvironmentFixture(t, ctx, client, hash)
+	ctx, store, client, hash, faults := openFaultyEnvironmentTest(t)
+	f := newEnvironmentFixture(t, ctx, store, hash)
 	service := targetServiceForTest(f)
 
 	expectedErr := errors.New("deployment target audit persistence failed")

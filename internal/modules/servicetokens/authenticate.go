@@ -19,7 +19,7 @@ func (s *Service) Authenticate(ctx context.Context, value string) (principal.Pri
 		return principal.Principal{}, ErrNotFound
 	}
 
-	record, err := s.client.ServiceToken.Query().
+	record, err := s.store.Client.ServiceToken.Query().
 		Where(
 			servicetoken.TokenHashEQ(digest[:]),
 			servicetoken.RevokedAtIsNil(),

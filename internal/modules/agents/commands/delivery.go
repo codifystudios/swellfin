@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -92,9 +93,11 @@ func (s *Service) PollOnce(
 		connection,
 		false,
 		func(
-			txClient *ent.Client,
+			tx database.Tx,
 			auth access.Authenticated,
 		) error {
+			txClient := tx.Ent
+
 			if err := access.RequireSession(
 				auth,
 				session,
@@ -104,7 +107,7 @@ func (s *Service) PollOnce(
 
 			reconciled, err := Reconcile(
 				ctx,
-				txClient,
+				tx.Session,
 				auth.Target.WorkspaceID,
 				auth.Agent.ID,
 				auth.Now,

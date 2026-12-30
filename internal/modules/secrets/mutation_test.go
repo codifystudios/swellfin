@@ -358,7 +358,7 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	failedService := NewService(
-		f.client,
+		f.store,
 		failedEncryption,
 	)
 

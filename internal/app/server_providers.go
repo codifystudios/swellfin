@@ -20,7 +20,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
@@ -67,16 +66,11 @@ func serverOptions(
 		targets.Module(),
 		secrets.Module(),
 		fx.Provide(
-			newEntClient,
 			newAPI,
 			newHTTPServer,
 		),
 		fx.Invoke(func(*http.Server) {}),
 	)
-}
-
-func newEntClient(store *database.Store) *ent.Client {
-	return store.Client
 }
 
 // publisher sends realtime events to open dashboards.

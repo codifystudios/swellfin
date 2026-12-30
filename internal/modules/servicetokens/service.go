@@ -8,26 +8,27 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
 // Service manages the service tokens of workspaces.
 type Service struct {
-	client *ent.Client
+	store *database.Store
 }
 
 // NewService returns the service token operations.
-func NewService(client *ent.Client) *Service {
-	return &Service{client: client}
+func NewService(store *database.Store) *Service {
+	return &Service{store: store}
 }
 
 // List returns the tokens of the workspace, newest first, revoked ones too.
 func (s *Service) List(ctx context.Context, caller principal.Principal, workspaceID uuid.UUID) ([]Summary, error) {
 	var result []Summary
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
+	err := s.asOwner(ctx, caller, workspaceID, func(tx database.Tx) (err error) {
+		client := tx.Ent
+
 		result, err = list(ctx, client, workspaceID)
 
 		return err
@@ -45,8 +46,8 @@ func (s *Service) Create(
 ) (Created, error) {
 	var result Created
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
-		result, err = issue(ctx, client, caller, workspaceID, input)
+	err := s.asOwner(ctx, caller, workspaceID, func(tx database.Tx) (err error) {
+		result, err = issue(ctx, tx.Session, caller, workspaceID, input)
 
 		return err
 	})
@@ -71,8 +72,8 @@ func (s *Service) Revoke(
 		changed bool
 	)
 
-	err := s.asOwner(ctx, caller, workspaceID, func(client *ent.Client) (err error) {
-		result, changed, err = revoke(ctx, client, caller, workspaceID, tokenID)
+	err := s.asOwner(ctx, caller, workspaceID, func(tx database.Tx) (err error) {
+		result, changed, err = revoke(ctx, tx.Session, caller, workspaceID, tokenID)
 
 		return err
 	})
@@ -94,14 +95,14 @@ func (s *Service) asOwner(
 	ctx context.Context,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
-	fn func(*ent.Client) error,
+	fn func(database.Tx) error,
 ) error {
 	if caller.Kind != principal.KindUser {
 		return workspaces.ErrAccessDenied
 	}
 
-	return database.WithTx(ctx, s.client, func(client *ent.Client) error {
-		role, err := workspaces.Role(ctx, client, caller, workspaceID, workspaces.ShareLock)
+	return s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		role, err := workspaces.Role(ctx, tx.Session, caller, workspaceID, workspaces.ShareLock)
 		if err != nil {
 			return err
 		}
@@ -110,6 +111,6 @@ func (s *Service) asOwner(
 			return workspaces.ErrAccessDenied
 		}
 
-		return fn(client)
+		return fn(tx)
 	})
 }

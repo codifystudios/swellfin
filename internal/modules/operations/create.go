@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -35,113 +34,113 @@ func (s *Service) Create(
 
 	var result CreateResult
 
-	err = s.store.WithSharedTx(
-		ctx,
-		func(client *ent.Client, tx *sql.Tx) error {
-			if err := requireOperator(
-				ctx,
-				client,
-				actorID,
-				workspaceID,
-				false,
-			); err != nil {
-				return err
-			}
+	err = s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			_, err := client.Workspace.
-				Query().
-				Where(workspace.IDEQ(workspaceID)).
-				ForUpdate().
-				Only(ctx)
-			if ent.IsNotFound(err) {
-				return workspaces.ErrAccessDenied
-			}
+		if err := requireOperator(
+			ctx,
+			tx.Session,
+			actorID,
+			workspaceID,
+			false,
+		); err != nil {
+			return err
+		}
 
-			if err != nil {
-				return err
-			}
+		_, err := client.Workspace.
+			Query().
+			Where(workspace.IDEQ(workspaceID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return workspaces.ErrAccessDenied
+		}
 
-			if err := requireOperator(
-				ctx,
-				client,
-				actorID,
-				workspaceID,
-				true,
-			); err != nil {
-				return err
-			}
+		if err != nil {
+			return err
+		}
 
-			existing, err := client.Operation.
-				Query().
-				Where(
-					operation.WorkspaceIDEQ(workspaceID),
-					operation.KindEQ(string(input.Kind)),
-					operation.IdempotencyKeyEQ(input.IdempotencyKey),
-				).
-				Only(ctx)
+		if err := requireOperator(
+			ctx,
+			tx.Session,
+			actorID,
+			workspaceID,
+			true,
+		); err != nil {
+			return err
+		}
 
-			if err == nil {
-				if existing.RequestedBy == nil ||
-					*existing.RequestedBy != actorID {
-					return ErrConflict
-				}
+		existing, err := client.Operation.
+			Query().
+			Where(
+				operation.WorkspaceIDEQ(workspaceID),
+				operation.KindEQ(string(input.Kind)),
+				operation.IdempotencyKeyEQ(input.IdempotencyKey),
+			).
+			Only(ctx)
 
-				result = CreateResult{
-					Operation: toSummary(existing),
-					Created:   false,
-				}
-
-				return nil
-			}
-
-			if !ent.IsNotFound(err) {
-				return err
-			}
-
-			operationID := uuid.New()
-
-			jobID, err := s.producer.EnqueueOperationTx(
-				ctx,
-				tx,
-				operationID,
-			)
-			if err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-
-				return ErrQueueUnavailable
-			}
-
-			record, err := client.Operation.
-				Create().
-				SetID(operationID).
-				SetWorkspaceID(workspaceID).
-				SetRequestedBy(actorID).
-				SetKind(string(input.Kind)).
-				SetIdempotencyKey(input.IdempotencyKey).
-				SetStatus(model.OperationStatusQueued).
-				SetRiverJobID(jobID).
-				SetMaxAttempts(policy.maxAttempts).
-				SetTimeoutSeconds(
-					int(policy.timeout / time.Second),
-				).
-				Save(ctx)
-			if database.IsConstraintError(err) {
+		if err == nil {
+			if existing.RequestedBy == nil ||
+				*existing.RequestedBy != actorID {
 				return ErrConflict
 			}
 
-			if err != nil {
-				return err
-			}
-
 			result = CreateResult{
-				Operation: toSummary(record),
-				Created:   true,
+				Operation: toSummary(existing),
+				Created:   false,
 			}
 
 			return nil
-		},
+		}
+
+		if !ent.IsNotFound(err) {
+			return err
+		}
+
+		operationID := uuid.New()
+
+		jobID, err := s.producer.EnqueueOperationTx(
+			ctx,
+			tx.SQL,
+			operationID,
+		)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+
+			return ErrQueueUnavailable
+		}
+
+		record, err := client.Operation.
+			Create().
+			SetID(operationID).
+			SetWorkspaceID(workspaceID).
+			SetRequestedBy(actorID).
+			SetKind(string(input.Kind)).
+			SetIdempotencyKey(input.IdempotencyKey).
+			SetStatus(model.OperationStatusQueued).
+			SetRiverJobID(jobID).
+			SetMaxAttempts(policy.maxAttempts).
+			SetTimeoutSeconds(
+				int(policy.timeout / time.Second),
+			).
+			Save(ctx)
+		if database.IsConstraintError(err) {
+			return ErrConflict
+		}
+
+		if err != nil {
+			return err
+		}
+
+		result = CreateResult{
+			Operation: toSummary(record),
+			Created:   true,
+		}
+
+		return nil
+	},
 	)
 	if err != nil {
 		return CreateResult{}, sanitizeOperationError(err)

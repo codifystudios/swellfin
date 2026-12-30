@@ -102,7 +102,7 @@ func TestListWorkspacesShowsOnlyMemberships(t *testing.T) {
 	api, handler := httpapi.New(func(context.Context, httpapi.Credential) (principal.Principal, error) {
 		return principal.User(userID), nil
 	})
-	workspaces.RegisterRoutes(api, workspaces.NewService(store.Client))
+	workspaces.RegisterRoutes(api, workspaces.NewService(store.Session()))
 
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequestWithContext(

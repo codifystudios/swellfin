@@ -18,8 +18,8 @@ import (
 
 func testTargetService(f agentFixture) *targets.Service {
 	return targets.NewService(
-		f.store.Client,
-		workspaces.NewService(f.store.Client),
+		f.store,
+		workspaces.NewService(f.store.Session()),
 	)
 }
 

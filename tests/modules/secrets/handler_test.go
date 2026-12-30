@@ -18,7 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/tests/apitest"
@@ -68,10 +68,10 @@ func newEncryption(t *testing.T) *encryption.Service {
 func newFixture(t *testing.T, crypto *encryption.Service) fixture {
 	t.Helper()
 
-	env := apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
-		secrets.RegisterRoutes(api, secrets.NewService(client, crypto), events)
-		projects.RegisterRoutes(api, projects.NewService(client, workspaces.NewService(client)), events)
-		environments.RegisterRoutes(api, environments.NewService(client, workspaces.NewService(client)), events)
+	env := apitest.New(t, func(api huma.API, store *database.Store, events *apitest.Events) {
+		secrets.RegisterRoutes(api, secrets.NewService(store, crypto), events)
+		projects.RegisterRoutes(api, projects.NewService(store, workspaces.NewService(store.Session())), events)
+		environments.RegisterRoutes(api, environments.NewService(store, workspaces.NewService(store.Session())), events)
 	})
 
 	create := func(slug string) string {

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
@@ -27,11 +28,13 @@ import (
 // owner token.
 func issue(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	input CreateInput,
 ) (Created, error) {
+	client := db.Ent
+
 	name := strings.TrimSpace(input.Name)
 	role := model.Role(input.Role)
 
@@ -68,17 +71,19 @@ func issue(
 
 	result := Created{Summary: toSummary(record), Token: token}
 
-	return result, recordAudit(ctx, client, caller, workspaceID, record.ID, audit.ActionServiceTokenCreated)
+	return result, recordAudit(ctx, db, caller, workspaceID, record.ID, audit.ActionServiceTokenCreated)
 }
 
 // revoke ends a token inside a transaction and reports whether it did.
 func revoke(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	tokenID uuid.UUID,
 ) (Summary, bool, error) {
+	client := db.Ent
+
 	record, err := client.ServiceToken.Query().
 		Where(servicetoken.IDEQ(tokenID), servicetoken.WorkspaceIDEQ(workspaceID)).
 		ForUpdate().
@@ -106,7 +111,7 @@ func revoke(
 	}
 
 	return toSummary(record), true,
-		recordAudit(ctx, client, caller, workspaceID, record.ID, audit.ActionServiceTokenRevoked)
+		recordAudit(ctx, db, caller, workspaceID, record.ID, audit.ActionServiceTokenRevoked)
 }
 
 func list(ctx context.Context, client *ent.Client, workspaceID uuid.UUID) ([]Summary, error) {
@@ -147,7 +152,7 @@ func toSummary(record *ent.ServiceToken) Summary {
 
 func recordAudit(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	tokenID uuid.UUID,
@@ -158,7 +163,7 @@ func recordAudit(
 		actorType = model.ActorTypeSystem
 	}
 
-	err := audit.NewService(client).Record(ctx, audit.Event{
+	err := audit.NewService(db).Record(ctx, audit.Event{
 		WorkspaceID:  workspaceID,
 		ActorType:    actorType,
 		ActorID:      caller.ID,

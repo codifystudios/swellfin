@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 )
 
@@ -379,9 +379,9 @@ func TestOperationReconciliationBatch(t *testing.T) {
 	first := createExecutionTestOperation(t, f)
 	second := createExecutionTestOperation(t, f)
 
-	err := f.store.WithSQLTx(
-		f.ctx,
-		func(tx *sql.Tx) error {
+	err := f.store.InTx(f.ctx, nil,
+		func(shared database.Tx) error {
+			tx := shared.SQL
 			for _, item := range []struct {
 				id    uuid.UUID
 				jobID int64

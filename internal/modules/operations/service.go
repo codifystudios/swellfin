@@ -60,7 +60,7 @@ func (s *Service) Get(
 
 	if err := requireOperator(
 		ctx,
-		s.store.Client,
+		s.store.Session(),
 		actorID,
 		workspaceID,
 		false,
@@ -88,11 +88,13 @@ func (s *Service) Get(
 
 func requireOperator(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	actorID uuid.UUID,
 	workspaceID uuid.UUID,
 	lock bool,
 ) error {
+	client := db.Ent
+
 	if actorID == uuid.Nil || workspaceID == uuid.Nil {
 		return workspaces.ErrAccessDenied
 	}

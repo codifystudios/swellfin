@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -76,7 +77,9 @@ func (s *Service) setArchived(
 			model.RoleOwner,
 			model.RoleAdmin,
 		},
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findEnvironmentForMutation(
 				ctx,
 				txClient,
@@ -134,7 +137,7 @@ func (s *Service) setArchived(
 
 			err = recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				environmentID,

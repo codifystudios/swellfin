@@ -22,7 +22,7 @@ import (
 // MaintenanceService is restricted to administrative infrastructure
 // operations. Never expose it directly through the API.
 type MaintenanceService struct {
-	client     *ent.Client
+	store      *database.Store
 	encryption *encryption.Service
 }
 
@@ -36,11 +36,11 @@ type RewrapResult struct {
 }
 
 func NewMaintenanceService(
-	client *ent.Client,
+	store *database.Store,
 	encryptionService *encryption.Service,
 ) *MaintenanceService {
 	return &MaintenanceService{
-		client:     client,
+		store:      store,
 		encryption: encryptionService,
 	}
 }
@@ -73,7 +73,7 @@ func (s *MaintenanceService) rewrapVersion(
 		return RewrapResult{}, ErrInvalidInput
 	}
 
-	if s == nil || s.client == nil {
+	if s == nil || s.store == nil || s.store.Client == nil {
 		return RewrapResult{}, ErrInternal
 	}
 
@@ -85,149 +85,148 @@ func (s *MaintenanceService) rewrapVersion(
 
 	var result RewrapResult
 
-	err := database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			versionRef, err := txClient.SecretVersion.
-				Query().
-				Where(
-					secretversion.IDEQ(versionID),
-					secretversion.HasSecretWith(
-						secret.WorkspaceIDEQ(workspaceID),
-					),
-				).
-				Select(
-					secretversion.FieldSecretID,
-				).
-				Only(ctx)
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			if ent.IsNotFound(err) {
-				return ErrNotFound
+		versionRef, err := txClient.SecretVersion.
+			Query().
+			Where(
+				secretversion.IDEQ(versionID),
+				secretversion.HasSecretWith(
+					secret.WorkspaceIDEQ(workspaceID),
+				),
+			).
+			Select(
+				secretversion.FieldSecretID,
+			).
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return err
+		}
+
+		record, err := lockMaintenanceSecret(
+			ctx,
+			txClient,
+			workspaceID,
+			versionRef.SecretID,
+		)
+		if err != nil {
+			return err
+		}
+
+		version, err := txClient.SecretVersion.
+			Query().
+			Where(
+				secretversion.IDEQ(versionID),
+				secretversion.SecretIDEQ(record.ID),
+			).
+			ForUpdate().
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return err
+		}
+
+		original, err := envelopeFromVersion(version)
+		if err != nil {
+			return err
+		}
+
+		result = RewrapResult{
+			WorkspaceID:        record.WorkspaceID,
+			SecretID:           record.ID,
+			VersionID:          version.ID,
+			PreviousKeyVersion: original.WrappedKey.Version,
+			KeyVersion:         original.WrappedKey.Version,
+			Changed:            false,
+		}
+
+		if selection != nil &&
+			!selection.matches(
+				record.WorkspaceID,
+				version,
+			) {
+			return nil
+		}
+
+		updated, err := s.encryption.Rewrap(
+			ctx,
+			encryptionBinding(record, version.ID),
+			original,
+		)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
 
-			if err != nil {
-				return err
+			return ErrEncryptionUnavailable
+		}
+
+		if original.FormatVersion != updated.FormatVersion ||
+			original.Algorithm != updated.Algorithm ||
+			!bytes.Equal(
+				original.Ciphertext,
+				updated.Ciphertext,
+			) {
+			return ErrInternal
+		}
+
+		sameKey := original.WrappedKey.Ref ==
+			updated.WrappedKey.Ref
+
+		if sameKey {
+			if updated.WrappedKey.Version <
+				original.WrappedKey.Version {
+				return ErrConflict
 			}
 
-			record, err := lockMaintenanceSecret(
-				ctx,
-				txClient,
-				workspaceID,
-				versionRef.SecretID,
-			)
-			if err != nil {
-				return err
-			}
-
-			version, err := txClient.SecretVersion.
-				Query().
-				Where(
-					secretversion.IDEQ(versionID),
-					secretversion.SecretIDEQ(record.ID),
-				).
-				ForUpdate().
-				Only(ctx)
-
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
-			if err != nil {
-				return err
-			}
-
-			original, err := envelopeFromVersion(version)
-			if err != nil {
-				return err
-			}
-
-			result = RewrapResult{
-				WorkspaceID:        record.WorkspaceID,
-				SecretID:           record.ID,
-				VersionID:          version.ID,
-				PreviousKeyVersion: original.WrappedKey.Version,
-				KeyVersion:         original.WrappedKey.Version,
-				Changed:            false,
-			}
-
-			if selection != nil &&
-				!selection.matches(
-					record.WorkspaceID,
-					version,
-				) {
+			if updated.WrappedKey.Version ==
+				original.WrappedKey.Version {
 				return nil
 			}
+		}
 
-			updated, err := s.encryption.Rewrap(
-				ctx,
-				encryptionBinding(record, version.ID),
-				original,
-			)
-			if err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
+		err = txClient.SecretVersion.
+			UpdateOneID(version.ID).
+			SetKeyProvider(updated.WrappedKey.Ref.Provider).
+			SetKeyID(updated.WrappedKey.Ref.KeyID).
+			SetKeyVersion(int64(updated.WrappedKey.Version)).
+			SetWrappedKey(updated.WrappedKey.Ciphertext).
+			SetRewrappedAt(time.Now().UTC()).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
 
-				return ErrEncryptionUnavailable
-			}
+		err = audit.NewService(tx.Session).Record(
+			ctx,
+			audit.Event{
+				WorkspaceID:  record.WorkspaceID,
+				ActorType:    model.ActorTypeSystem,
+				Action:       audit.ActionSecretKeyRewrapped,
+				ResourceType: audit.ResourceSecretVersion,
+				ResourceID:   version.ID,
+				Outcome:      model.OutcomeSuccess,
+			},
+		)
+		if err != nil {
+			return err
+		}
 
-			if original.FormatVersion != updated.FormatVersion ||
-				original.Algorithm != updated.Algorithm ||
-				!bytes.Equal(
-					original.Ciphertext,
-					updated.Ciphertext,
-				) {
-				return ErrInternal
-			}
+		result.KeyVersion = updated.WrappedKey.Version
+		result.Changed = true
 
-			sameKey := original.WrappedKey.Ref ==
-				updated.WrappedKey.Ref
-
-			if sameKey {
-				if updated.WrappedKey.Version <
-					original.WrappedKey.Version {
-					return ErrConflict
-				}
-
-				if updated.WrappedKey.Version ==
-					original.WrappedKey.Version {
-					return nil
-				}
-			}
-
-			err = txClient.SecretVersion.
-				UpdateOneID(version.ID).
-				SetKeyProvider(updated.WrappedKey.Ref.Provider).
-				SetKeyID(updated.WrappedKey.Ref.KeyID).
-				SetKeyVersion(int64(updated.WrappedKey.Version)).
-				SetWrappedKey(updated.WrappedKey.Ciphertext).
-				SetRewrappedAt(time.Now().UTC()).
-				Exec(ctx)
-			if err != nil {
-				return err
-			}
-
-			err = audit.NewService(txClient).Record(
-				ctx,
-				audit.Event{
-					WorkspaceID:  record.WorkspaceID,
-					ActorType:    model.ActorTypeSystem,
-					Action:       audit.ActionSecretKeyRewrapped,
-					ResourceType: audit.ResourceSecretVersion,
-					ResourceID:   version.ID,
-					Outcome:      model.OutcomeSuccess,
-				},
-			)
-			if err != nil {
-				return err
-			}
-
-			result.KeyVersion = updated.WrappedKey.Version
-			result.Changed = true
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		return RewrapResult{}, sanitizeError(err)

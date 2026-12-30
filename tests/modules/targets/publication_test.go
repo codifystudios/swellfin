@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
@@ -38,11 +39,11 @@ func (p *probe) PublishWorkspaceEvent(_ uuid.UUID, event realtime.WorkspaceEvent
 
 func TestTargetChangesAreAtomicAndAnnouncedAfterCommit(t *testing.T) {
 	events := &probe{}
-	env := apitest.New(t, func(api huma.API, client *ent.Client, _ *apitest.Events) {
-		members := workspaces.NewService(client)
-		targets.RegisterRoutes(api, targets.NewService(client, members), events)
-		projects.RegisterRoutes(api, projects.NewService(client, members), events)
-		environments.RegisterRoutes(api, environments.NewService(client, members), events)
+	env := apitest.New(t, func(api huma.API, store *database.Store, _ *apitest.Events) {
+		members := workspaces.NewService(store.Session())
+		targets.RegisterRoutes(api, targets.NewService(store, members), events)
+		projects.RegisterRoutes(api, projects.NewService(store, members), events)
+		environments.RegisterRoutes(api, environments.NewService(store, members), events)
 	})
 
 	failAudit := false

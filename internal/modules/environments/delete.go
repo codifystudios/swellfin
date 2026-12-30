@@ -8,7 +8,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -38,7 +37,9 @@ func (s *Service) Delete(
 		[]model.Role{
 			model.RoleOwner,
 		},
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findEnvironmentForMutation(
 				ctx,
 				txClient,
@@ -121,7 +122,7 @@ func (s *Service) Delete(
 
 			err = recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				environmentID,

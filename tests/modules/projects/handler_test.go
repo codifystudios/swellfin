@@ -9,7 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/tests/apitest"
 
 	"github.com/google/uuid"
@@ -23,8 +23,8 @@ const newProject = `{"name":"Shop","slug":"shop","description":"first"}`
 func newEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
-		projects.RegisterRoutes(api, projects.NewService(client, workspaces.NewService(client)), events)
+	return apitest.New(t, func(api huma.API, store *database.Store, events *apitest.Events) {
+		projects.RegisterRoutes(api, projects.NewService(store, workspaces.NewService(store.Session())), events)
 	})
 }
 

@@ -50,10 +50,10 @@ func requireTargetBinding(t *testing.T, item Summary, targetID *uuid.UUID) {
 }
 
 func TestEnvironmentTargetBinding(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, store, client, hash := openEnvironmentTest(t)
 
 	t.Run("binds replaces and unbinds with correlated audit", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		docker := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "docker", targets.ProviderDocker)
@@ -190,7 +190,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 	})
 
 	t.Run("enforces roles workspace boundaries and archival state", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		local := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "local", targets.ProviderDocker)
@@ -299,7 +299,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 	})
 
 	t.Run("blocks target archival while any environment references it", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 		service := targetServiceForTest(f)
 
 		target := createTestTarget(t, ctx, service, f.ownerID, f.workspaceID, "shared", targets.ProviderPodman)
@@ -369,8 +369,8 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 }
 
 func TestEnvironmentTargetBindingAuditRollback(t *testing.T) {
-	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
-	f := newEnvironmentFixture(t, ctx, client, hash)
+	ctx, store, client, hash, faults := openFaultyEnvironmentTest(t)
+	f := newEnvironmentFixture(t, ctx, store, hash)
 	service := targetServiceForTest(f)
 
 	item := createTestEnvironment(t, ctx, f, f.ownerID, f.workspaceID, f.projectID, "production")
@@ -422,8 +422,8 @@ func TestEnvironmentTargetBindingAuditRollback(t *testing.T) {
 }
 
 func TestDeploymentTargetConcurrentArchiveAndBinding(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
-	f := newEnvironmentFixture(t, ctx, client, hash)
+	ctx, store, client, hash := openEnvironmentTest(t)
+	f := newEnvironmentFixture(t, ctx, store, hash)
 	service := targetServiceForTest(f)
 
 	// Exercise concurrent state transitions against real PostgreSQL.
