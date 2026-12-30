@@ -19,7 +19,7 @@ const (
 // ProviderDefinition describes a selectable target kind. It does not
 // imply that a particular host has connected or is ready for deployments.
 type ProviderDefinition struct {
-	ID          Provider `json:"id"`
+	ID          Provider `json:"id" enum:"docker,podman"`
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 }
@@ -34,7 +34,7 @@ type Summary struct {
 	Name        string     `json:"name"`
 	Slug        string     `json:"slug"`
 	Description string     `json:"description"`
-	Provider    Provider   `json:"provider"`
+	Provider    Provider   `json:"provider" enum:"docker,podman"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
 	ArchivedAt  *time.Time `json:"archivedAt"`

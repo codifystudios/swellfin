@@ -30,13 +30,13 @@ type EnvironmentTargetDialogProps = {
 
 function errorMessage(error: unknown): string {
   switch (getEnvironmentErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
-    case 103:
+    case "permission_denied":
       return "You do not have permission to change deployment targets.";
-    case 404:
+    case "environment_not_found":
       return "The environment or deployment target is unavailable.";
-    case 409:
+    case "environment_conflict":
       return "The project, environment or target is archived. Refresh before retrying.";
     default:
       return "Could not confirm the target assignment. Refresh before retrying.";

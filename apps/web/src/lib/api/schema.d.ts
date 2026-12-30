@@ -572,7 +572,8 @@ export interface components {
         };
         TargetsProviderDefinition: {
             description: string;
-            id: string;
+            /** @enum {string} */
+            id: "docker" | "podman";
             name: string;
         };
         TargetsProvidersResponse: {
@@ -586,7 +587,8 @@ export interface components {
             description: string;
             id: string;
             name: string;
-            provider: string;
+            /** @enum {string} */
+            provider: "docker" | "podman";
             slug: string;
             /** Format: date-time */
             updatedAt: string;

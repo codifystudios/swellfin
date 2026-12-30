@@ -1,24 +1,11 @@
-import type { Centrifuge } from "centrifuge";
+import { api, ApiError, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 
-export type TargetProvider = "docker" | "podman";
+export type DeploymentTarget = components["schemas"]["TargetsSummary"];
 
-export type TargetProviderDefinition = {
-  id: TargetProvider;
-  name: string;
-  description: string;
-};
+export type TargetProvider = DeploymentTarget["provider"];
 
-export type DeploymentTarget = {
-  id: string;
-  workspaceId: string;
-  name: string;
-  slug: string;
-  description: string;
-  provider: TargetProvider;
-  createdAt: string;
-  updatedAt: string;
-  archivedAt: string | null;
-};
+export type TargetProviderDefinition = components["schemas"]["TargetsProviderDefinition"];
 
 export type TargetMetadata = {
   name: string;
@@ -38,59 +25,8 @@ export type TargetLifecycleInput = {
 
 export type UpdateTargetInput = TargetLifecycleInput & TargetMetadata;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function isTargetProvider(value: unknown): value is TargetProvider {
   return value === "docker" || value === "podman";
-}
-
-function isDate(value: unknown): value is string {
-  return typeof value === "string" && !Number.isNaN(Date.parse(value));
-}
-
-function isDeploymentTarget(value: unknown): value is DeploymentTarget {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    value.id.length > 0 &&
-    typeof value.workspaceId === "string" &&
-    typeof value.name === "string" &&
-    typeof value.slug === "string" &&
-    typeof value.description === "string" &&
-    isTargetProvider(value.provider) &&
-    isDate(value.createdAt) &&
-    isDate(value.updatedAt) &&
-    (value.archivedAt === null || isDate(value.archivedAt))
-  );
-}
-
-function parseTarget(
-  value: unknown,
-  workspaceId: string,
-  targetId?: string,
-  archived?: boolean,
-): DeploymentTarget {
-  if (
-    !isDeploymentTarget(value) ||
-    value.workspaceId !== workspaceId ||
-    (targetId !== undefined && value.id !== targetId) ||
-    (archived !== undefined && (value.archivedAt !== null) !== archived)
-  ) {
-    throw new Error("Invalid deployment target response.");
-  }
-
-  return value;
-}
-
-function isProviderDefinition(value: unknown): value is TargetProviderDefinition {
-  return (
-    isRecord(value) &&
-    isTargetProvider(value.id) &&
-    typeof value.name === "string" &&
-    typeof value.description === "string"
-  );
 }
 
 export function targetProviderLabel(provider: TargetProvider): string {
@@ -128,121 +64,97 @@ export function targetDetailQueryKey(
   return [...targetQueryKey(userId, workspaceId), "detail", targetId] as const;
 }
 
-export function getTargetErrorCode(error: unknown): number | undefined {
-  if (isRecord(error) && typeof error.code === "number") {
-    return error.code;
-  }
-
-  return undefined;
+export function getTargetErrorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.code : undefined;
 }
+
+const finalCodes = new Set([
+  "unauthenticated",
+  "permission_denied",
+  "invalid_request",
+  "target_not_found",
+]);
 
 export function retryTargetQuery(failureCount: number, error: unknown): boolean {
-  const code = getTargetErrorCode(error);
-
-  return code !== 101 && code !== 103 && code !== 107 && code !== 404 && failureCount < 1;
+  return !finalCodes.has(getTargetErrorCode(error) ?? "") && failureCount < 1;
 }
 
+const collectionPath = "/api/v1/workspaces/{workspaceId}/targets";
+const itemPath = "/api/v1/workspaces/{workspaceId}/targets/{targetId}";
+
 export async function listTargetProviders(
-  client: Centrifuge,
   workspaceId: string,
 ): Promise<TargetProviderDefinition[]> {
-  const response = await client.rpc("target.providers", { workspaceId });
-  const data: unknown = response.data;
-
-  if (!isRecord(data) || !Array.isArray(data.providers)) {
-    throw new Error("Invalid target provider catalog.");
-  }
-
-  const records: unknown[] = data.providers;
-
-  return records.map((record) => {
-    if (!isProviderDefinition(record)) {
-      throw new Error("Invalid target provider.");
-    }
-
-    return record;
+  const result = await api.GET("/api/v1/workspaces/{workspaceId}/target-providers", {
+    params: { path: { workspaceId } },
   });
+
+  return unwrap(result).providers;
 }
 
 export async function listTargets(
-  client: Centrifuge,
   workspaceId: string,
   archived = false,
 ): Promise<DeploymentTarget[]> {
-  const response = await client.rpc("target.list", { workspaceId, archived });
-  const data: unknown = response.data;
-
-  if (!isRecord(data) || !Array.isArray(data.targets)) {
-    throw new Error("Invalid deployment targets response.");
-  }
-
-  const records: unknown[] = data.targets;
-
-  return records.map((record) => parseTarget(record, workspaceId, undefined, archived));
-}
-
-export async function getTarget(
-  client: Centrifuge,
-  input: TargetLifecycleInput,
-): Promise<DeploymentTarget> {
-  const response = await client.rpc("target.get", input);
-
-  return parseTarget(response.data, input.workspaceId, input.targetId);
-}
-
-export async function createTarget(
-  client: Centrifuge,
-  input: CreateTargetInput,
-): Promise<DeploymentTarget> {
-  const response = await client.rpc("target.create", input);
-  const target = parseTarget(response.data, input.workspaceId, undefined, false);
-
-  if (target.provider !== input.provider) {
-    throw new Error("Unexpected deployment target provider.");
-  }
-
-  return target;
-}
-
-export async function updateTarget(
-  client: Centrifuge,
-  input: UpdateTargetInput,
-): Promise<DeploymentTarget> {
-  // Explicitly omit provider and other response-only fields.
-  const response = await client.rpc("target.update", {
-    workspaceId: input.workspaceId,
-    targetId: input.targetId,
-    name: input.name,
-    slug: input.slug,
-    description: input.description,
+  const result = await api.GET(collectionPath, {
+    params: { path: { workspaceId }, query: { archived } },
   });
 
-  return parseTarget(response.data, input.workspaceId, input.targetId, false);
+  return unwrap(result).targets;
 }
 
-async function changeTargetLifecycle(
-  client: Centrifuge,
-  input: TargetLifecycleInput,
-  archived: boolean,
-): Promise<DeploymentTarget> {
-  const response = await client.rpc(archived ? "target.archive" : "target.restore", {
-    workspaceId: input.workspaceId,
-    targetId: input.targetId,
+export async function getTarget(input: TargetLifecycleInput): Promise<DeploymentTarget> {
+  return unwrap(await api.GET(itemPath, { params: { path: input } }));
+}
+
+export async function createTarget({
+  workspaceId,
+  name,
+  slug,
+  description,
+  provider,
+}: CreateTargetInput): Promise<DeploymentTarget> {
+  const result = await api.POST(collectionPath, {
+    params: { path: { workspaceId } },
+    body: { name, slug, description, provider },
   });
 
-  return parseTarget(response.data, input.workspaceId, input.targetId, archived);
+  return unwrap(result);
 }
 
-export function archiveTarget(
-  client: Centrifuge,
-  input: TargetLifecycleInput,
-): Promise<DeploymentTarget> {
-  return changeTargetLifecycle(client, input, true);
+export async function updateTarget({
+  workspaceId,
+  targetId,
+  name,
+  slug,
+  description,
+}: UpdateTargetInput): Promise<DeploymentTarget> {
+  const result = await api.PUT(itemPath, {
+    params: { path: { workspaceId, targetId } },
+    body: { name, slug, description },
+  });
+
+  return unwrap(result);
 }
 
-export function restoreTarget(
-  client: Centrifuge,
-  input: TargetLifecycleInput,
-): Promise<DeploymentTarget> {
-  return changeTargetLifecycle(client, input, false);
+export async function archiveTarget({
+  workspaceId,
+  targetId,
+}: TargetLifecycleInput): Promise<DeploymentTarget> {
+  const result = await api.POST(`${itemPath}/archive`, {
+    params: { path: { workspaceId, targetId } },
+  });
+
+  return unwrap(result);
+}
+
+export async function restoreTarget({
+  workspaceId,
+  targetId,
+}: TargetLifecycleInput): Promise<DeploymentTarget> {
+  const result = await api.POST(`${itemPath}/restore`, {
+    params: { path: { workspaceId, targetId } },
+  });
+
+  return unwrap(result);
 }

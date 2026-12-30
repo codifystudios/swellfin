@@ -1,17 +1,7 @@
-import type { Centrifuge } from "centrifuge";
+import { api, ApiError, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 
-export type Environment = {
-  id: string;
-  workspaceId: string;
-  projectId: string;
-  deploymentTargetId: string | null;
-  name: string;
-  slug: string;
-  description: string;
-  createdAt: string;
-  updatedAt: string;
-  archivedAt: string | null;
-};
+export type Environment = components["schemas"]["EnvironmentsSummary"];
 
 export type EnvironmentScope = {
   workspaceId: string;
@@ -41,52 +31,6 @@ export type DeleteEnvironmentInput = EnvironmentLifecycleInput & {
 };
 
 export type DeleteEnvironmentResult = EnvironmentLifecycleInput;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isEnvironment(value: unknown): value is Environment {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.workspaceId === "string" &&
-    typeof value.projectId === "string" &&
-    (value.deploymentTargetId === null || typeof value.deploymentTargetId === "string") &&
-    typeof value.name === "string" &&
-    typeof value.slug === "string" &&
-    typeof value.description === "string" &&
-    typeof value.createdAt === "string" &&
-    typeof value.updatedAt === "string" &&
-    (value.archivedAt === null ||
-      (typeof value.archivedAt === "string" && !Number.isNaN(Date.parse(value.archivedAt))))
-  );
-}
-
-function parseEnvironment(
-  value: unknown,
-  scope: EnvironmentScope,
-  environmentId?: string,
-  archived?: boolean,
-): Environment {
-  if (
-    !isEnvironment(value) ||
-    value.workspaceId !== scope.workspaceId ||
-    value.projectId !== scope.projectId
-  ) {
-    throw new Error("Invalid environment response.");
-  }
-
-  if (environmentId !== undefined && value.id !== environmentId) {
-    throw new Error("Unexpected environment identifier.");
-  }
-
-  if (archived !== undefined && (value.archivedAt !== null) !== archived) {
-    throw new Error("Unexpected environment archival state.");
-  }
-
-  return value;
-}
 
 export function environmentQueryKey(userId: string | undefined, workspaceId: string | undefined) {
   return ["swellfin", "environments", userId, workspaceId] as const;
@@ -126,172 +70,138 @@ export function environmentDetailQueryKey(
   ] as const;
 }
 
-export function getEnvironmentErrorCode(error: unknown): number | undefined {
-  if (isRecord(error) && typeof error.code === "number") {
-    return error.code;
-  }
-
-  return undefined;
+export function getEnvironmentErrorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.code : undefined;
 }
 
+const finalCodes = new Set([
+  "unauthenticated",
+  "permission_denied",
+  "invalid_request",
+  "environment_not_found",
+]);
+
+// Asking again would get the same answer.
+export function isFinalEnvironmentError(error: unknown): boolean {
+  return finalCodes.has(getEnvironmentErrorCode(error) ?? "");
+}
+
+const collectionPath = "/api/v1/workspaces/{workspaceId}/projects/{projectId}/environments";
+const itemPath =
+  "/api/v1/workspaces/{workspaceId}/projects/{projectId}/environments/{environmentId}";
+
 export async function listEnvironments(
-  client: Centrifuge,
   workspaceId: string,
   projectId: string,
   archived = false,
 ): Promise<Environment[]> {
-  const scope = {
-    workspaceId,
-    projectId,
-  };
-
-  const response = await client.rpc("environment.list", {
-    ...scope,
-    archived,
+  const result = await api.GET(collectionPath, {
+    params: { path: { workspaceId, projectId }, query: { archived } },
   });
 
-  const data: unknown = response.data;
-
-  if (!isRecord(data) || !Array.isArray(data.environments)) {
-    throw new Error("Invalid environments response.");
-  }
-
-  const records: unknown[] = data.environments;
-
-  return records.map((record) => parseEnvironment(record, scope, undefined, archived));
+  return unwrap(result).environments;
 }
 
 export async function getEnvironment(
-  client: Centrifuge,
   workspaceId: string,
   projectId: string,
   environmentId: string,
 ): Promise<Environment> {
-  const scope = {
-    workspaceId,
-    projectId,
-  };
+  return unwrap(
+    await api.GET(itemPath, { params: { path: { workspaceId, projectId, environmentId } } }),
+  );
+}
 
-  const response = await client.rpc("environment.get", {
-    ...scope,
-    environmentId,
+export async function createEnvironment({
+  workspaceId,
+  projectId,
+  name,
+  slug,
+  description,
+}: CreateEnvironmentInput): Promise<Environment> {
+  const result = await api.POST(collectionPath, {
+    params: { path: { workspaceId, projectId } },
+    body: { name, slug, description },
   });
 
-  return parseEnvironment(response.data, scope, environmentId);
+  return unwrap(result);
 }
 
-export async function createEnvironment(
-  client: Centrifuge,
-  input: CreateEnvironmentInput,
-): Promise<Environment> {
-  const response = await client.rpc("environment.create", input);
-
-  return parseEnvironment(response.data, input, undefined, false);
-}
-
-export async function updateEnvironment(
-  client: Centrifuge,
-  input: UpdateEnvironmentInput,
-): Promise<Environment> {
-  const response = await client.rpc("environment.update", input);
-
-  return parseEnvironment(response.data, input, input.environmentId, false);
-}
-
-async function changeEnvironmentLifecycle(
-  client: Centrifuge,
-  input: EnvironmentLifecycleInput,
-  archived: boolean,
-): Promise<Environment> {
-  const method = archived ? "environment.archive" : "environment.restore";
-
-  const response = await client.rpc(method, {
-    workspaceId: input.workspaceId,
-    projectId: input.projectId,
-    environmentId: input.environmentId,
+export async function updateEnvironment({
+  workspaceId,
+  projectId,
+  environmentId,
+  name,
+  slug,
+  description,
+}: UpdateEnvironmentInput): Promise<Environment> {
+  const result = await api.PUT(itemPath, {
+    params: { path: { workspaceId, projectId, environmentId } },
+    body: { name, slug, description },
   });
 
-  return parseEnvironment(response.data, input, input.environmentId, archived);
+  return unwrap(result);
 }
 
-export function archiveEnvironment(
-  client: Centrifuge,
-  input: EnvironmentLifecycleInput,
-): Promise<Environment> {
-  return changeEnvironmentLifecycle(client, input, true);
-}
-
-export function restoreEnvironment(
-  client: Centrifuge,
-  input: EnvironmentLifecycleInput,
-): Promise<Environment> {
-  return changeEnvironmentLifecycle(client, input, false);
-}
-
-export async function deleteEnvironment(
-  client: Centrifuge,
-  input: DeleteEnvironmentInput,
-): Promise<DeleteEnvironmentResult> {
-  const response = await client.rpc("environment.delete", {
-    workspaceId: input.workspaceId,
-    projectId: input.projectId,
-    environmentId: input.environmentId,
-    confirmationSlug: input.confirmationSlug,
+export async function archiveEnvironment({
+  workspaceId,
+  projectId,
+  environmentId,
+}: EnvironmentLifecycleInput): Promise<Environment> {
+  const result = await api.POST(`${itemPath}/archive`, {
+    params: { path: { workspaceId, projectId, environmentId } },
   });
 
-  const data: unknown = response.data;
-
-  if (
-    !isRecord(data) ||
-    data.workspaceId !== input.workspaceId ||
-    data.projectId !== input.projectId ||
-    data.environmentId !== input.environmentId
-  ) {
-    throw new Error("Invalid environment deletion response.");
-  }
-
-  return {
-    workspaceId: input.workspaceId,
-    projectId: input.projectId,
-    environmentId: input.environmentId,
-  };
+  return unwrap(result);
 }
 
-export async function bindEnvironmentTarget(
-  client: Centrifuge,
-  input: BindEnvironmentTargetInput,
-): Promise<Environment> {
-  const response = await client.rpc("environment.bindTarget", {
-    workspaceId: input.workspaceId,
-    projectId: input.projectId,
-    environmentId: input.environmentId,
-    targetId: input.targetId,
+export async function restoreEnvironment({
+  workspaceId,
+  projectId,
+  environmentId,
+}: EnvironmentLifecycleInput): Promise<Environment> {
+  const result = await api.POST(`${itemPath}/restore`, {
+    params: { path: { workspaceId, projectId, environmentId } },
   });
 
-  const result = parseEnvironment(response.data, input, input.environmentId, false);
-
-  if (result.deploymentTargetId !== input.targetId) {
-    throw new Error("Unexpected environment target assignment.");
-  }
-
-  return result;
+  return unwrap(result);
 }
 
-export async function unbindEnvironmentTarget(
-  client: Centrifuge,
-  input: EnvironmentLifecycleInput,
-): Promise<Environment> {
-  const response = await client.rpc("environment.unbindTarget", {
-    workspaceId: input.workspaceId,
-    projectId: input.projectId,
-    environmentId: input.environmentId,
+export async function deleteEnvironment({
+  workspaceId,
+  projectId,
+  environmentId,
+  confirmationSlug,
+}: DeleteEnvironmentInput): Promise<DeleteEnvironmentResult> {
+  const result = await api.DELETE(itemPath, {
+    params: { path: { workspaceId, projectId, environmentId }, query: { confirmationSlug } },
   });
 
-  const result = parseEnvironment(response.data, input, input.environmentId, false);
+  return unwrap(result);
+}
 
-  if (result.deploymentTargetId !== null) {
-    throw new Error("Unexpected environment target assignment.");
-  }
+export async function bindEnvironmentTarget({
+  workspaceId,
+  projectId,
+  environmentId,
+  targetId,
+}: BindEnvironmentTargetInput): Promise<Environment> {
+  const result = await api.PUT(`${itemPath}/target`, {
+    params: { path: { workspaceId, projectId, environmentId } },
+    body: { targetId },
+  });
 
-  return result;
+  return unwrap(result);
+}
+
+export async function unbindEnvironmentTarget({
+  workspaceId,
+  projectId,
+  environmentId,
+}: EnvironmentLifecycleInput): Promise<Environment> {
+  const result = await api.DELETE(`${itemPath}/target`, {
+    params: { path: { workspaceId, projectId, environmentId } },
+  });
+
+  return unwrap(result);
 }

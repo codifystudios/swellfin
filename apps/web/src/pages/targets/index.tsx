@@ -65,9 +65,9 @@ const successMessages = {
 
 function listErrorMessage(error: unknown): string {
   switch (getTargetErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid. Please sign in again.";
-    case 103:
+    case "permission_denied":
       return "You do not have permission to access these deployment targets.";
     default:
       return "Deployment targets could not be loaded.";
@@ -96,7 +96,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
 
   const query = useQuery({
     queryKey: targetListQueryKey(userId, workspaceId, archived),
-    queryFn: () => listTargets(client, workspaceId, archived),
+    queryFn: () => listTargets(workspaceId, archived),
     enabled: connected,
     staleTime: 0,
     gcTime: 0,
@@ -105,7 +105,7 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
 
   const providers = useQuery({
     queryKey: targetProvidersQueryKey(userId, workspaceId),
-    queryFn: () => listTargetProviders(client, workspaceId),
+    queryFn: () => listTargetProviders(workspaceId),
     enabled: connected && canManage && dialog?.kind === "create",
     staleTime: 0,
     gcTime: 0,
@@ -120,13 +120,13 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
 
       switch (input.action) {
         case "create":
-          return createTarget(client, {
+          return createTarget({
             workspaceId,
             ...input.values,
           });
 
         case "update":
-          return updateTarget(client, {
+          return updateTarget({
             workspaceId,
             targetId: input.targetId,
             name: input.values.name,
@@ -135,10 +135,10 @@ function TargetScreen({ userId, workspaceId, workspaceName, canManage }: TargetS
           });
 
         case "archive":
-          return archiveTarget(client, { workspaceId, targetId: input.targetId });
+          return archiveTarget({ workspaceId, targetId: input.targetId });
 
         case "restore":
-          return restoreTarget(client, { workspaceId, targetId: input.targetId });
+          return restoreTarget({ workspaceId, targetId: input.targetId });
       }
 
       throw new Error("Unsupported target operation.");

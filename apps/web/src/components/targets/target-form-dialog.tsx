@@ -62,19 +62,19 @@ function generateSlug(name: string): string {
 
 function getErrorMessage(error: unknown): string {
   switch (getTargetErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to manage this target.";
 
-    case 107:
+    case "invalid_request":
       return "Please check your target details.";
 
-    case 404:
+    case "target_not_found":
       return "The deployment target could not be found.";
 
-    case 409:
+    case "target_conflict":
       return "The slug is already in use or the deployment target is archived. Refresh before retrying.";
 
     default:
