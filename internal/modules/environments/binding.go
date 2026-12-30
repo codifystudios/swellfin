@@ -94,7 +94,7 @@ func (s *Service) setTarget(
 
 			if targetID != nil {
 				err := targets.LockForBinding(
-					ctx, txClient, workspaceID, *targetID,
+					ctx, tx.Session, workspaceID, *targetID,
 				)
 				if errors.Is(err, targets.ErrNotFound) {
 					// Use a single generic not-found response for absent

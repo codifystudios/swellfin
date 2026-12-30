@@ -2,18 +2,20 @@ package servicetokens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -33,8 +35,6 @@ func issue(
 	workspaceID uuid.UUID,
 	input CreateInput,
 ) (Created, error) {
-	client := db.Ent
-
 	name := strings.TrimSpace(input.Name)
 	role := model.Role(input.Role)
 
@@ -53,19 +53,20 @@ func issue(
 	token, digest := security.GenerateServiceToken()
 	now := time.Now()
 
-	create := client.ServiceToken.Create().
-		SetWorkspaceID(workspaceID).
-		SetName(name).
-		SetRole(role).
-		SetTokenHash(digest[:]).
-		SetCreatedAt(now).
-		SetExpiresAt(now.Add(time.Duration(days) * 24 * time.Hour))
+	record := model.ServiceToken{
+		ID:          uuid.New(),
+		WorkspaceID: workspaceID,
+		Name:        name,
+		Role:        role,
+		TokenHash:   digest[:],
+		CreatedAt:   now,
+		ExpiresAt:   now.Add(time.Duration(days) * 24 * time.Hour),
+	}
 	if caller.Valid() {
-		create.SetCreatedBy(caller.ID)
+		record.CreatedBy = &caller.ID
 	}
 
-	record, err := create.Save(ctx)
-	if err != nil {
+	if err := db.ORM.WithContext(ctx).Create(&record).Error; err != nil {
 		return Created{}, fmt.Errorf("create service token: %w", err)
 	}
 
@@ -82,13 +83,14 @@ func revoke(
 	workspaceID uuid.UUID,
 	tokenID uuid.UUID,
 ) (Summary, bool, error) {
-	client := db.Ent
+	orm := db.ORM.WithContext(ctx)
 
-	record, err := client.ServiceToken.Query().
-		Where(servicetoken.IDEQ(tokenID), servicetoken.WorkspaceIDEQ(workspaceID)).
-		ForUpdate().
-		Only(ctx)
-	if ent.IsNotFound(err) {
+	var record model.ServiceToken
+
+	err := orm.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("id = ? AND workspace_id = ?", tokenID, workspaceID).
+		Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Summary{}, false, ErrNotFound
 	}
 
@@ -105,20 +107,27 @@ func revoke(
 		now = record.CreatedAt
 	}
 
-	record, err = record.Update().SetRevokedAt(now).Save(ctx)
-	if err != nil {
-		return Summary{}, false, fmt.Errorf("revoke service token: %w", err)
+	// RETURNING reads the time back as the database stores it.
+	update := orm.Model(&record).Clauses(clause.Returning{}).Updates(map[string]any{"revoked_at": now})
+	if update.Error != nil {
+		return Summary{}, false, fmt.Errorf("revoke service token: %w", update.Error)
+	}
+
+	if update.RowsAffected == 0 {
+		return Summary{}, false, errors.New("revoke service token: no row changed")
 	}
 
 	return toSummary(record), true,
 		recordAudit(ctx, db, caller, workspaceID, record.ID, audit.ActionServiceTokenRevoked)
 }
 
-func list(ctx context.Context, client *ent.Client, workspaceID uuid.UUID) ([]Summary, error) {
-	records, err := client.ServiceToken.Query().
-		Where(servicetoken.WorkspaceIDEQ(workspaceID)).
-		Order(ent.Desc(servicetoken.FieldCreatedAt)).
-		All(ctx)
+func list(ctx context.Context, db database.Session, workspaceID uuid.UUID) ([]Summary, error) {
+	var records []model.ServiceToken
+
+	err := db.ORM.WithContext(ctx).
+		Where("workspace_id = ?", workspaceID).
+		Order("created_at DESC").
+		Find(&records).Error
 	if err != nil {
 		return nil, fmt.Errorf("query service tokens: %w", err)
 	}
@@ -131,7 +140,7 @@ func list(ctx context.Context, client *ent.Client, workspaceID uuid.UUID) ([]Sum
 	return result, nil
 }
 
-func toSummary(record *ent.ServiceToken) Summary {
+func toSummary(record model.ServiceToken) Summary {
 	var createdBy *string
 
 	if record.CreatedBy != nil {

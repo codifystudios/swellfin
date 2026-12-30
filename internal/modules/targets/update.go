@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -30,10 +31,10 @@ func (s *Service) Update(
 		caller,
 		workspaceID,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findTarget(
-				ctx, txClient, workspaceID, targetID, true,
+				ctx, orm, workspaceID, targetID, true,
 			)
 			if err != nil {
 				return err
@@ -57,23 +58,23 @@ func (s *Service) Update(
 				return nil
 			}
 
-			updated, err := txClient.DeploymentTarget.
-				UpdateOne(record).
-				SetName(validated.Name).
-				SetSlug(validated.Slug).
-				SetDescription(validated.Description).
-				Save(ctx)
+			// RETURNING reads the times back as the database stores them.
+			update := orm.Model(&record).Clauses(clause.Returning{}).Updates(map[string]any{
+				"name":        validated.Name,
+				"slug":        validated.Slug,
+				"description": validated.Description,
+			})
 
-			if database.IsConstraintError(err) {
+			if database.IsConstraintError(update.Error) {
 				return fmt.Errorf("%w: database constraint violated", ErrConflict)
 			}
 
-			if ent.IsNotFound(err) {
-				return ErrNotFound
+			if update.Error != nil {
+				return fmt.Errorf("update deployment target: %w", update.Error)
 			}
 
-			if err != nil {
-				return fmt.Errorf("update deployment target: %w", err)
+			if update.RowsAffected == 0 {
+				return ErrNotFound
 			}
 
 			if err := recordAudit(
@@ -88,7 +89,7 @@ func (s *Service) Update(
 			}
 
 			result = UpdateResult{
-				Target:  toSummary(updated),
+				Target:  toSummary(record),
 				Changed: true,
 			}
 

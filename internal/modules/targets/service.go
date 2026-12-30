@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -64,20 +65,16 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.store.Client.DeploymentTarget.
-		Query().
-		Where(deploymenttarget.WorkspaceIDEQ(workspaceID))
+	query := s.store.Session().ORM.WithContext(ctx).Where("workspace_id = ?", workspaceID)
 
 	if archived {
-		query.Where(deploymenttarget.ArchivedAtNotNil())
+		query = query.Where("archived_at IS NOT NULL")
 	} else {
-		query.Where(deploymenttarget.ArchivedAtIsNil())
+		query = query.Where("archived_at IS NULL")
 	}
 
-	records, err := query.
-		Order(deploymenttarget.BySlug()).
-		All(ctx)
-	if err != nil {
+	var records []model.DeploymentTarget
+	if err := query.Order("slug").Find(&records).Error; err != nil {
 		return nil, fmt.Errorf("query deployment targets: %w", err)
 	}
 
@@ -104,7 +101,7 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := findTarget(ctx, s.store.Client, workspaceID, targetID, false)
+	record, err := findTarget(ctx, s.store.Session().ORM.WithContext(ctx), workspaceID, targetID, false)
 	if err != nil {
 		return Summary{}, err
 	}
@@ -125,21 +122,21 @@ func (s *Service) Create(
 		caller,
 		workspaceID,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
-
 			validated, err := validateCreateInput(input)
 			if err != nil {
 				return err
 			}
 
-			record, err := txClient.DeploymentTarget.
-				Create().
-				SetWorkspaceID(workspaceID).
-				SetName(validated.Name).
-				SetSlug(validated.Slug).
-				SetDescription(validated.Description).
-				SetProvider(model.Provider(validated.Provider)).
-				Save(ctx)
+			record := model.DeploymentTarget{
+				ID:          uuid.New(),
+				WorkspaceID: workspaceID,
+				Name:        validated.Name,
+				Slug:        validated.Slug,
+				Description: validated.Description,
+				Provider:    model.Provider(validated.Provider),
+			}
+
+			err = tx.ORM.WithContext(ctx).Create(&record).Error
 			if database.IsConstraintError(err) {
 				return fmt.Errorf("%w: database constraint violated", ErrConflict)
 			}
@@ -220,30 +217,27 @@ func (s *Service) withMutation(
 
 func findTarget(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 	lock bool,
-) (*ent.DeploymentTarget, error) {
-	query := client.DeploymentTarget.
-		Query().
-		Where(
-			deploymenttarget.IDEQ(targetID),
-			deploymenttarget.WorkspaceIDEQ(workspaceID),
-		)
+) (model.DeploymentTarget, error) {
+	query := db.WithContext(ctx).Where("id = ? AND workspace_id = ?", targetID, workspaceID)
 
 	if lock {
-		query = query.ForUpdate()
+		query = query.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
 	}
 
-	record, err := query.Only(ctx)
+	var record model.DeploymentTarget
 
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+	err := query.Take(&record).Error
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.DeploymentTarget{}, ErrNotFound
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("query deployment target: %w", err)
+		return model.DeploymentTarget{}, fmt.Errorf("query deployment target: %w", err)
 	}
 
 	return record, nil
@@ -290,7 +284,7 @@ func logMutation(
 	)
 }
 
-func toSummary(record *ent.DeploymentTarget) Summary {
+func toSummary(record model.DeploymentTarget) Summary {
 	return Summary{
 		ID:          record.ID.String(),
 		WorkspaceID: record.WorkspaceID.String(),
