@@ -1,6 +1,6 @@
-import { useGetIdentity } from "@refinedev/core";
+import { useGetIdentity, useOnError } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMatch, useNavigate, useSearchParams } from "react-router";
 
 import { useLiveEvents } from "@/hooks/use-live-events";
@@ -67,6 +67,16 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
     refetchInterval: ({ state }) =>
       state.status === "error" && !isUnauthenticated(state.error) ? errorRetry : false,
   });
+
+  // A session that ends while the dashboard is open leads to the login.
+  const { mutate: handleAuthError } = useOnError();
+  const sessionEnded = isUnauthenticated(query.error);
+
+  useEffect(() => {
+    if (sessionEnded) {
+      handleAuthError({ statusCode: 401 });
+    }
+  }, [sessionEnded, handleAuthError]);
 
   let status: WorkspaceStatus = "ready";
 
