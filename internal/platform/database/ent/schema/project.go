@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	entschema "entgo.io/ent/schema"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
@@ -75,5 +77,18 @@ func (Project) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("workspace_id", "slug").
 			Unique(),
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (Project) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"project_name_length":        nameLength,
+				"project_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+				"project_description_length": "char_length(description) <= 1000",
+			},
+		},
 	}
 }

@@ -1,6 +1,11 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // OperationStatus is the lifecycle of a durable operation.
 type OperationStatus string
@@ -25,3 +30,30 @@ func (OperationStatus) Values() []string {
 func (v OperationStatus) Valid() bool {
 	return slices.Contains(v.Values(), string(v))
 }
+
+// Operation is a durable background operation.
+type Operation struct {
+	ID                uuid.UUID  `gorm:"primaryKey;<-:create"`
+	WorkspaceID       uuid.UUID  `gorm:"<-:create"`
+	RequestedBy       *uuid.UUID `gorm:"<-:create"`
+	Kind              string     `gorm:"<-:create"`
+	IdempotencyKey    string     `gorm:"<-:create" json:"-"`
+	Status            OperationStatus
+	RiverJobID        int64
+	AttemptCount      int
+	MaxAttempts       int `gorm:"<-:create"`
+	TimeoutSeconds    int `gorm:"<-:create"`
+	RunToken          *uuid.UUID
+	ErrorCode         string
+	CreatedAt         time.Time `gorm:"<-:create"`
+	UpdatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	CancelRequestedAt *time.Time
+}
+
+// TableName names the table.
+func (Operation) TableName() string { return "operations" }
+
+// String keeps the idempotency key out of logs.
+func (o Operation) String() string { return "Operation(" + o.ID.String() + ")" }

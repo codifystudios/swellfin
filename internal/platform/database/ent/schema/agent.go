@@ -102,6 +102,7 @@ func (Agent) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{
 		&entsql.Annotation{
 			Checks: map[string]string{
+				"agent_version_length": "char_length(agent_version) <= 64",
 				"agent_protocol_version_range": `
 					protocol_version IS NULL OR
 					protocol_version BETWEEN 1 AND 65535

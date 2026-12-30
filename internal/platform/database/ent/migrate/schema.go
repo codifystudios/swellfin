@@ -668,6 +668,7 @@ func init() {
 		"agent_protocol_version_range": "\n\t\t\t\t\tprotocol_version IS NULL OR\n\t\t\t\t\tprotocol_version BETWEEN 1 AND 65535\n\t\t\t\t",
 		"agent_revoked_session":        "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\tsession_id IS NULL\n\t\t\t\t",
 		"agent_session_consistency":    "\n\t\t\t\t\t(\n\t\t\t\t\t\tsession_id IS NULL AND\n\t\t\t\t\t\tprotocol_version IS NULL AND\n\t\t\t\t\t\tsession_started_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tsession_id IS NOT NULL AND\n\t\t\t\t\t\tprotocol_version IS NOT NULL AND\n\t\t\t\t\t\tsession_started_at IS NOT NULL AND\n\t\t\t\t\t\tlast_seen_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_version_length":         "char_length(agent_version) <= 64",
 	}
 	AgentCommandsTable.ForeignKeys[0].RefTable = AgentsTable
 	AgentCommandsTable.Annotation = &entsql.Annotation{
@@ -677,6 +678,7 @@ func init() {
 		"agent_command_attempt_bounds":       "\n                    max_attempts BETWEEN 1 AND 5\n                    AND attempt_count BETWEEN 0 AND max_attempts\n                ",
 		"agent_command_delivery_consistency": "\n                    (\n                        attempt_count = 0\n                        AND delivery_id IS NULL\n                        AND delivery_session_id IS NULL\n                        AND lease_expires_at IS NULL\n                    )\n                    OR\n                    (\n                        attempt_count > 0\n                        AND delivery_id IS NOT NULL\n                        AND delivery_session_id IS NOT NULL\n                        AND lease_expires_at IS NOT NULL\n                    )\n                ",
 		"agent_command_delivery_state":       "\n                    (\n                        state = 'queued'\n                        AND attempt_count = 0\n                    )\n                    OR\n                    (\n                        state IN ('leased', 'succeeded', 'failed')\n                        AND attempt_count > 0\n                    )\n                    OR\n                    state IN ('expired', 'canceled')\n                ",
+		"agent_command_error_code_length":    "char_length(error_code) <= 64",
 		"agent_command_error_consistency":    "\n                    (\n                        state IN ('queued', 'leased', 'succeeded')\n                        AND error_code = ''\n                    )\n                    OR\n                    (\n                        state = 'failed'\n                        AND error_code IN (\n                            'execution_failed',\n                            'unsupported_command',\n                            'command_expired',\n                            'delivery_exhausted'\n                        )\n                    )\n                    OR\n                    (\n                        state = 'expired'\n                        AND error_code = 'command_expired'\n                    )\n                    OR\n                    (\n                        state = 'canceled'\n                        AND error_code = 'agent_revoked'\n                    )\n                ",
 		"agent_command_expiration":           "\n                    expires_at > created_at\n                    AND expires_at <= created_at + INTERVAL '15 minutes'\n                ",
 		"agent_command_finished_at":          "\n                    (\n                        state IN (\n                            'succeeded',\n                            'failed',\n                            'expired',\n                            'canceled'\n                        )\n                        AND finished_at IS NOT NULL\n                        AND finished_at >= created_at\n                    )\n                    OR\n                    (\n                        state IN ('queued', 'leased')\n                        AND finished_at IS NULL\n                    )\n                ",
@@ -703,19 +705,48 @@ func init() {
 		"agent_enrollment_token_revoked_at":     "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\trevoked_at >= created_at\n\t\t\t\t",
 		"agent_enrollment_token_terminal_state": "\n\t\t\t\t\tconsumed_at IS NULL OR\n\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t",
 	}
+	AuditEventsTable.Annotation = &entsql.Annotation{}
+	AuditEventsTable.Annotation.Checks = map[string]string{
+		"audit_event_action_length":        "char_length(action) BETWEEN 1 AND 120",
+		"audit_event_actor_type_valid":     "actor_type IN ('user', 'system', 'service')",
+		"audit_event_outcome_valid":        "outcome IN ('success', 'denied', 'failure')",
+		"audit_event_resource_type_length": "char_length(resource_type) BETWEEN 1 AND 64",
+	}
 	DeploymentTargetsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	DeploymentTargetsTable.Annotation = &entsql.Annotation{}
+	DeploymentTargetsTable.Annotation.Checks = map[string]string{
+		"deployment_target_description_length": "char_length(description) <= 1000",
+		"deployment_target_name_length":        "char_length(name) BETWEEN 1 AND 120",
+		"deployment_target_provider_valid":     "provider IN ('docker', 'podman')",
+		"deployment_target_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+	}
 	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
 	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable
+	EnvironmentsTable.Annotation = &entsql.Annotation{}
+	EnvironmentsTable.Annotation.Checks = map[string]string{
+		"environment_description_length": "char_length(description) <= 1000",
+		"environment_name_length":        "char_length(name) BETWEEN 1 AND 120",
+		"environment_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+	}
 	OperationsTable.ForeignKeys[0].RefTable = WorkspacesTable
 	OperationsTable.Annotation = &entsql.Annotation{}
 	OperationsTable.Annotation.Checks = map[string]string{
 		"operation_attempt_bounds":          "\n\t\t\t\tmax_attempts BETWEEN 1 AND 10\n\t\t\t\tAND attempt_count BETWEEN 0 AND max_attempts\n\t\t\t",
+		"operation_error_code_length":       "char_length(error_code) <= 80",
 		"operation_finished_at_consistency": "\n\t\t\t\t(\n\t\t\t\t\tstatus IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NOT NULL\n\t\t\t\t)\n\t\t\t\tOR\n\t\t\t\t(\n\t\t\t\t\tstatus NOT IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NULL\n\t\t\t\t)\n\t\t\t",
+		"operation_idempotency_key_length":  "char_length(idempotency_key) BETWEEN 1 AND 128",
 		"operation_job_id_positive":         "\n\t\t\t\triver_job_id > 0\n\t\t\t",
+		"operation_kind_length":             "char_length(kind) BETWEEN 1 AND 80",
 		"operation_status_valid":            "\n\t\t\t\tstatus IN (\n\t\t\t\t\t'queued',\n\t\t\t\t\t'running',\n\t\t\t\t\t'retrying',\n\t\t\t\t\t'cancel_requested',\n\t\t\t\t\t'succeeded',\n\t\t\t\t\t'failed',\n\t\t\t\t\t'canceled'\n\t\t\t\t)\n\t\t\t",
 		"operation_timeout_bounds":          "\n\t\t\t\ttimeout_seconds BETWEEN 1 AND 86400\n\t\t\t",
 	}
 	ProjectsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	ProjectsTable.Annotation = &entsql.Annotation{}
+	ProjectsTable.Annotation.Checks = map[string]string{
+		"project_description_length": "char_length(description) <= 1000",
+		"project_name_length":        "char_length(name) BETWEEN 1 AND 120",
+		"project_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+	}
 	SecretsTable.ForeignKeys[0].RefTable = EnvironmentsTable
 	SecretsTable.ForeignKeys[1].RefTable = ProjectsTable
 	SecretsTable.ForeignKeys[2].RefTable = WorkspacesTable
@@ -727,19 +758,39 @@ func init() {
 	SecretVersionsTable.ForeignKeys[0].RefTable = SecretsTable
 	SecretVersionsTable.Annotation = &entsql.Annotation{}
 	SecretVersionsTable.Annotation.Checks = map[string]string{
-		"secret_ciphertext_size":         "octet_length(ciphertext) BETWEEN 28 AND 65564",
-		"secret_format_version_positive": "format_version > 0",
-		"secret_key_version_range":       "key_version BETWEEN 1 AND 4294967295",
-		"secret_version_positive":        "version > 0",
-		"secret_wrapped_key_size":        "octet_length(wrapped_key) BETWEEN 1 AND 16384",
+		"secret_ciphertext_size":             "octet_length(ciphertext) BETWEEN 28 AND 65564",
+		"secret_format_version_positive":     "format_version > 0",
+		"secret_key_version_range":           "key_version BETWEEN 1 AND 4294967295",
+		"secret_version_algorithm_length":    "char_length(algorithm) BETWEEN 1 AND 64",
+		"secret_version_key_id_length":       "char_length(key_id) BETWEEN 1 AND 512",
+		"secret_version_key_provider_length": "char_length(key_provider) BETWEEN 1 AND 64",
+		"secret_version_positive":            "version > 0",
+		"secret_wrapped_key_size":            "octet_length(wrapped_key) BETWEEN 1 AND 16384",
 	}
 	ServiceTokensTable.ForeignKeys[0].RefTable = WorkspacesTable
 	ServiceTokensTable.Annotation = &entsql.Annotation{}
 	ServiceTokensTable.Annotation.Checks = map[string]string{
 		"service_token_expiration":  "\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= created_at + INTERVAL '8760 hours'\n\t\t\t\t",
 		"service_token_hash_length": "\n\t\t\t\t\toctet_length(token_hash) = 32\n\t\t\t\t",
+		"service_token_name_length": "char_length(name) BETWEEN 1 AND 120",
 		"service_token_revoked_at":  "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\trevoked_at >= created_at\n\t\t\t\t",
+		"service_token_role_valid":  "role IN ('owner', 'admin', 'member', 'viewer')",
+	}
+	UsersTable.Annotation = &entsql.Annotation{}
+	UsersTable.Annotation.Checks = map[string]string{
+		"user_display_name_length":   "char_length(display_name) BETWEEN 1 AND 120",
+		"user_email_length":          "char_length(email) BETWEEN 1 AND 254",
+		"user_password_hash_present": "password_hash <> ''",
+	}
+	WorkspacesTable.Annotation = &entsql.Annotation{}
+	WorkspacesTable.Annotation.Checks = map[string]string{
+		"workspace_name_length": "char_length(name) BETWEEN 1 AND 120",
+		"workspace_slug_length": "char_length(slug) BETWEEN 1 AND 63",
 	}
 	WorkspaceMembershipsTable.ForeignKeys[0].RefTable = UsersTable
 	WorkspaceMembershipsTable.ForeignKeys[1].RefTable = WorkspacesTable
+	WorkspaceMembershipsTable.Annotation = &entsql.Annotation{}
+	WorkspaceMembershipsTable.Annotation.Checks = map[string]string{
+		"workspace_membership_role_valid": "role IN ('owner', 'admin', 'member', 'viewer')",
+	}
 }

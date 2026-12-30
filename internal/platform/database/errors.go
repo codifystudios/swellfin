@@ -29,3 +29,13 @@ func IsConstraintError(err error) bool {
 		"23",
 	)
 }
+
+// IsUniqueViolation reports whether a row with the same key exists. Unlike
+// IsConstraintError it does not match a failed check or a missing reference.
+func IsUniqueViolation(err error) bool {
+	var state interface {
+		SQLState() string
+	}
+
+	return errors.As(err, &state) && state.SQLState() == "23505"
+}

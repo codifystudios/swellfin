@@ -140,6 +140,8 @@ func (ServiceToken) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{
 		&entsql.Annotation{
 			Checks: map[string]string{
+				"service_token_name_length": nameLength,
+				"service_token_role_valid":  "role IN ('owner', 'admin', 'member', 'viewer')",
 				"service_token_hash_length": `
 					octet_length(token_hash) = 32
 				`,
@@ -154,6 +156,17 @@ func (ServiceToken) Annotations() []entschema.Annotation {
 					revoked_at IS NULL OR
 					revoked_at >= created_at
 				`,
+			},
+		},
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (WorkspaceMembership) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"workspace_membership_role_valid": "role IN ('owner', 'admin', 'member', 'viewer')",
 			},
 		},
 	}

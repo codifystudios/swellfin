@@ -126,6 +126,7 @@ func (AgentCommand) Annotations() []entSchema.Annotation {
 			Table: "agent_commands",
 
 			Checks: map[string]string{
+				"agent_command_error_code_length": "char_length(error_code) <= 64",
 				"agent_command_kind_valid": `
                     kind IN ('noop')
                 `,

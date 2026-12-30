@@ -3,12 +3,17 @@ package schema
 import (
 	"time"
 
+	entschema "entgo.io/ent/schema"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
 )
+
+// nameLength bounds the names people choose. Lengths count characters.
+const nameLength = "char_length(name) BETWEEN 1 AND 120"
 
 type Workspace struct {
 	ent.Schema
@@ -62,5 +67,17 @@ func (Workspace) Edges() []ent.Edge {
 			Annotations(
 				entsql.OnDelete(entsql.Restrict),
 			),
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (Workspace) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"workspace_name_length": nameLength,
+				"workspace_slug_length": "char_length(slug) BETWEEN 1 AND 63",
+			},
+		},
 	}
 }
