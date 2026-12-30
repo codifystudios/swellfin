@@ -107,11 +107,8 @@ func validateEvent(event Event) error {
 	case ActionServiceTokenCreated,
 		ActionServiceTokenRevoked:
 
-		// Only users manage tokens.
-		if event.ActorType != auditevent.ActorTypeUser || !validWorkspaceResourceEvent(
-			event,
-			ResourceServiceToken,
-		) {
+		// Only users and the command line manage tokens.
+		if !validTokenEvent(event) {
 			return fmt.Errorf(
 				"%w: invalid service token event",
 				ErrInvalidEvent,
@@ -310,4 +307,16 @@ func validAgentEvent(event Event) bool {
 	default:
 		return false
 	}
+}
+
+// validTokenEvent accepts a user or, for the command line, the system.
+func validTokenEvent(event Event) bool {
+	user := event.ActorType == auditevent.ActorTypeUser && event.ActorID != uuid.Nil
+	operator := event.ActorType == auditevent.ActorTypeSystem && event.ActorID == uuid.Nil
+
+	return (user || operator) &&
+		event.WorkspaceID != uuid.Nil &&
+		event.ResourceType == ResourceServiceToken &&
+		event.ResourceID != uuid.Nil &&
+		event.Outcome == auditevent.OutcomeSuccess
 }

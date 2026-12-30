@@ -2,7 +2,7 @@
 
 A service token lets another service call the HTTP API without a browser session.
 
-## Issuing and Revoking
+## Managing Tokens over the API
 
 A workspace owner manages tokens with a login session under
 `/api/v1/workspaces/{workspaceId}/service-tokens`:
@@ -13,9 +13,29 @@ A workspace owner manages tokens with a login session under
 | `POST` | `…/service-tokens` | Create a token |
 | `DELETE` | `…/service-tokens/{tokenId}` | Revoke a token |
 
-The body of the `POST` takes `name`, `role` and optionally `expiresInDays`
-(90 by default, 365 at most). The response is the only place the token appears.
-Only its SHA-256 hash is stored.
+The body of the `POST` takes `name`, `role` (`admin`, `member` or `viewer`) and
+optionally `expiresInDays` (90 by default, 365 at most).
+
+## Managing Tokens on the Command Line
+
+Without a dashboard there is no login, so the CLI manages the tokens. It needs
+`SWELLFIN_DATABASE_URL` only.
+
+```sh
+swellfin token create --workspace default --name tidefly --role owner --token-file ./tidefly.token
+swellfin token list --workspace default
+swellfin token revoke --workspace default <token-id>
+```
+
+A new instance is set up without a user and without a terminal:
+
+```sh
+swellfin setup --headless --workspace Default --slug default \
+  --token-name tidefly --token-role owner --token-file ./tidefly.token
+```
+
+Without `--token-file` the token goes to standard output. A token file must not
+exist yet and is created with mode `0600`.
 
 ## Using a Token
 
@@ -23,17 +43,23 @@ Only its SHA-256 hash is stored.
 Authorization: Bearer sfst_v1_…
 ```
 
-With an `Authorization` header, a session cookie is ignored. Tokens work for the
-HTTP API only, not for `/ws` or `/api/auth`. Send them over TLS only.
+A token is shown once; only its SHA-256 hash is stored. With an `Authorization`
+header, a session cookie is ignored. Tokens work for the HTTP API only, not for
+`/ws` or `/api/auth`. Send them over TLS only.
 
 ## Rights
 
-A token belongs to one workspace and has the role `admin`, `member` or `viewer`,
-with the same rights as a user of that role. No token is an owner, so it cannot
-delete projects, environments or secrets, or manage tokens.
+A token belongs to one workspace and has one role, with the same rights as a
+user of that role.
+
+Only the command line issues `owner` tokens, which can also delete projects,
+environments and secrets. Whoever has shell and database access can do that
+anyway. Keep such a token as safe as an owner's password. No token can manage
+tokens over the API.
 
 Revocation and expiry take effect with the next request.
 
 ## Audit
 
 Events caused by a service have the actor type `service` and the ID of the token.
+Tokens made or revoked on the command line have the actor type `system`.

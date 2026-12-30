@@ -27,10 +27,11 @@ type CreateInput struct {
 
 // Summary is what can be read about a token. It never holds the token.
 type Summary struct {
-	ID        string     `json:"id"`
-	Name      string     `json:"name"`
-	Role      string     `json:"role"`
-	CreatedBy string     `json:"createdBy"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+	// CreatedBy is nil for a token made on the command line.
+	CreatedBy *string    `json:"createdBy"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
 	RevokedAt *time.Time `json:"revokedAt"`

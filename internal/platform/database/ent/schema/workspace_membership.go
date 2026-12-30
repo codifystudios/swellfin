@@ -89,7 +89,7 @@ func (ServiceToken) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("role").
-			Values("admin", "member", "viewer").
+			Values("owner", "admin", "member", "viewer").
 			Immutable(),
 
 		field.Bytes("token_hash").
@@ -97,6 +97,8 @@ func (ServiceToken) Fields() []ent.Field {
 			Immutable(),
 
 		field.UUID("created_by", uuid.UUID{}).
+			Optional().
+			Nillable().
 			Immutable(),
 
 		field.Time("created_at").

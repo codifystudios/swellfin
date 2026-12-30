@@ -58,12 +58,8 @@ func Setup(
 		return errors.New("invalid display name")
 	}
 
-	if workspaceName == "" || len(workspaceName) > 120 {
-		return errors.New("invalid workspace name")
-	}
-
-	if !slugPattern.MatchString(slug) {
-		return errors.New("invalid workspace slug")
+	if err := ValidateWorkspace(workspaceName, slug); err != nil {
+		return err
 	}
 
 	hash, err := security.HashPassword(input.Password)
@@ -144,6 +140,19 @@ func Setup(
 		"workspace_id", workspace.ID.String(),
 		"owner_id", account.ID.String(),
 	)
+
+	return nil
+}
+
+// ValidateWorkspace checks the name and slug of a new workspace.
+func ValidateWorkspace(name, slug string) error {
+	if name == "" || len(name) > 120 {
+		return errors.New("invalid workspace name")
+	}
+
+	if !slugPattern.MatchString(slug) {
+		return errors.New("invalid workspace slug")
+	}
 
 	return nil
 }
