@@ -6,12 +6,11 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -33,7 +32,6 @@ func NewService(
 	producer operationEnqueuer,
 ) (*Service, error) {
 	if store == nil ||
-		store.Client == nil ||
 		store.SQLDB() == nil {
 		return nil, ErrOperationFailed
 	}
@@ -68,14 +66,12 @@ func (s *Service) Get(
 		return Summary{}, sanitizeOperationError(err)
 	}
 
-	record, err := s.store.Client.Operation.
-		Query().
-		Where(
-			operation.IDEQ(operationID),
-			operation.WorkspaceIDEQ(workspaceID),
-		).
-		Only(ctx)
-	if ent.IsNotFound(err) {
+	var record model.Operation
+
+	err := s.store.Session().ORM.WithContext(ctx).
+		Where("id = ? AND workspace_id = ?", operationID, workspaceID).
+		Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Summary{}, ErrNotFound
 	}
 
@@ -93,25 +89,20 @@ func requireOperator(
 	workspaceID uuid.UUID,
 	lock bool,
 ) error {
-	client := db.Ent
-
 	if actorID == uuid.Nil || workspaceID == uuid.Nil {
 		return workspaces.ErrAccessDenied
 	}
 
-	query := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(actorID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		)
+	query := db.ORM.WithContext(ctx).Where("user_id = ? AND workspace_id = ?", actorID, workspaceID)
 
 	if lock {
-		query.ForUpdate()
+		query = query.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
 	}
 
-	membership, err := query.Only(ctx)
-	if ent.IsNotFound(err) {
+	var membership model.WorkspaceMembership
+
+	err := query.Take(&membership).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return workspaces.ErrAccessDenied
 	}
 
@@ -129,7 +120,28 @@ func requireOperator(
 	}
 }
 
-func toSummary(record *ent.Operation) Summary {
+// updateOperation changes the columns of a locked operation and returns it as
+// stored. It reads into a new value: a column set to NULL must not keep what was
+// loaded before.
+func updateOperation(db *gorm.DB, operationID uuid.UUID, columns map[string]any) (model.Operation, error) {
+	var updated model.Operation
+
+	update := db.Model(&updated).
+		Clauses(clause.Returning{}).
+		Where("id = ?", operationID).
+		Updates(columns)
+	if update.Error != nil {
+		return model.Operation{}, update.Error
+	}
+
+	if update.RowsAffected != 1 {
+		return model.Operation{}, ErrOperationFailed
+	}
+
+	return updated, nil
+}
+
+func toSummary(record model.Operation) Summary {
 	var requestedBy *string
 
 	if record.RequestedBy != nil {

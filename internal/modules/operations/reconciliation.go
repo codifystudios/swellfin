@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -157,16 +157,18 @@ func (s *Service) reconcileOperation(
 	var reconciledStatus Status
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		record, err := client.Operation.
-			Query().
-			Where(operation.IDEQ(operationID)).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
+		var record model.Operation
+
+		err := orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ?", operationID).
+			Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil
 		}
+
 		if err != nil {
 			return err
 		}
@@ -276,22 +278,22 @@ func (s *Service) reconcileOperation(
 
 		now := time.Now().UTC()
 
-		update := client.Operation.
-			UpdateOne(record).
-			SetStatus(model.OperationStatus(nextStatus)).
-			SetErrorCode(errorCode).
-			ClearRunToken()
+		columns := map[string]any{
+			"status":     model.OperationStatus(nextStatus),
+			"error_code": errorCode,
+			"run_token":  nil,
+		}
 
 		if nextStatus.IsTerminal() {
-			update.SetFinishedAt(now)
+			columns["finished_at"] = now
 		}
 
 		if nextStatus == StatusCanceled &&
 			record.CancelRequestedAt == nil {
-			update.SetCancelRequestedAt(now)
+			columns["cancel_requested_at"] = now
 		}
 
-		if _, err := update.Save(ctx); err != nil {
+		if _, err := updateOperation(orm, record.ID, columns); err != nil {
 			return err
 		}
 

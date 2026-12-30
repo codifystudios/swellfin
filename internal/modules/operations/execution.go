@@ -2,13 +2,14 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -54,14 +55,15 @@ func (s *Service) BeginExecution(
 	var execution Execution
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		record, err := client.Operation.
-			Query().
-			Where(operation.IDEQ(operationID)).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
+		var record model.Operation
+
+		err := orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ?", operationID).
+			Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -103,13 +105,12 @@ func (s *Service) BeginExecution(
 				return ErrStaleExecution
 			}
 
-			_, err := client.Operation.
-				UpdateOneID(record.ID).
-				SetStatus(model.OperationStatusCanceled).
-				SetFinishedAt(time.Now().UTC()).
-				ClearRunToken().
-				SetErrorCode("").
-				Save(ctx)
+			_, err := updateOperation(orm, record.ID, map[string]any{
+				"status":      model.OperationStatusCanceled,
+				"finished_at": time.Now().UTC(),
+				"run_token":   nil,
+				"error_code":  "",
+			})
 			if err != nil {
 				return err
 			}
@@ -137,18 +138,18 @@ func (s *Service) BeginExecution(
 
 		runToken := uuid.New()
 
-		builder := client.Operation.
-			UpdateOneID(record.ID).
-			SetStatus(model.OperationStatusRunning).
-			SetAttemptCount(attempt).
-			SetRunToken(runToken).
-			SetErrorCode("")
-
-		if record.StartedAt == nil {
-			builder.SetStartedAt(time.Now().UTC())
+		columns := map[string]any{
+			"status":        model.OperationStatusRunning,
+			"attempt_count": attempt,
+			"run_token":     runToken,
+			"error_code":    "",
 		}
 
-		if _, err := builder.Save(ctx); err != nil {
+		if record.StartedAt == nil {
+			columns["started_at"] = time.Now().UTC()
+		}
+
+		if _, err := updateOperation(orm, record.ID, columns); err != nil {
 			return err
 		}
 
@@ -193,14 +194,15 @@ func (s *Service) FinishExecution(
 	var result Status
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		record, err := client.Operation.
-			Query().
-			Where(operation.IDEQ(execution.OperationID)).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
+		var record model.Operation
+
+		err := orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ?", execution.OperationID).
+			Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -255,17 +257,17 @@ func (s *Service) FinishExecution(
 			}
 		}
 
-		builder := client.Operation.
-			UpdateOneID(record.ID).
-			SetStatus(model.OperationStatus(nextStatus)).
-			SetErrorCode(errorCode).
-			ClearRunToken()
-
-		if nextStatus.IsTerminal() {
-			builder.SetFinishedAt(time.Now().UTC())
+		columns := map[string]any{
+			"status":     model.OperationStatus(nextStatus),
+			"error_code": errorCode,
+			"run_token":  nil,
 		}
 
-		if _, err := builder.Save(ctx); err != nil {
+		if nextStatus.IsTerminal() {
+			columns["finished_at"] = time.Now().UTC()
+		}
+
+		if _, err := updateOperation(orm, record.ID, columns); err != nil {
 			return err
 		}
 
