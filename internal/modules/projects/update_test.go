@@ -13,11 +13,11 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestProjectUpdate(t *testing.T) {
@@ -37,10 +37,7 @@ func TestProjectUpdate(t *testing.T) {
 	)
 	defer cancel()
 
-	store, err := database.Open(ctx, databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store, faults := faultdb.Open(ctx, t, databaseURL)
 
 	t.Cleanup(func() {
 		if err := store.Close(); err != nil {
@@ -652,28 +649,13 @@ func TestProjectUpdate(t *testing.T) {
 
 		expectedErr := errors.New("audit persistence failed")
 
-		store.Client.AuditEvent.Use(
-			func(next ent.Mutator) ent.Mutator {
-				return ent.MutateFunc(
-					func(
-						ctx context.Context,
-						mutation ent.Mutation,
-					) (ent.Value, error) {
-						event, ok := mutation.(*ent.AuditEventMutation)
+		faults.FailAudit(func(row faultdb.AuditRow) error {
+			if row.WorkspaceID == fixture.workspaceID {
+				return expectedErr
+			}
 
-						if ok && event.Op() == ent.OpCreate {
-							id, exists := event.WorkspaceID()
-
-							if exists && id == fixture.workspaceID {
-								return nil, expectedErr
-							}
-						}
-
-						return next.Mutate(ctx, mutation)
-					},
-				)
-			},
-		)
+			return nil
+		})
 
 		result, err := fixture.service.Update(
 			ctx,

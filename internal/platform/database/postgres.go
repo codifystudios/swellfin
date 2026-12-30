@@ -23,6 +23,12 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 		return nil, err
 	}
 
+	return New(ctx, db)
+}
+
+// New wraps a pool of PostgreSQL connections. It closes the pool if the
+// database cannot be reached, and the store closes it later.
+func New(ctx context.Context, db *sql.DB) (*Store, error) {
 	db.SetMaxOpenConns(20)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(30 * time.Minute)

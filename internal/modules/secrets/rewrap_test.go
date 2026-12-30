@@ -2,7 +2,6 @@ package secrets
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -17,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestSecretKeyRewrap(t *testing.T) {
@@ -367,33 +367,13 @@ func TestSecretKeyRewrapProviderMigration(t *testing.T) {
 
 	failAudit := true
 
-	f.client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failAudit && row.Action == string(audit.ActionSecretKeyRewrapped) {
+			return errors.New("injected rewrap audit failure")
+		}
 
-					if ok &&
-						event.Op() == ent.OpCreate &&
-						failAudit {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(audit.ActionSecretKeyRewrapped) {
-							return nil, errors.New(
-								"injected rewrap audit failure",
-							)
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("rolling back provider migration when audit fails")
 

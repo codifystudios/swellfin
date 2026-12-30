@@ -11,12 +11,12 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestSecretServiceLifecycle(t *testing.T) {
@@ -319,33 +319,13 @@ func TestSecretServiceTransactionRollback(t *testing.T) {
 
 	var failAction audit.Action
 
-	f.client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failAction != "" && row.Action == string(failAction) {
+			return errors.New("private injected audit failure")
+		}
 
-					if ok &&
-						event.Op() == ent.OpCreate &&
-						failAction != "" {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(failAction) {
-							return nil, errors.New(
-								"private injected audit failure",
-							)
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("rolling back creation when audit persistence fails")
 

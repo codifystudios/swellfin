@@ -23,9 +23,11 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 type agentFixture struct {
+	faults             *faultdb.Faults
 	ctx                context.Context
 	store              *database.Store
 	service            *Service
@@ -61,10 +63,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 	)
 	t.Cleanup(cancel)
 
-	store, err := database.Open(ctx, databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store, faults := faultdb.Open(ctx, t, databaseURL)
 
 	t.Cleanup(func() {
 		if err := store.Close(); err != nil {
@@ -91,6 +90,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 	}
 
 	f := agentFixture{
+		faults:             faults,
 		ctx:                ctx,
 		store:              store,
 		service:            NewService(store.Client, authority),

@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func targetServiceForTest(f environmentFixture) *targets.Service {
@@ -547,38 +548,28 @@ func TestDeploymentTargetService(t *testing.T) {
 // installTargetAuditFailure is scoped to the test's own Ent client. It
 // rejects selected audit creates, while fixture cleanup deletes still work.
 func installTargetAuditFailure(
-	client *ent.Client,
+	faults *faultdb.Faults,
 	failAction *audit.Action,
 	expected error,
 ) {
-	client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-					if event, ok := mutation.(*ent.AuditEventMutation); ok {
-						if action, exists := event.Action(); exists &&
-							*failAction != "" &&
-							action == string(*failAction) {
-							return nil, expected
-						}
-					}
+	faults.FailAudit(func(row faultdb.AuditRow) error {
+		if *failAction != "" && row.Action == string(*failAction) {
+			return expected
+		}
 
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 }
 
 func TestDeploymentTargetAuditRollback(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
 	f := newEnvironmentFixture(t, ctx, client, hash)
 	service := targetServiceForTest(f)
 
 	expectedErr := errors.New("deployment target audit persistence failed")
 	var failAction audit.Action
 
-	installTargetAuditFailure(client, &failAction, expectedErr)
+	installTargetAuditFailure(faults, &failAction, expectedErr)
 
 	failAction = audit.ActionTargetCreated
 

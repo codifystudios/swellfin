@@ -369,7 +369,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 }
 
 func TestEnvironmentTargetBindingAuditRollback(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
 	f := newEnvironmentFixture(t, ctx, client, hash)
 	service := targetServiceForTest(f)
 
@@ -385,7 +385,7 @@ func TestEnvironmentTargetBindingAuditRollback(t *testing.T) {
 	expectedErr := errors.New("environment binding audit persistence failed")
 	var failAction audit.Action
 
-	installTargetAuditFailure(client, &failAction, expectedErr)
+	installTargetAuditFailure(faults, &failAction, expectedErr)
 
 	initial := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 

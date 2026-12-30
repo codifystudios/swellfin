@@ -17,13 +17,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
-	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 // Events keeps what was published.
@@ -48,6 +48,8 @@ func (e *Events) PublishSecretChanged(uuid.UUID) error {
 
 // Env is an API with a workspace, its members and a foreign workspace.
 type Env struct {
+	// Faults makes audit writes fail.
+	Faults  *faultdb.Faults
 	Client  *ent.Client
 	Events  *Events
 	handler http.Handler
@@ -74,13 +76,10 @@ func New(t *testing.T, register Register) *Env {
 		t.Fatal("API tests require swellfin_test database")
 	}
 
-	store, err := database.Open(t.Context(), databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store, faults := faultdb.Open(t.Context(), t, databaseURL)
 	t.Cleanup(func() { _ = store.Close() })
 
-	env := &Env{Client: store.Client, Events: &Events{}}
+	env := &Env{Client: store.Client, Events: &Events{}, Faults: faults}
 	env.OwnerID = env.createUser(t)
 	env.AdminID = env.createUser(t)
 	env.MemberID = env.createUser(t)

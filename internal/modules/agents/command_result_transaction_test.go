@@ -1,15 +1,14 @@
 package agents
 
 import (
-	"context"
 	"errors"
 	"testing"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestAgentCommandResultConcurrent(t *testing.T) {
@@ -106,29 +105,13 @@ func TestAgentCommandResultAuditRollback(t *testing.T) {
 	injectedErr := errors.New("injected result audit failure")
 	failing := true
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failing && row.Action == string(audit.ActionAgentCommandSucceeded) {
+			return injectedErr
+		}
 
-					if ok && failing {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(audit.ActionAgentCommandSucceeded) {
-							return nil, injectedErr
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	f.submit(t, request, ErrUnavailable)
 

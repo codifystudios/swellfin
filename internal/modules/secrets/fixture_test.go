@@ -27,9 +27,11 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 type secretFixture struct {
+	faults  *faultdb.Faults
 	ctx     context.Context
 	client  *ent.Client
 	service *Service
@@ -71,11 +73,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 	)
 	t.Cleanup(cancel)
 
-	store, err := database.Open(ctx, databaseURL)
-	if err != nil {
-		t.Fatal("could not open secret test database")
-	}
-
+	store, faults := faultdb.Open(ctx, t, databaseURL)
 	t.Cleanup(func() {
 		store.Close()
 	})
@@ -87,6 +85,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 	projectID := uuid.New()
 
 	f := secretFixture{
+		faults:   faults,
 		ctx:      ctx,
 		client:   store.Client,
 		service:  NewService(store.Client, cryptoService),
