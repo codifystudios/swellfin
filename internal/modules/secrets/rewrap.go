@@ -3,18 +3,17 @@ package secrets
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -73,7 +72,7 @@ func (s *MaintenanceService) rewrapVersion(
 		return RewrapResult{}, ErrInvalidInput
 	}
 
-	if s == nil || s.store == nil || s.store.Client == nil {
+	if s == nil || s.store == nil {
 		return RewrapResult{}, ErrInternal
 	}
 
@@ -86,22 +85,12 @@ func (s *MaintenanceService) rewrapVersion(
 	var result RewrapResult
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		versionRef, err := txClient.SecretVersion.
-			Query().
-			Where(
-				secretversion.IDEQ(versionID),
-				secretversion.HasSecretWith(
-					secret.WorkspaceIDEQ(workspaceID),
-				),
-			).
-			Select(
-				secretversion.FieldSecretID,
-			).
-			Only(ctx)
+		var versionRef model.SecretVersion
 
-		if ent.IsNotFound(err) {
+		err := inWorkspace(orm.Select("secret_id").Where("id = ?", versionID), workspaceID).Take(&versionRef).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -111,7 +100,7 @@ func (s *MaintenanceService) rewrapVersion(
 
 		record, err := lockMaintenanceSecret(
 			ctx,
-			txClient,
+			orm,
 			workspaceID,
 			versionRef.SecretID,
 		)
@@ -119,16 +108,12 @@ func (s *MaintenanceService) rewrapVersion(
 			return err
 		}
 
-		version, err := txClient.SecretVersion.
-			Query().
-			Where(
-				secretversion.IDEQ(versionID),
-				secretversion.SecretIDEQ(record.ID),
-			).
-			ForUpdate().
-			Only(ctx)
+		var version model.SecretVersion
 
-		if ent.IsNotFound(err) {
+		err = orm.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ? AND secret_id = ?", versionID, record.ID).
+			Take(&version).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -195,16 +180,20 @@ func (s *MaintenanceService) rewrapVersion(
 			}
 		}
 
-		err = txClient.SecretVersion.
-			UpdateOneID(version.ID).
-			SetKeyProvider(updated.WrappedKey.Ref.Provider).
-			SetKeyID(updated.WrappedKey.Ref.KeyID).
-			SetKeyVersion(int64(updated.WrappedKey.Version)).
-			SetWrappedKey(updated.WrappedKey.Ciphertext).
-			SetRewrappedAt(time.Now().UTC()).
-			Exec(ctx)
-		if err != nil {
-			return err
+		// An empty model: the loaded version still backs the original envelope.
+		update := orm.Model(&model.SecretVersion{}).Where("id = ?", version.ID).Updates(map[string]any{
+			"key_provider": updated.WrappedKey.Ref.Provider,
+			"key_id":       updated.WrappedKey.Ref.KeyID,
+			"key_version":  int64(updated.WrappedKey.Version),
+			"wrapped_key":  updated.WrappedKey.Ciphertext,
+			"rewrapped_at": time.Now().UTC(),
+		})
+		if update.Error != nil {
+			return update.Error
+		}
+
+		if update.RowsAffected != 1 {
+			return ErrInternal
 		}
 
 		err = audit.NewService(tx.Session).Record(
@@ -251,29 +240,24 @@ func (s *MaintenanceService) rewrapVersion(
 
 func lockMaintenanceSecret(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	workspaceID uuid.UUID,
 	secretID uuid.UUID,
-) (*ent.Secret, error) {
-	record, err := client.Secret.
-		Query().
-		Where(
-			secret.IDEQ(secretID),
-			secret.WorkspaceIDEQ(workspaceID),
-		).
-		Only(ctx)
+) (model.Secret, error) {
+	var record model.Secret
 
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+	err := db.Where("id = ? AND workspace_id = ?", secretID, workspaceID).Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Secret{}, ErrNotFound
 	}
 
 	if err != nil {
-		return nil, err
+		return model.Secret{}, err
 	}
 
 	if record.ProjectID != nil &&
 		record.EnvironmentID != nil {
-		return nil, ErrInternal
+		return model.Secret{}, ErrInternal
 	}
 
 	scope := Scope{
@@ -285,47 +269,42 @@ func lockMaintenanceSecret(
 	}
 
 	if record.EnvironmentID != nil {
-		environmentRef, err := client.Environment.
-			Query().
-			Where(
-				environment.IDEQ(*record.EnvironmentID),
-				environment.HasProjectWith(
-					project.WorkspaceIDEQ(workspaceID),
-				),
-			).
-			Only(ctx)
+		var environment model.Environment
 
-		if ent.IsNotFound(err) {
-			return nil, ErrNotFound
+		err := db.Where("id = ?", *record.EnvironmentID).
+			Where("EXISTS (SELECT 1 FROM projects p WHERE p.id = environments.project_id AND p.workspace_id = ?)", workspaceID).
+			Take(&environment).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return model.Secret{}, ErrNotFound
 		}
 
 		if err != nil {
-			return nil, err
+			return model.Secret{}, err
 		}
 
-		scope.ProjectID = environmentRef.ProjectID
-		scope.EnvironmentID = environmentRef.ID
+		scope.ProjectID = environment.ProjectID
+		scope.EnvironmentID = environment.ID
 	}
 
 	if err := validateScope(scope); err != nil {
-		return nil, err
+		return model.Secret{}, err
 	}
 
 	// Maintenance also processes archived parents.
 	// Resource ownership and lock ordering remain enforced.
 	if err := lockScopeParents(
 		ctx,
-		client,
+		db,
 		scope,
 		true,
 		false,
 	); err != nil {
-		return nil, err
+		return model.Secret{}, err
 	}
 
 	return findSecret(
 		ctx,
-		client,
+		db,
 		scope,
 		secretID,
 		true,
@@ -333,10 +312,9 @@ func lockMaintenanceSecret(
 }
 
 func envelopeFromVersion(
-	record *ent.SecretVersion,
+	record model.SecretVersion,
 ) (encryption.Envelope, error) {
-	if record == nil ||
-		record.KeyVersion <= 0 ||
+	if record.KeyVersion <= 0 ||
 		record.KeyVersion > int64(^uint32(0)) {
 		return encryption.Envelope{}, ErrInternal
 	}

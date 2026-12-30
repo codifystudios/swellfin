@@ -2,15 +2,16 @@ package secrets
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -45,21 +46,18 @@ func (s *Service) List(
 		scope,
 		readAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			records, err := scopedQuery(
-				txClient,
-				scope,
-			).
-				Order(secret.ByName()).
-				All(ctx)
+			var records []model.Secret
+
+			err := scopedQuery(orm, scope).Order("name").Find(&records).Error
 			if err != nil {
 				return err
 			}
 
 			result, err = buildSummaries(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				records,
 			)
@@ -92,11 +90,11 @@ func (s *Service) Get(
 		scope,
 		readAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findSecret(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				secretID,
 				false,
@@ -107,9 +105,9 @@ func (s *Service) Get(
 
 			summaries, err := buildSummaries(
 				ctx,
-				txClient,
+				orm,
 				scope,
-				[]*ent.Secret{record},
+				[]model.Secret{record},
 			)
 			if err != nil {
 				return err
@@ -128,72 +126,75 @@ func (s *Service) Get(
 }
 
 // scopedQuery must only be used after successful scope authorization.
-func scopedQuery(
-	client *ent.Client,
-	scope Scope,
-) *ent.SecretQuery {
-	query := client.Secret.
-		Query().
-		Where(
-			secret.WorkspaceIDEQ(scope.WorkspaceID),
-		)
+func scopedQuery(db *gorm.DB, scope Scope) *gorm.DB {
+	query := db.Where("workspace_id = ?", scope.WorkspaceID)
 
 	switch scope.Type() {
 	case ScopeProject:
-		return query.Where(
-			secret.ProjectIDEQ(scope.ProjectID),
-			secret.EnvironmentIDIsNil(),
-		)
+		return query.Where("project_id = ? AND environment_id IS NULL", scope.ProjectID)
 
 	case ScopeEnvironment:
-		return query.Where(
-			secret.ProjectIDIsNil(),
-			secret.EnvironmentIDEQ(scope.EnvironmentID),
-		)
+		return query.Where("project_id IS NULL AND environment_id = ?", scope.EnvironmentID)
 
 	default:
-		return query.Where(
-			secret.ProjectIDIsNil(),
-			secret.EnvironmentIDIsNil(),
-		)
+		return query.Where("project_id IS NULL AND environment_id IS NULL")
 	}
 }
 
 func findSecret(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	scope Scope,
 	secretID uuid.UUID,
 	lock bool,
-) (*ent.Secret, error) {
-	query := scopedQuery(
-		client,
-		scope,
-	).
-		Where(secret.IDEQ(secretID))
+) (model.Secret, error) {
+	query := scopedQuery(db.WithContext(ctx), scope).Where("id = ?", secretID)
 
 	if lock {
-		query = query.ForUpdate()
+		query = query.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
 	}
 
-	record, err := query.Only(ctx)
+	var record model.Secret
 
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+	err := query.Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Secret{}, ErrNotFound
 	}
 
 	if err != nil {
-		return nil, err
+		return model.Secret{}, err
 	}
 
 	return record, nil
 }
 
+// updateSecret changes the columns of a locked secret and returns it as stored.
+// It reads into a new value: a column set to NULL must not keep what was loaded
+// before.
+func updateSecret(ctx context.Context, db *gorm.DB, secretID uuid.UUID, columns map[string]any) (model.Secret, error) {
+	var updated model.Secret
+
+	update := db.WithContext(ctx).
+		Model(&updated).
+		Clauses(clause.Returning{}).
+		Where("id = ?", secretID).
+		Updates(columns)
+	if update.Error != nil {
+		return model.Secret{}, update.Error
+	}
+
+	if update.RowsAffected != 1 {
+		return model.Secret{}, ErrInternal
+	}
+
+	return updated, nil
+}
+
 func buildSummaries(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	scope Scope,
-	records []*ent.Secret,
+	records []model.Secret,
 ) ([]Summary, error) {
 	result := make([]Summary, 0, len(records))
 
@@ -209,7 +210,7 @@ func buildSummaries(
 
 	versions, err := latestVersions(
 		ctx,
-		client,
+		db,
 		ids,
 	)
 	if err != nil {
@@ -234,7 +235,7 @@ func buildSummaries(
 
 func latestVersions(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	secretIDs []uuid.UUID,
 ) (map[uuid.UUID]int64, error) {
 	result := make(map[uuid.UUID]int64)
@@ -244,20 +245,16 @@ func latestVersions(
 	}
 
 	var rows []struct {
-		SecretID uuid.UUID `json:"secret_id"`
-		Max      int64     `json:"max"`
+		SecretID uuid.UUID
+		Max      int64
 	}
 
-	err := client.SecretVersion.
-		Query().
-		Where(
-			secretversion.SecretIDIn(secretIDs...),
-		).
-		GroupBy(secretversion.FieldSecretID).
-		Aggregate(
-			ent.Max(secretversion.FieldVersion),
-		).
-		Scan(ctx, &rows)
+	err := db.WithContext(ctx).
+		Model(&model.SecretVersion{}).
+		Select("secret_id, MAX(version) AS max").
+		Where("secret_id IN ?", secretIDs).
+		Group("secret_id").
+		Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +268,7 @@ func latestVersions(
 
 func toSummary(
 	scope Scope,
-	record *ent.Secret,
+	record model.Secret,
 	version int64,
 ) Summary {
 	var projectID *string

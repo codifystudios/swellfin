@@ -4,12 +4,14 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -37,7 +39,7 @@ func (s *Service) UpdateValue(
 		scope,
 		writeAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := validateUpdateValueInput(
 				input,
@@ -47,7 +49,7 @@ func (s *Service) UpdateValue(
 
 			record, err := findSecret(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				secretID,
 				true,
@@ -58,7 +60,7 @@ func (s *Service) UpdateValue(
 
 			version, err := currentVersion(
 				ctx,
-				txClient,
+				orm,
 				record.ID,
 			)
 			if err != nil {
@@ -73,7 +75,7 @@ func (s *Service) UpdateValue(
 
 			if err := s.insertVersion(
 				ctx,
-				txClient,
+				orm,
 				record,
 				nextVersion,
 				input.Value,
@@ -81,10 +83,7 @@ func (s *Service) UpdateValue(
 				return err
 			}
 
-			record, err = txClient.Secret.
-				UpdateOneID(record.ID).
-				SetUpdatedAt(time.Now().UTC()).
-				Save(ctx)
+			record, err = updateSecret(ctx, orm, record.ID, map[string]any{"updated_at": time.Now().UTC()})
 			if err != nil {
 				return err
 			}
@@ -145,11 +144,11 @@ func (s *Service) ListVersions(
 		scope,
 		readAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findSecret(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				secretID,
 				false,
@@ -158,20 +157,13 @@ func (s *Service) ListVersions(
 				return err
 			}
 
-			versions, err := txClient.SecretVersion.
-				Query().
-				Where(
-					secretversion.SecretIDEQ(record.ID),
-				).
-				Order(
-					ent.Desc(secretversion.FieldVersion),
-				).
-				Select(
-					secretversion.FieldID,
-					secretversion.FieldVersion,
-					secretversion.FieldCreatedAt,
-				).
-				All(ctx)
+			var versions []model.SecretVersion
+
+			// Only what is listed: no encrypted material is loaded.
+			err = orm.Select("id", "version", "created_at").
+				Where("secret_id = ?", record.ID).
+				Order("version DESC").
+				Find(&versions).Error
 			if err != nil {
 				return err
 			}
@@ -199,8 +191,8 @@ func (s *Service) ListVersions(
 
 func (s *Service) insertVersion(
 	ctx context.Context,
-	client *ent.Client,
-	record *ent.Secret,
+	db *gorm.DB,
+	record model.Secret,
 	version int64,
 	value []byte,
 ) error {
@@ -236,25 +228,22 @@ func (s *Service) insertVersion(
 		return ErrEncryptionUnavailable
 	}
 
-	_, err = client.SecretVersion.
-		Create().
-		SetID(versionID).
-		SetSecretID(record.ID).
-		SetVersion(version).
-		SetFormatVersion(envelope.FormatVersion).
-		SetAlgorithm(envelope.Algorithm).
-		SetCiphertext(envelope.Ciphertext).
-		SetKeyProvider(envelope.WrappedKey.Ref.Provider).
-		SetKeyID(envelope.WrappedKey.Ref.KeyID).
-		SetKeyVersion(int64(envelope.WrappedKey.Version)).
-		SetWrappedKey(envelope.WrappedKey.Ciphertext).
-		Save(ctx)
-
-	return err
+	return db.WithContext(ctx).Create(&model.SecretVersion{
+		ID:            versionID,
+		SecretID:      record.ID,
+		Version:       version,
+		FormatVersion: envelope.FormatVersion,
+		Algorithm:     envelope.Algorithm,
+		Ciphertext:    envelope.Ciphertext,
+		KeyProvider:   envelope.WrappedKey.Ref.Provider,
+		KeyID:         envelope.WrappedKey.Ref.KeyID,
+		KeyVersion:    int64(envelope.WrappedKey.Version),
+		WrappedKey:    envelope.WrappedKey.Ciphertext,
+	}).Error
 }
 
 func encryptionBinding(
-	record *ent.Secret,
+	record model.Secret,
 	versionID uuid.UUID,
 ) encryption.Binding {
 	binding := encryption.Binding{
@@ -276,12 +265,12 @@ func encryptionBinding(
 
 func currentVersion(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	secretID uuid.UUID,
 ) (int64, error) {
 	versions, err := latestVersions(
 		ctx,
-		client,
+		db,
 		[]uuid.UUID{secretID},
 	)
 	if err != nil {
@@ -313,29 +302,31 @@ func (s *Service) Create(
 		scope,
 		writeAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := validateCreateInput(input); err != nil {
 				return err
 			}
 
-			builder := txClient.Secret.
-				Create().
-				SetWorkspaceID(scope.WorkspaceID).
-				SetName(input.Name)
+			// The IDs are part of what the value is bound to when it is
+			// encrypted, so they are set before.
+			record := model.Secret{
+				ID:          uuid.New(),
+				WorkspaceID: scope.WorkspaceID,
+				Name:        input.Name,
+			}
 
 			switch scope.Type() {
 			case ScopeProject:
-				builder.SetProjectID(scope.ProjectID)
+				projectID := scope.ProjectID
+				record.ProjectID = &projectID
 
 			case ScopeEnvironment:
-				builder.SetEnvironmentID(
-					scope.EnvironmentID,
-				)
+				environmentID := scope.EnvironmentID
+				record.EnvironmentID = &environmentID
 			}
 
-			record, err := builder.Save(ctx)
-
+			err := orm.Create(&record).Error
 			if database.IsConstraintError(err) {
 				return ErrConflict
 			}
@@ -348,7 +339,7 @@ func (s *Service) Create(
 
 			if err := s.insertVersion(
 				ctx,
-				txClient,
+				orm,
 				record,
 				initialVersion,
 				input.Value,
