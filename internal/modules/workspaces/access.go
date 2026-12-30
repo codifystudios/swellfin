@@ -8,11 +8,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -39,8 +38,6 @@ func Role(
 	workspaceID uuid.UUID,
 	lock Lock,
 ) (model.Role, error) {
-	client := db.Ent
-
 	if !caller.Valid() || workspaceID == uuid.Nil {
 		return "", ErrAccessDenied
 	}
@@ -51,12 +48,12 @@ func Role(
 	)
 
 	if caller.Kind == principal.KindService {
-		role, err = serviceRole(ctx, client, caller.ID, workspaceID, lock)
+		role, err = serviceRole(db.ORM.WithContext(ctx), caller.ID, workspaceID, lock)
 	} else {
-		role, err = userRole(ctx, client, caller.ID, workspaceID, lock)
+		role, err = userRole(db.ORM.WithContext(ctx), caller.ID, workspaceID, lock)
 	}
 
-	if ent.IsNotFound(err) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", ErrAccessDenied
 	}
 
@@ -67,65 +64,36 @@ func Role(
 	return role, nil
 }
 
-func userRole(
-	ctx context.Context,
-	client *ent.Client,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	lock Lock,
-) (model.Role, error) {
-	query := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(userID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		)
+func userRole(db *gorm.DB, userID, workspaceID uuid.UUID, lock Lock) (model.Role, error) {
+	var membership model.WorkspaceMembership
 
-	switch lock {
-	case ShareLock:
-		query.ForShare()
-	case UpdateLock:
-		query.ForUpdate()
-	}
+	err := locked(db, lock).
+		Where("user_id = ? AND workspace_id = ?", userID, workspaceID).
+		Take(&membership).Error
 
-	membership, err := query.Only(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	return membership.Role, nil
+	return membership.Role, err
 }
 
-func serviceRole(
-	ctx context.Context,
-	client *ent.Client,
-	tokenID uuid.UUID,
-	workspaceID uuid.UUID,
-	lock Lock,
-) (model.Role, error) {
-	query := client.ServiceToken.
-		Query().
-		Where(
-			servicetoken.IDEQ(tokenID),
-			servicetoken.WorkspaceIDEQ(workspaceID),
-			servicetoken.RevokedAtIsNil(),
-			servicetoken.ExpiresAtGT(time.Now()),
-		)
+func serviceRole(db *gorm.DB, tokenID, workspaceID uuid.UUID, lock Lock) (model.Role, error) {
+	var token model.ServiceToken
 
-	switch lock {
-	case ShareLock:
-		query.ForShare()
-	case UpdateLock:
-		query.ForUpdate()
-	}
-
-	token, err := query.Only(ctx)
-	if err != nil {
-		return "", err
-	}
+	err := locked(db, lock).
+		Where("id = ? AND workspace_id = ? AND revoked_at IS NULL AND expires_at > ?", tokenID, workspaceID, time.Now()).
+		Take(&token).Error
 
 	// Owner tokens come from the command line only.
-	return token.Role, nil
+	return token.Role, err
+}
+
+func locked(db *gorm.DB, lock Lock) *gorm.DB {
+	switch lock {
+	case ShareLock:
+		return db.Clauses(clause.Locking{Strength: clause.LockingStrengthShare})
+	case UpdateLock:
+		return db.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
+	default:
+		return db
+	}
 }
 
 // RequireRole allows the caller only with one of the given roles.

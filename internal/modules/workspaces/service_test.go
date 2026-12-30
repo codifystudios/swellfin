@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
 func TestWorkspaceService(t *testing.T) {
@@ -27,26 +28,17 @@ func TestWorkspaceService(t *testing.T) {
 		context.Background(),
 		30*time.Second,
 	)
-	defer cancel()
+	t.Cleanup(cancel)
 
 	store, err := database.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	t.Cleanup(func() { _ = store.Close() })
 
-	tx, err := store.Client.Tx(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := tx.Rollback(); err != nil {
-			t.Errorf("rollback failed: %v", err)
-		}
-	}()
-
-	client := tx.Client()
-	service := NewService(database.Session{Ent: client})
+	session := rollback.Session(ctx, t, store)
+	client := session.Ent
+	service := NewService(session)
 
 	suffix := uuid.NewString()
 

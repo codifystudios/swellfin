@@ -21,6 +21,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
 const authTestPassword = "integration-test-password"
@@ -86,7 +87,7 @@ type authFixture struct {
 
 func newAuthFixture(
 	t *testing.T,
-	client *ent.Client,
+	store *database.Store,
 ) *authFixture {
 	t.Helper()
 
@@ -96,18 +97,8 @@ func newAuthFixture(
 	)
 	t.Cleanup(cancel)
 
-	tx, err := client.Tx(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() {
-		if err := tx.Rollback(); err != nil {
-			t.Errorf("rollback failed: %v", err)
-		}
-	})
-
-	txClient := tx.Client()
+	session := rollback.Session(ctx, t, store)
+	txClient := session.Ent
 
 	hash, err := security.HashPassword(authTestPassword)
 	if err != nil {
@@ -123,7 +114,7 @@ func newAuthFixture(
 		t.Fatal(err)
 	}
 
-	service, err := auth.NewService(&database.Store{Client: txClient})
+	service, err := auth.NewService(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +133,7 @@ func newAuthFixture(
 		client:       txClient,
 		account:      account,
 		service:      service,
-		auditService: audit.NewService(database.Session{Ent: txClient}),
+		auditService: audit.NewService(session),
 		sessions:     sessions,
 		sessionStore: sessionStore,
 	}
@@ -395,7 +386,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	defer store.Close()
 
 	t.Run("audits login and logout", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		f.setAuditRecorder(
 			auditRecorderFunc(func(
@@ -506,7 +497,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("rejects invalid credentials without audit", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		response := f.login(
 			t,
@@ -535,7 +526,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("rejects unknown user without audit", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		response := f.login(
 			t,
@@ -560,7 +551,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("rejects login when audit fails", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		calls := 0
 
@@ -614,7 +605,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("does not audit failed session commit", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		f.sessionStore.commitErr = errors.New(
 			"session commit unavailable",
@@ -664,7 +655,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("allows logout when audit fails", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		logoutAttempts := 0
 
@@ -728,7 +719,7 @@ func TestAuthenticationAudit(t *testing.T) {
 	})
 
 	t.Run("does not audit failed session destruction", func(t *testing.T) {
-		f := newAuthFixture(t, store.Client)
+		f := newAuthFixture(t, store)
 
 		login := f.login(
 			t,

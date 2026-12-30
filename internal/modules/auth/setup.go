@@ -14,7 +14,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -67,53 +66,48 @@ func Setup(
 		return err
 	}
 
-	var (
-		account   *ent.User
-		workspace *ent.Workspace
-	)
+	account := model.User{
+		ID:           uuid.New(),
+		Email:        email,
+		DisplayName:  name,
+		PasswordHash: hash,
+		IsActive:     true,
+	}
+	workspace := model.Workspace{ID: uuid.New(), Name: workspaceName, Slug: slug}
 
 	// Serializable, so that two setups cannot both find the instance empty.
 	err = store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		exists, err := client.User.Query().Exist(ctx)
-		if err != nil {
+		var users int64
+		if err := orm.Model(&model.User{}).Count(&users).Error; err != nil {
 			return err
 		}
 
-		if exists {
+		if users > 0 {
 			return errors.New("swellfin has already been initialized")
 		}
 
-		account, err = client.User.Create().
-			SetEmail(email).
-			SetDisplayName(name).
-			SetPasswordHash(hash).
-			Save(ctx)
-		if err != nil {
+		if err := orm.Create(&account).Error; err != nil {
 			return err
 		}
 
-		workspace, err = client.Workspace.Create().
-			SetName(workspaceName).
-			SetSlug(slug).
-			Save(ctx)
-		if err != nil {
+		if err := orm.Create(&workspace).Error; err != nil {
 			return err
 		}
 
-		_, err = client.WorkspaceMembership.Create().
-			SetUserID(account.ID).
-			SetWorkspaceID(workspace.ID).
-			SetRole(model.RoleOwner).
-			Save(ctx)
-		if err != nil {
+		if err := orm.Create(&model.WorkspaceMembership{
+			ID:          uuid.New(),
+			UserID:      account.ID,
+			WorkspaceID: workspace.ID,
+			Role:        model.RoleOwner,
+		}).Error; err != nil {
 			return err
 		}
 
 		auditService := audit.NewService(tx.Session)
 
-		err = auditService.Record(ctx, audit.Event{
+		err := auditService.Record(ctx, audit.Event{
 			WorkspaceID:  workspace.ID,
 			ActorType:    model.ActorTypeSystem,
 			Action:       audit.ActionSetupCompleted,

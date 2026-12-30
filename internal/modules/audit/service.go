@@ -36,29 +36,19 @@ func (s *Service) Record(
 		return err
 	}
 
-	builder := s.db.Ent.AuditEvent.Create().
-		SetActorType(event.ActorType).
-		SetAction(string(event.Action)).
-		SetResourceType(string(event.ResourceType)).
-		SetOutcome(event.Outcome)
-
-	if event.WorkspaceID != uuid.Nil {
-		builder.SetWorkspaceID(event.WorkspaceID)
+	record := model.AuditEvent{
+		ID:           uuid.New(),
+		WorkspaceID:  optional(event.WorkspaceID),
+		ActorType:    event.ActorType,
+		ActorID:      optional(event.ActorID),
+		Action:       string(event.Action),
+		ResourceType: string(event.ResourceType),
+		ResourceID:   optional(event.ResourceID),
+		Outcome:      event.Outcome,
+		RequestID:    optional(event.RequestID),
 	}
 
-	if event.ActorID != uuid.Nil {
-		builder.SetActorID(event.ActorID)
-	}
-
-	if event.ResourceID != uuid.Nil {
-		builder.SetResourceID(event.ResourceID)
-	}
-
-	if event.RequestID != uuid.Nil {
-		builder.SetRequestID(event.RequestID)
-	}
-
-	if _, err := builder.Save(ctx); err != nil {
+	if err := s.db.ORM.WithContext(ctx).Create(&record).Error; err != nil {
 		return fmt.Errorf(
 			"record audit event: %w",
 			err,
@@ -66,6 +56,15 @@ func (s *Service) Record(
 	}
 
 	return nil
+}
+
+// optional stores an unset ID as NULL.
+func optional(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+
+	return &id
 }
 
 func validateEvent(event Event) error {
