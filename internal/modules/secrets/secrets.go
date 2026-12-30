@@ -64,7 +64,7 @@ type Summary struct {
 	WorkspaceID   string     `json:"workspaceId"`
 	ProjectID     *string    `json:"projectId"`
 	EnvironmentID *string    `json:"environmentId"`
-	Scope         ScopeType  `json:"scope"`
+	Scope         ScopeType  `json:"scope" enum:"workspace,project,environment"`
 	Name          string     `json:"name"`
 	LatestVersion int64      `json:"latestVersion"`
 	CreatedAt     time.Time  `json:"createdAt"`

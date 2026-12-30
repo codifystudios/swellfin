@@ -1,5 +1,5 @@
-import { State, type Centrifuge } from "centrifuge";
-
+import { api, ApiError, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import type { WorkspaceRole } from "@/lib/workspaces";
 
 export const MAX_SECRET_BYTES = 64 * 1024;
@@ -11,24 +11,9 @@ export type SecretScope = {
   environmentId?: string;
 };
 
-export type SecretMetadata = {
-  id: string;
-  workspaceId: string;
-  projectId: string | null;
-  environmentId: string | null;
-  scope: "workspace" | "project" | "environment";
-  name: string;
-  latestVersion: number;
-  createdAt: string;
-  updatedAt: string;
-  disabledAt: string | null;
-};
+export type SecretMetadata = components["schemas"]["SecretsSummary"];
 
-export type SecretVersion = {
-  id: string;
-  version: number;
-  createdAt: string;
-};
+export type SecretVersion = components["schemas"]["SecretsVersionSummary"];
 
 export type SecretAction =
   | { kind: "create" }
@@ -74,162 +59,122 @@ export function isSecretChanged(value: unknown): boolean {
   return isRecord(value) && Object.keys(value).length === 1 && value.type === "secret.changed";
 }
 
-export function getSecretErrorCode(error: unknown): number | undefined {
-  return isRecord(error) && typeof error.code === "number" ? error.code : undefined;
+export function getSecretErrorCode(error: unknown): string | undefined {
+  return error instanceof SecretError ? error.code : undefined;
 }
 
 export function isSecretAccessError(error: unknown): boolean {
   const code = getSecretErrorCode(error);
-  return code === 101 || code === 103;
+  return code === "unauthenticated" || code === "permission_denied";
 }
 
 export function secretErrorMessage(error: unknown): string {
   switch (getSecretErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid. Please sign in again.";
-    case 103:
+    case "permission_denied":
       return "You do not have permission to manage these secrets.";
-    case 107:
+    case "invalid_request":
+    case "request_too_large":
       return "The secret request is invalid. Check the name, value or confirmation.";
-    case 404:
+    case "secret_not_found":
       return "The secret or its scope no longer exists. Refresh before retrying.";
-    case 409:
+    case "secret_conflict":
       return "The name is already in use, or the secret or its scope is in a conflicting state. Refresh before retrying.";
-    case 503:
+    case "encryption_unavailable":
       return "Secret encryption is unavailable. Contact your platform administrator.";
     default:
       return "The secret operation could not be confirmed. Refresh before retrying.";
   }
 }
 
-class SecretRPCError extends Error {
-  readonly code: number | undefined;
+class SecretError extends Error {
+  readonly code: string | undefined;
 
-  constructor(code?: number) {
+  constructor(code?: string) {
     super("Secret operation failed.");
-    this.name = "SecretRPCError";
+    this.name = "SecretError";
     this.code = code;
   }
 }
 
 // Never retain or propagate raw transport errors or response bodies.
-async function secretRPC(
-  client: Centrifuge,
-  method: string,
-  data: Record<string, unknown>,
-): Promise<unknown> {
-  if (client.state !== State.Connected) {
-    throw new SecretRPCError();
-  }
-
+async function secretRequest<T>(send: () => Promise<T>): Promise<T> {
   try {
-    const reply = await client.rpc(method, data);
-    return reply.data;
+    return await send();
   } catch (error) {
-    throw new SecretRPCError(getSecretErrorCode(error));
+    throw new SecretError(error instanceof ApiError ? error.code : undefined);
   }
 }
 
-function isDate(value: unknown): value is string {
-  return typeof value === "string" && !Number.isNaN(Date.parse(value));
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-function parseSecret(value: unknown, scope: SecretScope, secretId?: string): SecretMetadata {
-  const expectedScope = scope.environmentId
-    ? "environment"
-    : scope.projectId
-      ? "project"
-      : "workspace";
-
+// Copies the metadata fields only, so nothing else of a response is cached.
+function metadata(value: SecretMetadata, scope: SecretScope, secretId?: string): SecretMetadata {
   if (
-    !isRecord(value) ||
-    Object.keys(value).length !== 10 ||
-    typeof value.id !== "string" ||
-    value.id.length === 0 ||
-    (secretId !== undefined && value.id !== secretId) ||
     value.workspaceId !== scope.workspaceId ||
     value.projectId !== (scope.projectId ?? null) ||
     value.environmentId !== (scope.environmentId ?? null) ||
-    value.scope !== expectedScope ||
-    typeof value.name !== "string" ||
-    !SECRET_NAME_PATTERN.test(value.name) ||
-    !isPositiveInteger(value.latestVersion) ||
-    !isDate(value.createdAt) ||
-    !isDate(value.updatedAt) ||
-    (value.disabledAt !== null && !isDate(value.disabledAt))
+    (secretId !== undefined && value.id !== secretId)
   ) {
-    throw new SecretRPCError();
+    throw new SecretError();
   }
 
-  // Construct an allowlisted metadata-only object. Never cache raw RPC replies.
+  const { id, workspaceId, projectId, environmentId, name, latestVersion } = value;
+  const { createdAt, updatedAt, disabledAt } = value;
+
   return {
-    id: value.id,
-    workspaceId: scope.workspaceId,
-    projectId: scope.projectId ?? null,
-    environmentId: scope.environmentId ?? null,
-    scope: expectedScope,
-    name: value.name,
-    latestVersion: value.latestVersion,
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-    disabledAt: value.disabledAt,
+    id,
+    workspaceId,
+    projectId,
+    environmentId,
+    scope: value.scope,
+    name,
+    latestVersion,
+    createdAt,
+    updatedAt,
+    disabledAt,
   };
 }
 
-function parseVersion(value: unknown): SecretVersion {
-  if (
-    !isRecord(value) ||
-    Object.keys(value).length !== 3 ||
-    typeof value.id !== "string" ||
-    !isPositiveInteger(value.version) ||
-    !isDate(value.createdAt)
-  ) {
-    throw new SecretRPCError();
-  }
+const collectionPath = "/api/v1/workspaces/{workspaceId}/secrets";
+const itemPath = "/api/v1/workspaces/{workspaceId}/secrets/{secretId}";
 
-  return { id: value.id, version: value.version, createdAt: value.createdAt };
+function scopeParams({ workspaceId, projectId, environmentId }: SecretScope) {
+  return { path: { workspaceId }, query: { projectId, environmentId } };
 }
 
-export async function listSecrets(
-  client: Centrifuge,
-  scope: SecretScope,
-): Promise<SecretMetadata[]> {
-  const data = await secretRPC(client, "secret.list", { ...scope });
+function secretParams(scope: SecretScope, secretId: string) {
+  const { path, query } = scopeParams(scope);
+  return { path: { ...path, secretId }, query };
+}
 
-  if (!isRecord(data) || Object.keys(data).length !== 1 || !Array.isArray(data.secrets)) {
-    throw new SecretRPCError();
-  }
+export async function listSecrets(scope: SecretScope): Promise<SecretMetadata[]> {
+  const { secrets } = await secretRequest(async () =>
+    unwrap(await api.GET(collectionPath, { params: scopeParams(scope) })),
+  );
 
-  const records: unknown[] = data.secrets;
-  return records.map((record) => parseSecret(record, scope));
+  return secrets.map((secret) => metadata(secret, scope));
 }
 
 export async function listSecretVersions(
-  client: Centrifuge,
   scope: SecretScope,
   secretId: string,
 ): Promise<SecretVersion[]> {
-  const data = await secretRPC(client, "secret.versions", { ...scope, secretId });
+  const { versions } = await secretRequest(async () =>
+    unwrap(await api.GET(`${itemPath}/versions`, { params: secretParams(scope, secretId) })),
+  );
 
-  if (!isRecord(data) || Object.keys(data).length !== 1 || !Array.isArray(data.versions)) {
-    throw new SecretRPCError();
-  }
-
-  const versions: unknown[] = data.versions;
-  return versions.map(parseVersion).toSorted((a, b) => b.version - a.version);
+  return versions
+    .map(({ id, version, createdAt }) => ({ id, version, createdAt }))
+    .toSorted((a, b) => b.version - a.version);
 }
 
-// Base64 is transport encoding, not encryption. Values are never returned by RPC.
+// Base64 is transport encoding, not encryption. Values are never returned by the API.
 export function encodeSecretValue(value: string): string {
   const bytes = new TextEncoder().encode(value);
 
   try {
     if (bytes.length > MAX_SECRET_BYTES) {
-      throw new SecretRPCError(107);
+      throw new SecretError("invalid_request");
     }
 
     let binary = "";
@@ -245,7 +190,6 @@ export function encodeSecretValue(value: string): string {
 
 // This must be called directly from the form, not through a cached mutation.
 export async function writeSecret(
-  client: Centrifuge,
   scope: SecretScope,
   action: SecretAction,
   name: string,
@@ -253,49 +197,60 @@ export async function writeSecret(
 ): Promise<void> {
   switch (action.kind) {
     case "create": {
-      const data = await secretRPC(client, "secret.create", { ...scope, name, valueBase64 });
-      parseSecret(data, scope);
+      const data = await secretRequest(async () =>
+        unwrap(
+          await api.POST(collectionPath, {
+            params: scopeParams(scope),
+            body: { name, valueBase64 },
+          }),
+        ),
+      );
+      metadata(data, scope);
       return;
     }
     case "replace": {
-      const data = await secretRPC(client, "secret.updateValue", {
-        ...scope,
-        secretId: action.secret.id,
-        valueBase64,
-      });
-      parseSecret(data, scope, action.secret.id);
+      const data = await secretRequest(async () =>
+        unwrap(
+          await api.PUT(`${itemPath}/value`, {
+            params: secretParams(scope, action.secret.id),
+            body: { valueBase64 },
+          }),
+        ),
+      );
+      metadata(data, scope, action.secret.id);
       return;
     }
     case "enable":
     case "disable": {
-      const data = await secretRPC(
-        client,
-        action.kind === "enable" ? "secret.enable" : "secret.disable",
-        {
-          ...scope,
-          secretId: action.secret.id,
-        },
+      const path =
+        action.kind === "enable"
+          ? (`${itemPath}/enable` as const)
+          : (`${itemPath}/disable` as const);
+      const data = await secretRequest(async () =>
+        unwrap(
+          await api.POST(path, {
+            params: secretParams(scope, action.secret.id),
+          }),
+        ),
       );
-      parseSecret(data, scope, action.secret.id);
+      metadata(data, scope, action.secret.id);
       return;
     }
     case "delete": {
-      const data = await secretRPC(client, "secret.delete", {
-        ...scope,
-        secretId: action.secret.id,
-        confirmationName: name,
-      });
-      if (
-        !isRecord(data) ||
-        Object.keys(data).length !== 2 ||
-        data.workspaceId !== scope.workspaceId ||
-        data.secretId !== action.secret.id
-      ) {
-        throw new SecretRPCError();
+      const params = secretParams(scope, action.secret.id);
+      const data = await secretRequest(async () =>
+        unwrap(
+          await api.DELETE(itemPath, {
+            params: { path: params.path, query: { ...params.query, confirmationName: name } },
+          }),
+        ),
+      );
+      if (data.workspaceId !== scope.workspaceId || data.secretId !== action.secret.id) {
+        throw new SecretError();
       }
       return;
     }
     case "versions":
-      throw new SecretRPCError();
+      throw new SecretError();
   }
 }

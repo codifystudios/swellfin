@@ -38,12 +38,12 @@ export function SecretVersionsDialog({
   secret: SecretMetadata;
   onClose: () => void;
 }) {
-  const { client, connection } = useRealtime();
+  const { connection } = useRealtime();
   const { allowed, revoke } = useSecretAccess();
 
   const query = useQuery({
     queryKey: secretVersionsQueryKey(userId, scope, secret.id),
-    queryFn: () => listSecretVersions(client, scope, secret.id),
+    queryFn: () => listSecretVersions(scope, secret.id),
     enabled: allowed && connection === State.Connected,
     staleTime: 0,
     gcTime: 0,
