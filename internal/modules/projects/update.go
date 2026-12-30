@@ -2,16 +2,18 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -30,7 +32,7 @@ func (s *Service) Update(
 	var result UpdateResult
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		workspaceService := workspaces.NewService(tx.Session)
 
@@ -46,15 +48,8 @@ func (s *Service) Update(
 			return err
 		}
 
-		record, err := txClient.Project.
-			Query().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-			).
-			Only(ctx)
-
-		if ent.IsNotFound(err) {
+		record, err := findProject(orm, workspaceID, projectID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -90,54 +85,40 @@ func (s *Service) Update(
 			return nil
 		}
 
-		count, err := txClient.Project.
-			Update().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-				project.ArchivedAtIsNil(),
-				project.UpdatedAtEQ(record.UpdatedAt),
-				project.NameEQ(record.Name),
-				project.SlugEQ(record.Slug),
-				project.DescriptionEQ(record.Description),
-			).
-			SetName(validated.Name).
-			SetSlug(validated.Slug).
-			SetDescription(validated.Description).
-			Save(ctx)
+		// The row is not locked: it changes only if it is still as read above.
+		var updated model.Project
 
-		if ent.IsConstraintError(err) {
+		update := orm.Model(&updated).
+			Clauses(clause.Returning{}).
+			Where(
+				"id = ? AND workspace_id = ? AND archived_at IS NULL AND updated_at = ?",
+				projectID, workspaceID, record.UpdatedAt,
+			).
+			Where("name = ? AND slug = ? AND description = ?", record.Name, record.Slug, record.Description).
+			Updates(map[string]any{
+				"name":        validated.Name,
+				"slug":        validated.Slug,
+				"description": validated.Description,
+			})
+
+		if database.IsConstraintError(update.Error) {
 			return fmt.Errorf(
 				"%w: database constraint violated",
 				ErrConflict,
 			)
 		}
 
-		if err != nil {
+		if update.Error != nil {
 			return fmt.Errorf(
 				"update project: %w",
-				err,
+				update.Error,
 			)
 		}
 
-		if count != 1 {
+		if update.RowsAffected != 1 {
 			return fmt.Errorf(
 				"%w: project changed concurrently",
 				ErrConflict,
-			)
-		}
-
-		updated, err := txClient.Project.
-			Query().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-			).
-			Only(ctx)
-		if err != nil {
-			return fmt.Errorf(
-				"query updated project: %w",
-				err,
 			)
 		}
 

@@ -2,14 +2,12 @@ package environments
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -78,14 +76,9 @@ func (s *Service) setArchived(
 			model.RoleAdmin,
 		},
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := findEnvironmentForMutation(
-				ctx,
-				txClient,
-				projectID,
-				environmentID,
-			)
+			record, err := findEnvironmentForMutation(ctx, orm, projectID, environmentID)
 			if err != nil {
 				return err
 			}
@@ -104,35 +97,16 @@ func (s *Service) setArchived(
 				return nil
 			}
 
-			mutation := txClient.Environment.
-				UpdateOne(record)
+			var archivedAt *time.Time
 
 			if archived {
-				mutation.SetArchivedAt(
-					time.Now().UTC(),
-				)
-			} else {
-				mutation.ClearArchivedAt()
+				now := time.Now().UTC()
+				archivedAt = &now
 			}
 
-			updated, err := mutation.Save(ctx)
-
-			if ent.IsConstraintError(err) {
-				return fmt.Errorf(
-					"%w: database constraint violated",
-					ErrConflict,
-				)
-			}
-
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
+			updated, err := updateEnvironment(ctx, orm, record, map[string]any{"archived_at": archivedAt})
 			if err != nil {
-				return fmt.Errorf(
-					"update environment lifecycle: %w",
-					err,
-				)
+				return err
 			}
 
 			err = recordAudit(

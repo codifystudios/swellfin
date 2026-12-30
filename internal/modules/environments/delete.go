@@ -8,8 +8,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -38,14 +36,9 @@ func (s *Service) Delete(
 			model.RoleOwner,
 		},
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := findEnvironmentForMutation(
-				ctx,
-				txClient,
-				projectID,
-				environmentID,
-			)
+			record, err := findEnvironmentForMutation(ctx, orm, projectID, environmentID)
 			if err != nil {
 				return err
 			}
@@ -64,12 +57,11 @@ func (s *Service) Delete(
 				)
 			}
 
-			hasSecrets, err := txClient.Secret.
-				Query().
-				Where(
-					secret.EnvironmentIDEQ(environmentID),
-				).
-				Exist(ctx)
+			var secrets int64
+
+			err = orm.Model(&model.Secret{}).
+				Where("environment_id = ?", environmentID).
+				Count(&secrets).Error
 			if err != nil {
 				return fmt.Errorf(
 					"check environment secret dependencies: %w",
@@ -77,28 +69,21 @@ func (s *Service) Delete(
 				)
 			}
 
-			if hasSecrets {
+			if secrets > 0 {
 				return fmt.Errorf(
 					"%w: environment contains secrets",
 					ErrConflict,
 				)
 			}
 
-			count, err := txClient.Environment.
-				Delete().
+			deletion := orm.
 				Where(
-					environment.IDEQ(environmentID),
-					environment.ProjectIDEQ(projectID),
-					environment.SlugEQ(record.Slug),
-					environment.ArchivedAtEQ(
-						*record.ArchivedAt,
-					),
-					environment.UpdatedAtEQ(
-						record.UpdatedAt,
-					),
+					"id = ? AND project_id = ? AND slug = ? AND archived_at = ? AND updated_at = ?",
+					environmentID, projectID, record.Slug, *record.ArchivedAt, record.UpdatedAt,
 				).
-				Exec(ctx)
+				Delete(&model.Environment{})
 
+			err = deletion.Error
 			if database.IsConstraintError(err) {
 				return fmt.Errorf(
 					"%w: database constraint violated",
@@ -113,7 +98,7 @@ func (s *Service) Delete(
 				)
 			}
 
-			if count != 1 {
+			if deletion.RowsAffected != 1 {
 				return fmt.Errorf(
 					"%w: environment changed concurrently",
 					ErrConflict,

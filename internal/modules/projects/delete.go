@@ -2,18 +2,18 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -34,7 +34,7 @@ func (s *Service) Delete(
 	var result DeleteResult
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		workspaceService := workspaces.NewService(tx.Session)
 
@@ -48,16 +48,11 @@ func (s *Service) Delete(
 			return err
 		}
 
-		record, err := txClient.Project.
-			Query().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-			).
-			ForUpdate().
-			Only(ctx)
-
-		if ent.IsNotFound(err) {
+		record, err := findProject(
+			orm.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}),
+			workspaceID, projectID,
+		)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -82,12 +77,11 @@ func (s *Service) Delete(
 			)
 		}
 
-		hasEnvironments, err := txClient.Environment.
-			Query().
-			Where(
-				environment.ProjectIDEQ(projectID),
-			).
-			Exist(ctx)
+		var environments int64
+
+		err = orm.Model(&model.Environment{}).
+			Where("project_id = ?", projectID).
+			Count(&environments).Error
 		if err != nil {
 			return fmt.Errorf(
 				"check project environments: %w",
@@ -95,19 +89,18 @@ func (s *Service) Delete(
 			)
 		}
 
-		if hasEnvironments {
+		if environments > 0 {
 			return fmt.Errorf(
 				"%w: project still contains environments",
 				ErrConflict,
 			)
 		}
 
-		hasSecrets, err := txClient.Secret.
-			Query().
-			Where(
-				secret.ProjectIDEQ(projectID),
-			).
-			Exist(ctx)
+		var secrets int64
+
+		err = orm.Model(&model.Secret{}).
+			Where("project_id = ?", projectID).
+			Count(&secrets).Error
 		if err != nil {
 			return fmt.Errorf(
 				"check project secrets: %w",
@@ -115,26 +108,21 @@ func (s *Service) Delete(
 			)
 		}
 
-		if hasSecrets {
+		if secrets > 0 {
 			return fmt.Errorf(
 				"%w: project still contains secrets",
 				ErrConflict,
 			)
 		}
 
-		count, err := txClient.Project.
-			Delete().
+		deletion := orm.
 			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-				project.SlugEQ(record.Slug),
-				project.UpdatedAtEQ(record.UpdatedAt),
-				project.ArchivedAtEQ(
-					*record.ArchivedAt,
-				),
+				"id = ? AND workspace_id = ? AND slug = ? AND updated_at = ? AND archived_at = ?",
+				projectID, workspaceID, record.Slug, record.UpdatedAt, *record.ArchivedAt,
 			).
-			Exec(ctx)
+			Delete(&model.Project{})
 
+		err = deletion.Error
 		if database.IsConstraintError(err) {
 			return fmt.Errorf(
 				"%w: database constraint violated",
@@ -149,7 +137,7 @@ func (s *Service) Delete(
 			)
 		}
 
-		if count != 1 {
+		if deletion.RowsAffected != 1 {
 			return fmt.Errorf(
 				"%w: project changed concurrently",
 				ErrConflict,

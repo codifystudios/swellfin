@@ -8,7 +8,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -38,14 +37,9 @@ func (s *Service) Update(
 			model.RoleMember,
 		},
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := findEnvironmentForMutation(
-				ctx,
-				txClient,
-				projectID,
-				environmentID,
-			)
+			record, err := findEnvironmentForMutation(ctx, orm, projectID, environmentID)
 			if err != nil {
 				return err
 			}
@@ -78,29 +72,13 @@ func (s *Service) Update(
 				return nil
 			}
 
-			updated, err := txClient.Environment.
-				UpdateOne(record).
-				SetName(validated.Name).
-				SetSlug(validated.Slug).
-				SetDescription(validated.Description).
-				Save(ctx)
-
-			if ent.IsConstraintError(err) {
-				return fmt.Errorf(
-					"%w: database constraint violated",
-					ErrConflict,
-				)
-			}
-
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
+			updated, err := updateEnvironment(ctx, orm, record, map[string]any{
+				"name":        validated.Name,
+				"slug":        validated.Slug,
+				"description": validated.Description,
+			})
 			if err != nil {
-				return fmt.Errorf(
-					"update environment: %w",
-					err,
-				)
+				return err
 			}
 
 			err = recordAudit(

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 
+	"gorm.io/gorm"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -83,20 +83,16 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.store.Client.Project.
-		Query().
-		Where(project.WorkspaceIDEQ(workspaceID))
+	query := s.store.Session().ORM.WithContext(ctx).Where("workspace_id = ?", workspaceID)
 
 	if archived {
-		query.Where(project.ArchivedAtNotNil())
+		query = query.Where("archived_at IS NOT NULL")
 	} else {
-		query.Where(project.ArchivedAtIsNil())
+		query = query.Where("archived_at IS NULL")
 	}
 
-	records, err := query.
-		Order(project.BySlug()).
-		All(ctx)
-	if err != nil {
+	var records []model.Project
+	if err := query.Order("slug").Find(&records).Error; err != nil {
 		return nil, fmt.Errorf(
 			"query projects: %w",
 			err,
@@ -135,15 +131,8 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := s.store.Client.Project.
-		Query().
-		Where(
-			project.IDEQ(projectID),
-			project.WorkspaceIDEQ(workspaceID),
-		).
-		Only(ctx)
-
-	if ent.IsNotFound(err) {
+	record, err := findProject(s.store.Session().ORM.WithContext(ctx), workspaceID, projectID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Summary{}, ErrNotFound
 	}
 
@@ -166,8 +155,6 @@ func (s *Service) Create(
 	var result Summary
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
-
 		workspaceService := workspaces.NewService(tx.Session)
 
 		err := workspaceService.RequireRole(
@@ -187,14 +174,16 @@ func (s *Service) Create(
 			return err
 		}
 
-		record, err := txClient.Project.Create().
-			SetWorkspaceID(workspaceID).
-			SetName(validated.Name).
-			SetSlug(validated.Slug).
-			SetDescription(validated.Description).
-			Save(ctx)
+		record := model.Project{
+			ID:          uuid.New(),
+			WorkspaceID: workspaceID,
+			Name:        validated.Name,
+			Slug:        validated.Slug,
+			Description: validated.Description,
+		}
 
-		if ent.IsConstraintError(err) {
+		err = tx.ORM.WithContext(ctx).Create(&record).Error
+		if database.IsConstraintError(err) {
 			return fmt.Errorf(
 				"%w: database constraint violated",
 				ErrConflict,
@@ -246,7 +235,17 @@ func (s *Service) Create(
 	return result, nil
 }
 
-func toSummary(record *ent.Project) Summary {
+// findProject returns gorm.ErrRecordNotFound for a project that is not in the
+// workspace.
+func findProject(db *gorm.DB, workspaceID, projectID uuid.UUID) (model.Project, error) {
+	var record model.Project
+
+	err := db.Where("id = ? AND workspace_id = ?", projectID, workspaceID).Take(&record).Error
+
+	return record, err
+}
+
+func toSummary(record model.Project) Summary {
 	return Summary{
 		ID:          record.ID.String(),
 		WorkspaceID: record.WorkspaceID.String(),

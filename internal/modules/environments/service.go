@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -85,29 +85,16 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.store.Client.Environment.
-		Query().
-		Where(
-			environment.ProjectIDEQ(projectID),
-			environment.HasProjectWith(
-				project.WorkspaceIDEQ(workspaceID),
-			),
-		)
+	query := inProject(s.store.Session().ORM.WithContext(ctx), workspaceID, projectID)
 
 	if archived {
-		query.Where(
-			environment.ArchivedAtNotNil(),
-		)
+		query = query.Where("archived_at IS NOT NULL")
 	} else {
-		query.Where(
-			environment.ArchivedAtIsNil(),
-		)
+		query = query.Where("archived_at IS NULL")
 	}
 
-	records, err := query.
-		Order(environment.BySlug()).
-		All(ctx)
-	if err != nil {
+	var records []model.Environment
+	if err := query.Order("slug").Find(&records).Error; err != nil {
 		return nil, fmt.Errorf(
 			"query environments: %w",
 			err,
@@ -146,18 +133,12 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := s.store.Client.Environment.
-		Query().
-		Where(
-			environment.IDEQ(environmentID),
-			environment.ProjectIDEQ(projectID),
-			environment.HasProjectWith(
-				project.WorkspaceIDEQ(workspaceID),
-			),
-		).
-		Only(ctx)
+	var record model.Environment
 
-	if ent.IsNotFound(err) {
+	err := inProject(s.store.Session().ORM.WithContext(ctx), workspaceID, projectID).
+		Where("id = ?", environmentID).
+		Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Summary{}, ErrNotFound
 	}
 
@@ -191,28 +172,26 @@ func (s *Service) Create(
 			model.RoleMember,
 		},
 		func(tx database.Tx) error {
-			txClient := tx.Ent
-
 			validated, err := validateCreateInput(input)
 			if err != nil {
 				return err
 			}
 
-			record, err := txClient.Environment.
-				Create().
-				SetProjectID(projectID).
-				SetName(validated.Name).
-				SetSlug(validated.Slug).
-				SetDescription(validated.Description).
-				Save(ctx)
+			record := model.Environment{
+				ID:          uuid.New(),
+				ProjectID:   projectID,
+				Name:        validated.Name,
+				Slug:        validated.Slug,
+				Description: validated.Description,
+			}
 
-			if ent.IsConstraintError(err) {
+			err = tx.ORM.WithContext(ctx).Create(&record).Error
+			if database.IsConstraintError(err) {
 				return fmt.Errorf(
 					"%w: database constraint violated",
 					ErrConflict,
 				)
 			}
-
 			if err != nil {
 				return fmt.Errorf(
 					"create environment: %w",
@@ -280,7 +259,7 @@ func (s *Service) authorizeRead(
 
 	_, err = findProject(
 		ctx,
-		s.store.Client,
+		s.store.Session().ORM.WithContext(ctx),
 		workspaceID,
 		projectID,
 		false,
@@ -304,8 +283,6 @@ func (s *Service) withMutation(
 	}
 
 	return s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
-
 		workspaceService := workspaces.NewService(tx.Session)
 
 		err := workspaceService.RequireRole(
@@ -320,7 +297,7 @@ func (s *Service) withMutation(
 
 		record, err := findProject(
 			ctx,
-			txClient,
+			tx.ORM.WithContext(ctx),
 			workspaceID,
 			projectID,
 			true,
@@ -341,32 +318,35 @@ func (s *Service) withMutation(
 	)
 }
 
+// inProject narrows a query to the environments of a project of the workspace.
+func inProject(db *gorm.DB, workspaceID, projectID uuid.UUID) *gorm.DB {
+	return db.
+		Where("project_id = ?", projectID).
+		Where("EXISTS (SELECT 1 FROM projects p WHERE p.id = environments.project_id AND p.workspace_id = ?)", workspaceID)
+}
+
 func findProject(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	lock bool,
-) (*ent.Project, error) {
-	query := client.Project.
-		Query().
-		Where(
-			project.IDEQ(projectID),
-			project.WorkspaceIDEQ(workspaceID),
-		)
+) (model.Project, error) {
+	query := db.WithContext(ctx).Where("id = ? AND workspace_id = ?", projectID, workspaceID)
 
 	if lock {
-		query = query.ForUpdate()
+		query = query.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
 	}
 
-	record, err := query.Only(ctx)
+	var record model.Project
 
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+	err := query.Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Project{}, ErrNotFound
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf(
+		return model.Project{}, fmt.Errorf(
 			"query environment project: %w",
 			err,
 		)
@@ -377,31 +357,59 @@ func findProject(
 
 func findEnvironmentForMutation(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
-) (*ent.Environment, error) {
-	record, err := client.Environment.
-		Query().
-		Where(
-			environment.IDEQ(environmentID),
-			environment.ProjectIDEQ(projectID),
-		).
-		ForUpdate().
-		Only(ctx)
+) (model.Environment, error) {
+	var record model.Environment
 
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
+	err := db.WithContext(ctx).
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("id = ? AND project_id = ?", environmentID, projectID).
+		Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Environment{}, ErrNotFound
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf(
+		return model.Environment{}, fmt.Errorf(
 			"query environment for mutation: %w",
 			err,
 		)
 	}
 
 	return record, nil
+}
+
+// updateEnvironment changes the columns and returns the row as stored. It reads
+// into a new value: a column set to NULL must not keep what was loaded before.
+func updateEnvironment(
+	ctx context.Context,
+	db *gorm.DB,
+	record model.Environment,
+	columns map[string]any,
+) (model.Environment, error) {
+	var updated model.Environment
+
+	update := db.WithContext(ctx).
+		Model(&updated).
+		Clauses(clause.Returning{}).
+		Where("id = ? AND project_id = ?", record.ID, record.ProjectID).
+		Updates(columns)
+
+	if database.IsConstraintError(update.Error) {
+		return model.Environment{}, fmt.Errorf("%w: database constraint violated", ErrConflict)
+	}
+
+	if update.Error != nil {
+		return model.Environment{}, fmt.Errorf("update environment: %w", update.Error)
+	}
+
+	if update.RowsAffected == 0 {
+		return model.Environment{}, ErrNotFound
+	}
+
+	return updated, nil
 }
 
 func recordAudit(
@@ -454,7 +462,7 @@ func logMutation(
 
 func toSummary(
 	workspaceID uuid.UUID,
-	record *ent.Environment,
+	record model.Environment,
 ) Summary {
 	var targetID *string
 
