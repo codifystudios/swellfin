@@ -37,6 +37,8 @@ swellfin setup --headless --workspace Default --slug default \
 Without `--token-file` the token goes to standard output. A token file must not
 exist yet and is created with mode `0600`.
 
+See [Headless Installation](headless.md) for running without the dashboard.
+
 ## Using a Token
 
 ```http

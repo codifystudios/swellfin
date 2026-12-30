@@ -162,6 +162,21 @@ jobs:
             -f deploy/compose/compose.dev.yml \
             down --volumes --remove-orphans
 
+  image:
+    name: Image
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install and call headless swellfin
+        run: bash scripts/smoke-headless.sh
+
   web:
     name: Web
     if: github.event_name != 'schedule'
