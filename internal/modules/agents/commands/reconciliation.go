@@ -266,7 +266,7 @@ func (r *Reconciler) reconcileAgent(
 
 		if _, err := access.LockTarget(
 			ctx,
-			client,
+			tx.Session,
 			target.WorkspaceID,
 			target.ID,
 		); err != nil {

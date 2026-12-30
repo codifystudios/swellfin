@@ -45,7 +45,7 @@ func (s *Service) EnqueueCommand(
 		targetID,
 		func(
 			tx database.Tx,
-			target *ent.DeploymentTarget,
+			target *model.DeploymentTarget,
 		) error {
 			txClient := tx.Ent
 
@@ -159,7 +159,7 @@ func (s *Service) EnqueueCommand(
 }
 
 func summarizeCommand(
-	target *ent.DeploymentTarget,
+	target *model.DeploymentTarget,
 	record *ent.AgentCommand,
 ) CommandSummary {
 	return CommandSummary{

@@ -4,16 +4,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
+	"time"
 
-	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -45,7 +46,7 @@ func (s *Service) RotateCredential(
 			tx database.Tx,
 			auth access.Authenticated,
 		) error {
-			client := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := access.RequireSession(
 				auth,
@@ -61,18 +62,18 @@ func (s *Service) RotateCredential(
 				return ErrInvalidCredential
 			}
 
-			pending, err := client.AgentCredential.
-				Query().
-				Where(
-					agentcredential.AgentIDEQ(auth.Agent.ID),
-					agentcredential.StateEQ(
-						model.CredentialStatePending,
-					),
-				).
-				ForUpdate().
-				Only(ctx)
+			var pending *model.AgentCredential
 
-			if err != nil && !ent.IsNotFound(err) {
+			var found model.AgentCredential
+
+			err := orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("agent_id = ? AND state = ?", auth.Agent.ID, model.CredentialStatePending).
+				Take(&found).Error
+			switch {
+			case err == nil:
+				pending = &found
+			case !errors.Is(err, gorm.ErrRecordNotFound):
 				return ErrUnavailable
 			}
 
@@ -94,22 +95,7 @@ func (s *Service) RotateCredential(
 				}
 			}
 
-			keyExists, err := client.AgentCredential.
-				Query().
-				Where(
-					func(selector *sql.Selector) {
-						selector.Where(
-							sql.EQ(
-								selector.C(
-									agentcredential.
-										FieldPublicKeyFingerprint,
-								),
-								fingerprint[:],
-							),
-						)
-					},
-				).
-				Exist(ctx)
+			keyExists, err := publicKeyKnown(orm, fingerprint[:])
 			if err != nil {
 				return ErrUnavailable
 			}
@@ -119,13 +105,8 @@ func (s *Service) RotateCredential(
 			}
 
 			if pending != nil {
-				err := client.AgentCredential.
-					UpdateOneID(pending.ID).
-					SetState(model.CredentialStateRevoked).
-					SetRevokedAt(auth.Now).
-					Exec(ctx)
-				if err != nil {
-					return ErrUnavailable
+				if err := revokeCredential(orm, pending.ID, auth.Now); err != nil {
+					return err
 				}
 
 				event := access.SystemAuditEvent(
@@ -167,23 +148,18 @@ func (s *Service) RotateCredential(
 				return ErrUnavailable
 			}
 
-			err = client.AgentCredential.
-				Create().
-				SetID(credentialID).
-				SetAgentID(auth.Agent.ID).
-				SetState(model.CredentialStatePending).
-				SetCertificateDer(issued.CertificateDER).
-				SetFingerprint(issued.Fingerprint[:]).
-				SetPublicKeyFingerprint(
-					issued.PublicKeyFingerprint[:],
-				).
-				SetIssuerFingerprint(
-					issued.IssuerFingerprint[:],
-				).
-				SetNotBefore(issued.NotBefore).
-				SetExpiresAt(issued.ExpiresAt).
-				SetCreatedAt(auth.Now).
-				Exec(ctx)
+			err = orm.Create(&model.AgentCredential{
+				ID:                   credentialID,
+				AgentID:              auth.Agent.ID,
+				State:                model.CredentialStatePending,
+				CertificateDER:       issued.CertificateDER,
+				Fingerprint:          issued.Fingerprint[:],
+				PublicKeyFingerprint: issued.PublicKeyFingerprint[:],
+				IssuerFingerprint:    issued.IssuerFingerprint[:],
+				NotBefore:            issued.NotBefore,
+				ExpiresAt:            issued.ExpiresAt,
+				CreatedAt:            auth.Now,
+			}).Error
 			if err != nil {
 				return ErrUnavailable
 			}
@@ -237,10 +213,10 @@ func (s *Service) RotateCredential(
 
 func (s *Service) pendingCredentialResponse(
 	auth access.Authenticated,
-	pending *ent.AgentCredential,
+	pending *model.AgentCredential,
 ) (protocol.RotateCredentialResponse, error) {
 	verified, err := s.guard.Authority.VerifyClientCertificate(
-		pending.CertificateDer,
+		pending.CertificateDER,
 		auth.Now,
 	)
 	if err != nil {
@@ -255,7 +231,7 @@ func (s *Service) pendingCredentialResponse(
 	if !access.ValidStoredCredential(
 		pending,
 		verified,
-		pending.CertificateDer,
+		pending.CertificateDER,
 		auth.Now,
 		true,
 	) {
@@ -266,7 +242,7 @@ func (s *Service) pendingCredentialResponse(
 		Credential: protocol.Credential{
 			ID: pending.ID,
 			CertificateChain: [][]byte{
-				bytes.Clone(pending.CertificateDer),
+				bytes.Clone(pending.CertificateDER),
 				s.guard.Authority.CertificateDER(),
 			},
 			ExpiresAt: pending.ExpiresAt,
@@ -278,4 +254,16 @@ func (s *Service) pendingCredentialResponse(
 	}
 
 	return result, nil
+}
+
+// revokeCredential revokes a locked credential.
+func revokeCredential(orm *gorm.DB, credentialID uuid.UUID, now time.Time) error {
+	update := orm.Model(&model.AgentCredential{}).
+		Where("id = ?", credentialID).
+		Updates(map[string]any{"state": model.CredentialStateRevoked, "revoked_at": now})
+	if update.Error != nil || update.RowsAffected != 1 {
+		return ErrUnavailable
+	}
+
+	return nil
 }

@@ -2,19 +2,18 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -41,19 +40,17 @@ func (s *Service) RevokeAgent(
 		targetID,
 		func(
 			tx database.Tx,
-			target *ent.DeploymentTarget,
+			target *model.DeploymentTarget,
 		) error {
-			client := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := client.Agent.Query().
-				Where(
-					agent.IDEQ(agentID),
-					agent.TargetIDEQ(target.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+			record := &model.Agent{}
 
-			if ent.IsNotFound(err) {
+			err := orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("id = ? AND target_id = ?", agentID, target.ID).
+				Take(record).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrAgentNotFound
 			}
 			if err != nil {
@@ -67,28 +64,20 @@ func (s *Service) RevokeAgent(
 
 			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
-			credentials, err := client.AgentCredential.
-				Query().
-				Where(
-					agentcredential.AgentIDEQ(record.ID),
-					agentcredential.StateIn(
-						model.CredentialStateActive,
-						model.CredentialStatePending,
-					),
-				).
-				ForUpdate().
-				All(ctx)
+			var credentials []model.AgentCredential
+
+			err = orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("agent_id = ? AND state IN ?", record.ID,
+					[]model.CredentialState{model.CredentialStateActive, model.CredentialStatePending}).
+				Find(&credentials).Error
 			if err != nil {
 				return ErrUnavailable
 			}
 
 			for _, credential := range credentials {
-				if err := client.AgentCredential.
-					UpdateOneID(credential.ID).
-					SetState(model.CredentialStateRevoked).
-					SetRevokedAt(now).
-					Exec(ctx); err != nil {
-					return ErrUnavailable
+				if err := revokeCredential(orm, credential.ID, now); err != nil {
+					return err
 				}
 
 				event := access.UserAuditEvent(
@@ -111,25 +100,19 @@ func (s *Service) RevokeAgent(
 				events = append(events, event)
 			}
 
-			tokens, err := client.AgentEnrollmentToken.
-				Query().
-				Where(
-					agentenrollmenttoken.TargetIDEQ(target.ID),
-					agentenrollmenttoken.ConsumedAtIsNil(),
-					agentenrollmenttoken.RevokedAtIsNil(),
-				).
-				ForUpdate().
-				All(ctx)
+			var tokens []model.AgentEnrollmentToken
+
+			err = orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("target_id = ? AND consumed_at IS NULL AND revoked_at IS NULL", target.ID).
+				Find(&tokens).Error
 			if err != nil {
 				return ErrUnavailable
 			}
 
 			for _, token := range tokens {
-				if err := client.AgentEnrollmentToken.
-					UpdateOneID(token.ID).
-					SetRevokedAt(now).
-					Exec(ctx); err != nil {
-					return ErrUnavailable
+				if _, err := revokeToken(orm, &token, now); err != nil {
+					return err
 				}
 
 				event := access.UserAuditEvent(
@@ -181,17 +164,23 @@ func (s *Service) RevokeAgent(
 			events = append(events, reconciled...)
 			events = append(events, canceled...)
 
-			record, err = client.Agent.
-				UpdateOneID(record.ID).
-				SetRevokedAt(now).
-				SetUpdatedAt(now).
-				ClearSessionID().
-				ClearProtocolVersion().
-				ClearSessionStartedAt().
-				Save(ctx)
-			if err != nil {
+			revoked := &model.Agent{}
+
+			update := orm.Model(revoked).
+				Clauses(clause.Returning{}).
+				Where("id = ?", record.ID).
+				Updates(map[string]any{
+					"revoked_at":         now,
+					"updated_at":         now,
+					"session_id":         nil,
+					"protocol_version":   nil,
+					"session_started_at": nil,
+				})
+			if update.Error != nil || update.RowsAffected != 1 {
 				return ErrUnavailable
 			}
+
+			record = revoked
 
 			event := access.UserAuditEvent(
 				audit.ActionAgentRevoked,
@@ -229,8 +218,8 @@ func (s *Service) RevokeAgent(
 }
 
 func summarizeAgent(
-	target *ent.DeploymentTarget,
-	record *ent.Agent,
+	target *model.DeploymentTarget,
+	record *model.Agent,
 ) AgentSummary {
 	var version *protocol.Version
 

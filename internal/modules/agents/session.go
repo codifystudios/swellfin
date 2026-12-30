@@ -5,12 +5,13 @@ import (
 	"crypto/tls"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -43,7 +44,7 @@ func (s *Service) Hello(
 			tx database.Tx,
 			auth access.Authenticated,
 		) error {
-			client := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if auth.Agent.LastSeenAt != nil &&
 				auth.Now.Before(*auth.Agent.LastSeenAt) {
@@ -67,17 +68,16 @@ func (s *Service) Hello(
 
 			sessionID := uuid.New()
 
-			err := client.Agent.
-				UpdateOneID(auth.Agent.ID).
-				SetSessionID(sessionID).
-				SetProtocolVersion(int(version)).
-				SetAgentVersion(request.AgentVersion).
-				SetSessionStartedAt(auth.Now).
-				SetLastSeenAt(auth.Now).
-				SetUpdatedAt(auth.Now).
-				Exec(ctx)
+			err := updateAgent(orm, auth.Agent.ID, map[string]any{
+				"session_id":         sessionID,
+				"protocol_version":   int(version),
+				"agent_version":      request.AgentVersion,
+				"session_started_at": auth.Now,
+				"last_seen_at":       auth.Now,
+				"updated_at":         auth.Now,
+			})
 			if err != nil {
-				return ErrUnavailable
+				return err
 			}
 
 			result = protocol.HelloResponse{
@@ -127,7 +127,7 @@ func (s *Service) Heartbeat(
 			tx database.Tx,
 			auth access.Authenticated,
 		) error {
-			client := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := access.RequireSession(
 				auth,
@@ -136,13 +136,12 @@ func (s *Service) Heartbeat(
 				return err
 			}
 
-			err := client.Agent.
-				UpdateOneID(auth.Agent.ID).
-				SetLastSeenAt(auth.Now).
-				SetUpdatedAt(auth.Now).
-				Exec(ctx)
+			err := updateAgent(orm, auth.Agent.ID, map[string]any{
+				"last_seen_at": auth.Now,
+				"updated_at":   auth.Now,
+			})
 			if err != nil {
-				return ErrUnavailable
+				return err
 			}
 
 			result = protocol.HeartbeatResponse{
@@ -166,39 +165,30 @@ func activatePendingCredential(
 	auth access.Authenticated,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
-	client := db.Ent
+	orm := db.ORM.WithContext(ctx)
 
 	if auth.Credential.State != model.CredentialStatePending {
 		return nil, ErrInvalidCredential
 	}
 
-	active, err := client.AgentCredential.
-		Query().
-		Where(
-			agentcredential.AgentIDEQ(auth.Agent.ID),
-			agentcredential.StateEQ(model.CredentialStateActive),
-		).
-		ForUpdate().
-		Only(ctx)
+	var active model.AgentCredential
+
+	err := orm.
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("agent_id = ? AND state = ?", auth.Agent.ID, model.CredentialStateActive).
+		Take(&active).Error
 	if err != nil {
 		return nil, ErrUnavailable
 	}
 
-	err = client.AgentCredential.
-		UpdateOneID(active.ID).
-		SetState(model.CredentialStateRevoked).
-		SetRevokedAt(auth.Now).
-		Exec(ctx)
-	if err != nil {
-		return nil, ErrUnavailable
+	if err := revokeCredential(orm, active.ID, auth.Now); err != nil {
+		return nil, err
 	}
 
-	err = client.AgentCredential.
-		UpdateOneID(auth.Credential.ID).
-		SetState(model.CredentialStateActive).
-		SetActivatedAt(auth.Now).
-		Exec(ctx)
-	if err != nil {
+	activated := orm.Model(&model.AgentCredential{}).
+		Where("id = ?", auth.Credential.ID).
+		Updates(map[string]any{"state": model.CredentialStateActive, "activated_at": auth.Now})
+	if activated.Error != nil || activated.RowsAffected != 1 {
 		return nil, ErrUnavailable
 	}
 
@@ -230,6 +220,16 @@ func activatePendingCredential(
 	}
 
 	return events, nil
+}
+
+// updateAgent changes the columns of a locked agent.
+func updateAgent(orm *gorm.DB, agentID uuid.UUID, columns map[string]any) error {
+	update := orm.Model(&model.Agent{}).Where("id = ?", agentID).Updates(columns)
+	if update.Error != nil || update.RowsAffected != 1 {
+		return ErrUnavailable
+	}
+
+	return nil
 }
 
 func transportInfo(

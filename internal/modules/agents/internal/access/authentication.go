@@ -4,21 +4,22 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"time"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 // Authenticated is the locked state of an agent that proved its identity.
 type Authenticated struct {
-	Target      *ent.DeploymentTarget
-	Agent       *ent.Agent
-	Credential  *ent.AgentCredential
+	Target      *model.DeploymentTarget
+	Agent       *model.Agent
+	Credential  *model.AgentCredential
 	Certificate agentpki.VerifiedCredential
 	Now         time.Time
 }
@@ -32,7 +33,7 @@ func (s *Guard) WithAuthenticatedAgent(
 	fn func(database.Tx, Authenticated) error,
 ) error {
 	if s == nil ||
-		s.Store == nil || s.Store.Client == nil ||
+		s.Store == nil || s.Store.SQLDB() == nil ||
 		s.Authority == nil ||
 		s.Now == nil {
 		return ErrUnavailable
@@ -53,11 +54,11 @@ func (s *Guard) WithAuthenticatedAgent(
 	identity := verified.Identity
 
 	err = s.Store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		target, err := LockTarget(
 			ctx,
-			client,
+			tx.Session,
 			identity.Identity.WorkspaceID,
 			identity.Identity.TargetID,
 		)
@@ -72,15 +73,13 @@ func (s *Guard) WithAuthenticatedAgent(
 			return ErrInvalidCredential
 		}
 
-		record, err := client.Agent.Query().
-			Where(
-				agent.IDEQ(identity.Identity.AgentID),
-				agent.TargetIDEQ(target.ID),
-			).
-			ForUpdate().
-			Only(ctx)
+		var record model.Agent
 
-		if ent.IsNotFound(err) {
+		err = orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ? AND target_id = ?", identity.Identity.AgentID, target.ID).
+			Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInvalidCredential
 		}
 		if err != nil {
@@ -91,18 +90,13 @@ func (s *Guard) WithAuthenticatedAgent(
 			return ErrAgentRevoked
 		}
 
-		credential, err := client.AgentCredential.
-			Query().
-			Where(
-				agentcredential.IDEQ(
-					identity.CredentialID,
-				),
-				agentcredential.AgentIDEQ(record.ID),
-			).
-			ForUpdate().
-			Only(ctx)
+		var credential model.AgentCredential
 
-		if ent.IsNotFound(err) {
+		err = orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ? AND agent_id = ?", identity.CredentialID, record.ID).
+			Take(&credential).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInvalidCredential
 		}
 		if err != nil {
@@ -120,7 +114,7 @@ func (s *Guard) WithAuthenticatedAgent(
 		}
 
 		if !ValidStoredCredential(
-			credential,
+			&credential,
 			verified,
 			connection.PeerCertificates[0].Raw,
 			now,
@@ -133,8 +127,8 @@ func (s *Guard) WithAuthenticatedAgent(
 			tx,
 			Authenticated{
 				Target:      target,
-				Agent:       record,
-				Credential:  credential,
+				Agent:       &record,
+				Credential:  &credential,
 				Certificate: verified,
 				Now:         now,
 			},
@@ -191,7 +185,7 @@ func (s *Guard) verifyTLSConnection(
 
 // ValidStoredCredential checks a stored credential against the presented one.
 func ValidStoredCredential(
-	credential *ent.AgentCredential,
+	credential *model.AgentCredential,
 	verified agentpki.VerifiedCredential,
 	certificateDER []byte,
 	now time.Time,
@@ -228,7 +222,7 @@ func ValidStoredCredential(
 	}
 
 	return bytes.Equal(
-		credential.CertificateDer,
+		credential.CertificateDER,
 		certificateDER,
 	) && bytes.Equal(
 		credential.Fingerprint,
