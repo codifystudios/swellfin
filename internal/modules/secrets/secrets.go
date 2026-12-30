@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
@@ -218,7 +218,7 @@ func (s *Service) withScope(
 		return ErrInvalidInput
 	}
 
-	if s == nil || s.store == nil || s.store.Client == nil {
+	if s == nil || s.store == nil {
 		return ErrInternal
 	}
 
@@ -247,8 +247,6 @@ func authorizeScope(
 	scope Scope,
 	mode accessMode,
 ) error {
-	client := db.Ent
-
 	if err := authorizeMembership(
 		ctx,
 		db,
@@ -264,7 +262,7 @@ func authorizeScope(
 
 	return lockScopeParents(
 		ctx,
-		client,
+		db.ORM.WithContext(ctx),
 		scope,
 		writing,
 		writing,
@@ -278,7 +276,7 @@ func authorizeScope(
 // encryption maintenance may also process archived scopes.
 func lockScopeParents(
 	ctx context.Context,
-	client *ent.Client,
+	db *gorm.DB,
 	scope Scope,
 	writeLock bool,
 	requireActive bool,
@@ -291,22 +289,18 @@ func lockScopeParents(
 		return nil
 	}
 
-	projectQuery := client.Project.
-		Query().
-		Where(
-			project.IDEQ(scope.ProjectID),
-			project.WorkspaceIDEQ(scope.WorkspaceID),
-		)
-
+	strength := clause.LockingStrengthShare
 	if writeLock {
-		projectQuery = projectQuery.ForUpdate()
-	} else {
-		projectQuery = projectQuery.ForShare()
+		strength = clause.LockingStrengthUpdate
 	}
 
-	projectRecord, err := projectQuery.Only(ctx)
+	// A new session, so that one statement does not carry into the next.
+	locked := db.WithContext(ctx).Clauses(clause.Locking{Strength: strength}).Session(&gorm.Session{})
 
-	if ent.IsNotFound(err) {
+	var project model.Project
+
+	err := locked.Where("id = ? AND workspace_id = ?", scope.ProjectID, scope.WorkspaceID).Take(&project).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrNotFound
 	}
 
@@ -314,25 +308,13 @@ func lockScopeParents(
 		return err
 	}
 
-	archived := projectRecord.ArchivedAt != nil
+	archived := project.ArchivedAt != nil
 
 	if scope.Type() == ScopeEnvironment {
-		environmentQuery := client.Environment.
-			Query().
-			Where(
-				environment.IDEQ(scope.EnvironmentID),
-				environment.ProjectIDEQ(projectRecord.ID),
-			)
+		var environment model.Environment
 
-		if writeLock {
-			environmentQuery = environmentQuery.ForUpdate()
-		} else {
-			environmentQuery = environmentQuery.ForShare()
-		}
-
-		environmentRecord, err := environmentQuery.Only(ctx)
-
-		if ent.IsNotFound(err) {
+		err := locked.Where("id = ? AND project_id = ?", scope.EnvironmentID, project.ID).Take(&environment).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -340,8 +322,7 @@ func lockScopeParents(
 			return err
 		}
 
-		archived = archived ||
-			environmentRecord.ArchivedAt != nil
+		archived = archived || environment.ArchivedAt != nil
 	}
 
 	if requireActive && archived {

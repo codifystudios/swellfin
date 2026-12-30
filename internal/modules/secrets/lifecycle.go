@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -70,11 +70,11 @@ func (s *Service) setDisabled(
 		scope,
 		writeAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findSecret(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				secretID,
 				true,
@@ -85,7 +85,7 @@ func (s *Service) setDisabled(
 
 			version, err := currentVersion(
 				ctx,
-				txClient,
+				orm,
 				record.ID,
 			)
 			if err != nil {
@@ -109,17 +109,15 @@ func (s *Service) setDisabled(
 
 			now := time.Now().UTC()
 
-			builder := txClient.Secret.
-				UpdateOneID(record.ID).
-				SetUpdatedAt(now)
-
+			var disabledAt *time.Time
 			if disabled {
-				builder.SetDisabledAt(now)
-			} else {
-				builder.ClearDisabledAt()
+				disabledAt = &now
 			}
 
-			record, err = builder.Save(ctx)
+			record, err = updateSecret(ctx, orm, record.ID, map[string]any{
+				"updated_at":  now,
+				"disabled_at": disabledAt,
+			})
 			if err != nil {
 				return err
 			}
@@ -195,11 +193,11 @@ func (s *Service) Delete(
 		scope,
 		ownerWriteAccess,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findSecret(
 				ctx,
-				txClient,
+				orm,
 				scope,
 				secretID,
 				true,
@@ -218,38 +216,27 @@ func (s *Service) Delete(
 
 			// Remove encrypted versions explicitly. Never
 			// decrypt secret values during deletion.
-			_, err = txClient.SecretVersion.
-				Delete().
-				Where(
-					secretversion.SecretIDEQ(record.ID),
-				).
-				Exec(ctx)
+			err = orm.Where("secret_id = ?", record.ID).Delete(&model.SecretVersion{}).Error
 			if database.IsConstraintError(err) {
 				return ErrConflict
 			}
-
 			if err != nil {
 				return err
 			}
 
-			count, err := txClient.Secret.
-				Delete().
+			deletion := orm.
 				Where(
-					secret.IDEQ(record.ID),
-					secret.WorkspaceIDEQ(scope.WorkspaceID),
-					secret.NameEQ(record.Name),
-					secret.DisabledAtNotNil(),
+					"id = ? AND workspace_id = ? AND name = ? AND disabled_at IS NOT NULL",
+					record.ID, scope.WorkspaceID, record.Name,
 				).
-				Exec(ctx)
-			if database.IsConstraintError(err) {
+				Delete(&model.Secret{})
+			if database.IsConstraintError(deletion.Error) {
 				return ErrConflict
 			}
-
-			if err != nil {
-				return err
+			if deletion.Error != nil {
+				return deletion.Error
 			}
-
-			if count != 1 {
+			if deletion.RowsAffected != 1 {
 				return ErrConflict
 			}
 

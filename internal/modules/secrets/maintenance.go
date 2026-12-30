@@ -4,12 +4,11 @@ import (
 	"context"
 	"sort"
 
-	"github.com/google/uuid"
+	"gorm.io/gorm"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -27,10 +26,10 @@ type KeySelection struct {
 }
 
 type KeyUsage struct {
-	Provider   string `json:"key_provider"`
+	Provider   string `json:"key_provider" gorm:"column:key_provider"`
 	KeyID      string `json:"key_id"`
 	KeyVersion int64  `json:"key_version"`
-	References int64  `json:"count"`
+	References int64  `json:"count" gorm:"column:count"`
 }
 
 type RewrapBatchResult struct {
@@ -55,12 +54,8 @@ func (selection KeySelection) Validate() error {
 
 func (selection KeySelection) matches(
 	workspaceID uuid.UUID,
-	version *ent.SecretVersion,
+	version model.SecretVersion,
 ) bool {
-	if version == nil {
-		return false
-	}
-
 	if selection.WorkspaceID != uuid.Nil &&
 		selection.WorkspaceID != workspaceID {
 		return false
@@ -84,26 +79,18 @@ func (s *MaintenanceService) KeyUsage(
 		return nil, err
 	}
 
-	query := s.store.Client.SecretVersion.Query()
+	query := s.store.Session().ORM.WithContext(ctx).Model(&model.SecretVersion{})
 
 	if workspaceID != uuid.Nil {
-		query.Where(
-			secretversion.HasSecretWith(
-				secret.WorkspaceIDEQ(workspaceID),
-			),
-		)
+		query = inWorkspace(query, workspaceID)
 	}
 
 	result := make([]KeyUsage, 0)
 
 	err := query.
-		GroupBy(
-			secretversion.FieldKeyProvider,
-			secretversion.FieldKeyID,
-			secretversion.FieldKeyVersion,
-		).
-		Aggregate(ent.Count()).
-		Scan(ctx, &result)
+		Select("key_provider, key_id, key_version, COUNT(*) AS count").
+		Group("key_provider, key_id, key_version").
+		Scan(&result).Error
 	if err != nil {
 		return nil, sanitizeError(err)
 	}
@@ -141,15 +128,14 @@ func (s *MaintenanceService) CountKeyReferences(
 		return 0, err
 	}
 
-	count, err := selectedVersions(
-		s.store.Client,
-		selection,
-	).Count(ctx)
+	var count int64
+
+	err := selectedVersions(s.store.Session().ORM.WithContext(ctx), selection).Count(&count).Error
 	if err != nil {
 		return 0, sanitizeError(err)
 	}
 
-	return count, nil
+	return int(count), nil
 }
 
 // RewrapBatch commits each selected version independently.
@@ -184,25 +170,17 @@ func (s *MaintenanceService) RewrapBatch(
 
 	ctx = ensureRequestID(ctx)
 
-	candidates, err := selectedVersions(
-		s.store.Client,
-		selection,
-	).
-		Order(secretversion.ByID()).
+	var candidates []struct {
+		VersionID   uuid.UUID
+		WorkspaceID uuid.UUID
+	}
+
+	err := selectedVersions(s.store.Session().ORM.WithContext(ctx), selection).
+		Select("secret_versions.id AS version_id, secrets.workspace_id").
+		Joins("JOIN secrets ON secrets.id = secret_versions.secret_id").
+		Order("secret_versions.id").
 		Limit(limit).
-		Select(
-			secretversion.FieldID,
-			secretversion.FieldSecretID,
-		).
-		WithSecret(
-			func(query *ent.SecretQuery) {
-				query.Select(
-					secret.FieldID,
-					secret.FieldWorkspaceID,
-				)
-			},
-		).
-		All(ctx)
+		Scan(&candidates).Error
 	if err != nil {
 		return result, sanitizeError(err)
 	}
@@ -212,15 +190,10 @@ func (s *MaintenanceService) RewrapBatch(
 	var operationErr error
 
 	for _, candidate := range candidates {
-		if candidate.Edges.Secret == nil {
-			operationErr = ErrInternal
-			break
-		}
-
 		item, err := s.rewrapVersion(
 			ctx,
-			candidate.Edges.Secret.WorkspaceID,
-			candidate.ID,
+			candidate.WorkspaceID,
+			candidate.VersionID,
 			&selection,
 		)
 		if err != nil {
@@ -256,34 +229,29 @@ func (s *MaintenanceService) RewrapBatch(
 	return result, nil
 }
 
-func selectedVersions(
-	client *ent.Client,
-	selection KeySelection,
-) *ent.SecretVersionQuery {
-	query := client.SecretVersion.
-		Query().
-		Where(
-			secretversion.KeyProviderEQ(selection.Provider),
-			secretversion.KeyIDEQ(selection.KeyID),
-			secretversion.KeyVersionEQ(int64(selection.KeyVersion)),
-		)
+func selectedVersions(db *gorm.DB, selection KeySelection) *gorm.DB {
+	query := db.Model(&model.SecretVersion{}).Where(
+		"key_provider = ? AND key_id = ? AND key_version = ?",
+		selection.Provider, selection.KeyID, int64(selection.KeyVersion),
+	)
 
 	if selection.WorkspaceID != uuid.Nil {
-		query.Where(
-			secretversion.HasSecretWith(
-				secret.WorkspaceIDEQ(selection.WorkspaceID),
-			),
-		)
+		query = inWorkspace(query, selection.WorkspaceID)
 	}
 
 	return query
+}
+
+// inWorkspace narrows a query of versions to the secrets of one workspace.
+func inWorkspace(query *gorm.DB, workspaceID uuid.UUID) *gorm.DB {
+	return query.Where("secret_versions.secret_id IN (SELECT s.id FROM secrets s WHERE s.workspace_id = ?)", workspaceID)
 }
 
 func (s *MaintenanceService) validateWorkspace(
 	ctx context.Context,
 	workspaceID uuid.UUID,
 ) error {
-	if s == nil || s.store == nil || s.store.Client == nil {
+	if s == nil || s.store == nil {
 		return ErrInternal
 	}
 
@@ -295,15 +263,17 @@ func (s *MaintenanceService) validateWorkspace(
 		return nil
 	}
 
-	exists, err := s.store.Client.Workspace.
-		Query().
-		Where(workspace.IDEQ(workspaceID)).
-		Exist(ctx)
+	var found int64
+
+	err := s.store.Session().ORM.WithContext(ctx).
+		Model(&model.Workspace{}).
+		Where("id = ?", workspaceID).
+		Count(&found).Error
 	if err != nil {
 		return sanitizeError(err)
 	}
 
-	if !exists {
+	if found == 0 {
 		return ErrNotFound
 	}
 
