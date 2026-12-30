@@ -36,19 +36,19 @@ const encoder = new TextEncoder();
 
 function getErrorMessage(error: unknown): string {
   switch (getProjectErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to edit this project.";
 
-    case 107:
+    case "invalid_request":
       return "Please check your project details.";
 
-    case 404:
+    case "project_not_found":
       return "This project could not be found.";
 
-    case 409:
+    case "project_conflict":
       return "The slug is already in use or the project was modified. Refresh before retrying.";
 
     default:
@@ -90,7 +90,7 @@ export function EditProjectDialog({ userId, project, refreshing }: EditProjectDi
         throw new Error("Realtime connection unavailable.");
       }
 
-      return updateProject(client, input);
+      return updateProject(input);
     },
 
     retry: false,

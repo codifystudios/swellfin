@@ -20,6 +20,7 @@ import {
   deleteProject,
   getProject,
   getProjectErrorCode,
+  isFinalProjectError,
   projectDetailQueryKey,
   projectQueryKey,
   projectsPath,
@@ -63,16 +64,16 @@ function formatDate(value: string): string {
 
 function projectErrorMessage(error: unknown): string {
   switch (getProjectErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid. Please sign in again.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to access this project.";
 
-    case 107:
+    case "invalid_request":
       return "The project request is invalid.";
 
-    case 404:
+    case "project_not_found":
       return "This project could not be found.";
 
     default:
@@ -274,7 +275,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
         throw new Error("Invalid project identifiers.");
       }
 
-      return getProject(client, workspaceId, projectId);
+      return getProject(workspaceId, projectId);
     },
 
     enabled,
@@ -282,15 +283,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
     staleTime: 0,
     gcTime: 0,
 
-    retry: (failureCount, error) => {
-      const code = getProjectErrorCode(error);
-
-      if (code === 101 || code === 103 || code === 107 || code === 404) {
-        return false;
-      }
-
-      return failureCount < 1;
-    },
+    retry: (failureCount, error) => !isFinalProjectError(error) && failureCount < 1,
   });
 
   const deletion = useMutation({
@@ -299,7 +292,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
         throw new Error("Realtime connection unavailable.");
       }
 
-      return deleteProject(client, input);
+      return deleteProject(input);
     },
 
     retry: false,
@@ -325,7 +318,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
       const code = getProjectErrorCode(error);
 
-      if (code === undefined || code === 404) {
+      if (code === undefined || code === "project_not_found") {
         toast.error("Project deletion could not be confirmed.");
       }
     },

@@ -36,19 +36,19 @@ type LifecycleMutationInput = ProjectLifecycleInput & {
 
 function getErrorMessage(error: unknown): string {
   switch (getProjectErrorCode(error)) {
-    case 101:
+    case "unauthenticated":
       return "Your session is no longer valid.";
 
-    case 103:
+    case "permission_denied":
       return "You do not have permission to change this project's archival state.";
 
-    case 107:
+    case "invalid_request":
       return "The project request is invalid.";
 
-    case 404:
+    case "project_not_found":
       return "This project could not be found.";
 
-    case 409:
+    case "project_conflict":
       return "The project was modified. Refresh before retrying.";
 
     default:
@@ -84,7 +84,7 @@ export function ProjectLifecycleDialog({
         projectId: input.projectId,
       };
 
-      return input.archived ? archiveProject(client, request) : restoreProject(client, request);
+      return input.archived ? archiveProject(request) : restoreProject(request);
     },
 
     retry: false,

@@ -54,7 +54,7 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
 
   const query = useQuery({
     queryKey: ["swellfin", "workspaces", userId],
-    queryFn: () => listWorkspaces(client),
+    queryFn: () => listWorkspaces(),
     enabled: Boolean(userId) && connection === State.Connected,
     staleTime: 0,
     gcTime: 0,

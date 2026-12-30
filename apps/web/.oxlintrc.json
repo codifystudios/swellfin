@@ -74,5 +74,5 @@
       }
     }
   ],
-  "ignorePatterns": ["dist/", "node_modules/", "coverage/"]
+  "ignorePatterns": ["dist/", "node_modules/", "coverage/", "src/lib/api/schema.d.ts"]
 }
