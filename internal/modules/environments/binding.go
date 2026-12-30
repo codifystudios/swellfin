@@ -10,7 +10,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -74,16 +73,11 @@ func (s *Service) setTarget(
 			model.RoleAdmin,
 		},
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			// withMutation already authorizes access and locks the active
 			// parent project. Lock the environment next and target last.
-			record, err := findEnvironmentForMutation(
-				ctx,
-				txClient,
-				projectID,
-				environmentID,
-			)
+			record, err := findEnvironmentForMutation(ctx, orm, projectID, environmentID)
 			if err != nil {
 				return err
 			}
@@ -120,26 +114,9 @@ func (s *Service) setTarget(
 				return nil
 			}
 
-			mutation := txClient.Environment.UpdateOne(record)
-
-			if targetID == nil {
-				mutation.ClearDeploymentTargetID()
-			} else {
-				mutation.SetDeploymentTargetID(*targetID)
-			}
-
-			updated, err := mutation.Save(ctx)
-
-			if database.IsConstraintError(err) {
-				return fmt.Errorf("%w: database constraint violated", ErrConflict)
-			}
-
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
+			updated, err := updateEnvironment(ctx, orm, record, map[string]any{"deployment_target_id": targetID})
 			if err != nil {
-				return fmt.Errorf("update environment target binding: %w", err)
+				return err
 			}
 
 			if err := recordAudit(

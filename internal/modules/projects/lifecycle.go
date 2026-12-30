@@ -2,17 +2,19 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
@@ -69,7 +71,7 @@ func (s *Service) setArchived(
 	var result LifecycleResult
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		workspaceService := workspaces.NewService(tx.Session)
 
@@ -84,15 +86,8 @@ func (s *Service) setArchived(
 			return err
 		}
 
-		record, err := txClient.Project.
-			Query().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-			).
-			Only(ctx)
-
-		if ent.IsNotFound(err) {
+		record, err := findProject(orm, workspaceID, projectID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
 
@@ -114,58 +109,43 @@ func (s *Service) setArchived(
 			return nil
 		}
 
-		mutation := txClient.Project.
-			Update().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-				project.UpdatedAtEQ(record.UpdatedAt),
-			)
+		// The row is not locked: it changes only if it is still as read above.
+		var updated model.Project
+
+		mutation := orm.Model(&updated).
+			Clauses(clause.Returning{}).
+			Where("id = ? AND workspace_id = ? AND updated_at = ?", projectID, workspaceID, record.UpdatedAt)
+
+		var archivedAt *time.Time
 
 		if archived {
-			mutation.
-				Where(project.ArchivedAtIsNil()).
-				SetArchivedAt(time.Now().UTC())
+			mutation = mutation.Where("archived_at IS NULL")
+			now := time.Now().UTC()
+			archivedAt = &now
 		} else {
-			mutation.
-				Where(project.ArchivedAtEQ(*record.ArchivedAt)).
-				ClearArchivedAt()
+			mutation = mutation.Where("archived_at = ?", *record.ArchivedAt)
 		}
 
-		count, err := mutation.Save(ctx)
+		update := mutation.Updates(map[string]any{"archived_at": archivedAt})
 
-		if ent.IsConstraintError(err) {
+		if database.IsConstraintError(update.Error) {
 			return fmt.Errorf(
 				"%w: database constraint violated",
 				ErrConflict,
 			)
 		}
 
-		if err != nil {
+		if update.Error != nil {
 			return fmt.Errorf(
 				"update project lifecycle: %w",
-				err,
+				update.Error,
 			)
 		}
 
-		if count != 1 {
+		if update.RowsAffected != 1 {
 			return fmt.Errorf(
 				"%w: project changed concurrently",
 				ErrConflict,
-			)
-		}
-
-		updated, err := txClient.Project.
-			Query().
-			Where(
-				project.IDEQ(projectID),
-				project.WorkspaceIDEQ(workspaceID),
-			).
-			Only(ctx)
-		if err != nil {
-			return fmt.Errorf(
-				"query project after lifecycle operation: %w",
-				err,
 			)
 		}
 
