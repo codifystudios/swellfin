@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateEnvironmentEvents(t *testing.T) {
@@ -22,12 +22,12 @@ func TestValidateEnvironmentEvents(t *testing.T) {
 		t.Run(string(action), func(t *testing.T) {
 			validEvent := Event{
 				WorkspaceID:  uuid.New(),
-				ActorType:    auditevent.ActorTypeUser,
+				ActorType:    model.ActorTypeUser,
 				ActorID:      uuid.New(),
 				Action:       action,
 				ResourceType: ResourceEnvironment,
 				ResourceID:   uuid.New(),
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 				RequestID:    uuid.New(),
 			}
 
@@ -71,7 +71,7 @@ func TestValidateEnvironmentEvents(t *testing.T) {
 				{
 					name: "invalid_actor_type",
 					mutate: func(event *Event) {
-						event.ActorType = auditevent.ActorTypeSystem
+						event.ActorType = model.ActorTypeSystem
 					},
 				},
 				{
@@ -83,7 +83,7 @@ func TestValidateEnvironmentEvents(t *testing.T) {
 				{
 					name: "invalid_outcome",
 					mutate: func(event *Event) {
-						event.Outcome = auditevent.Outcome("invalid")
+						event.Outcome = model.Outcome("invalid")
 					},
 				},
 			}

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateSecretAuditEvents(t *testing.T) {
@@ -40,12 +40,12 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 		t.Run(string(tt.action), func(t *testing.T) {
 			valid := Event{
 				WorkspaceID:  uuid.New(),
-				ActorType:    auditevent.ActorTypeUser,
+				ActorType:    model.ActorTypeUser,
 				ActorID:      uuid.New(),
 				Action:       tt.action,
 				ResourceType: tt.resource,
 				ResourceID:   uuid.New(),
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 				RequestID:    uuid.New(),
 			}
 
@@ -93,7 +93,7 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 				{
 					"system actor",
 					func(e *Event) {
-						e.ActorType = auditevent.ActorTypeSystem
+						e.ActorType = model.ActorTypeSystem
 					},
 				},
 				{
@@ -127,12 +127,12 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 func TestSecretAuditResourceBoundaries(t *testing.T) {
 	event := Event{
 		WorkspaceID:  uuid.New(),
-		ActorType:    auditevent.ActorTypeUser,
+		ActorType:    model.ActorTypeUser,
 		ActorID:      uuid.New(),
 		Action:       ActionSecretKeyRewrapped,
 		ResourceType: ResourceSecret,
 		ResourceID:   uuid.New(),
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 

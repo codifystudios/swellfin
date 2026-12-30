@@ -9,6 +9,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type Execution struct {
@@ -105,7 +106,7 @@ func (s *Service) BeginExecution(
 
 				_, err := client.Operation.
 					UpdateOneID(record.ID).
-					SetStatus(operation.StatusCanceled).
+					SetStatus(model.OperationStatusCanceled).
 					SetFinishedAt(time.Now().UTC()).
 					ClearRunToken().
 					SetErrorCode("").
@@ -139,7 +140,7 @@ func (s *Service) BeginExecution(
 
 			builder := client.Operation.
 				UpdateOneID(record.ID).
-				SetStatus(operation.StatusRunning).
+				SetStatus(model.OperationStatusRunning).
 				SetAttemptCount(attempt).
 				SetRunToken(runToken).
 				SetErrorCode("")
@@ -258,7 +259,7 @@ func (s *Service) FinishExecution(
 
 			builder := client.Operation.
 				UpdateOneID(record.ID).
-				SetStatus(operation.Status(nextStatus)).
+				SetStatus(model.OperationStatus(nextStatus)).
 				SetErrorCode(errorCode).
 				ClearRunToken()
 

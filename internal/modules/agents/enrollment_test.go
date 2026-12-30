@@ -14,10 +14,10 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -177,7 +177,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 	}
 
 	if credential.AgentID != record.ID ||
-		credential.State != agentcredential.StateActive ||
+		credential.State != model.CredentialStateActive ||
 		credential.ActivatedAt == nil ||
 		credential.RevokedAt != nil {
 		t.Fatal("unexpected initial credential state")
@@ -291,7 +291,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if event.ActorType != auditevent.ActorTypeSystem ||
+		if event.ActorType != model.ActorTypeSystem ||
 			event.ActorID != nil ||
 			event.RequestID == nil ||
 			*event.RequestID == uuid.Nil {
@@ -441,7 +441,7 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 			workspacemembership.UserIDEQ(f.adminID),
 			workspacemembership.WorkspaceIDEQ(f.workspaceID),
 		).
-		SetRole(workspacemembership.RoleMember).
+		SetRole(model.RoleMember).
 		Save(f.ctx)
 	if err != nil {
 		t.Fatal(err)

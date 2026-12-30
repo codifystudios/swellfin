@@ -15,6 +15,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCommandUpdate is the builder for updating AgentCommand entities.
@@ -31,13 +32,13 @@ func (_u *AgentCommandUpdate) Where(ps ...predicate.AgentCommand) *AgentCommandU
 }
 
 // SetState sets the "state" field.
-func (_u *AgentCommandUpdate) SetState(v agentcommand.State) *AgentCommandUpdate {
+func (_u *AgentCommandUpdate) SetState(v model.CommandState) *AgentCommandUpdate {
 	_u.mutation.SetState(v)
 	return _u
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_u *AgentCommandUpdate) SetNillableState(v *agentcommand.State) *AgentCommandUpdate {
+func (_u *AgentCommandUpdate) SetNillableState(v *model.CommandState) *AgentCommandUpdate {
 	if v != nil {
 		_u.SetState(*v)
 	}
@@ -301,13 +302,13 @@ type AgentCommandUpdateOne struct {
 }
 
 // SetState sets the "state" field.
-func (_u *AgentCommandUpdateOne) SetState(v agentcommand.State) *AgentCommandUpdateOne {
+func (_u *AgentCommandUpdateOne) SetState(v model.CommandState) *AgentCommandUpdateOne {
 	_u.mutation.SetState(v)
 	return _u
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_u *AgentCommandUpdateOne) SetNillableState(v *agentcommand.State) *AgentCommandUpdateOne {
+func (_u *AgentCommandUpdateOne) SetNillableState(v *model.CommandState) *AgentCommandUpdateOne {
 	if v != nil {
 		_u.SetState(*v)
 	}

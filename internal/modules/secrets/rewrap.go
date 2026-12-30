@@ -11,11 +11,11 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -212,11 +212,11 @@ func (s *MaintenanceService) rewrapVersion(
 				ctx,
 				audit.Event{
 					WorkspaceID:  record.WorkspaceID,
-					ActorType:    auditevent.ActorTypeSystem,
+					ActorType:    model.ActorTypeSystem,
 					Action:       audit.ActionSecretKeyRewrapped,
 					ResourceType: audit.ResourceSecretVersion,
 					ResourceID:   version.ID,
-					Outcome:      auditevent.OutcomeSuccess,
+					Outcome:      model.OutcomeSuccess,
 				},
 			)
 			if err != nil {
@@ -241,7 +241,7 @@ func (s *MaintenanceService) rewrapVersion(
 			"workspace_id", result.WorkspaceID.String(),
 			"secret_id", result.SecretID.String(),
 			"secret_version_id", result.VersionID.String(),
-			"actor_type", string(auditevent.ActorTypeSystem),
+			"actor_type", string(model.ActorTypeSystem),
 			"previous_key_version", result.PreviousKeyVersion,
 			"key_version", result.KeyVersion,
 		)

@@ -18,7 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/apitest"
@@ -132,7 +132,7 @@ func TestExpiredToken(t *testing.T) {
 	record, err := env.Client.ServiceToken.Create().
 		SetWorkspaceID(env.WorkspaceID).
 		SetName("expired").
-		SetRole(servicetoken.RoleAdmin).
+		SetRole(model.RoleAdmin).
 		SetTokenHash(digest[:]).
 		SetCreatedBy(env.OwnerID).
 		SetCreatedAt(now.Add(-2 * time.Hour)).
@@ -191,7 +191,7 @@ func TestServiceAudit(t *testing.T) {
 	records, err := env.Client.AuditEvent.Query().
 		Where(
 			auditevent.WorkspaceIDEQ(env.WorkspaceID),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeService),
+			auditevent.ActorTypeEQ(model.ActorTypeService),
 		).All(t.Context())
 	if err != nil {
 		t.Fatal(err)

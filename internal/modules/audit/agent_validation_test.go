@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateAgentEvents(t *testing.T) {
@@ -67,39 +67,39 @@ func TestValidateAgentEvents(t *testing.T) {
 				Action:       test.action,
 				ResourceType: test.resource,
 				ResourceID:   uuid.New(),
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 				RequestID:    uuid.New(),
 			}
 
 			actors := []struct {
 				name      string
-				actorType auditevent.ActorType
+				actorType model.ActorType
 				actorID   uuid.UUID
 				allowed   bool
 			}{
 				{
 					name:      "user",
-					actorType: auditevent.ActorTypeUser,
+					actorType: model.ActorTypeUser,
 					actorID:   uuid.New(),
 					allowed:   test.allowUser,
 				},
 				{
 					name:      "system",
-					actorType: auditevent.ActorTypeSystem,
+					actorType: model.ActorTypeSystem,
 					allowed:   test.allowSystem,
 				},
 				{
 					name:      "user_without_actor_id",
-					actorType: auditevent.ActorTypeUser,
+					actorType: model.ActorTypeUser,
 				},
 				{
 					name:      "system_with_actor_id",
-					actorType: auditevent.ActorTypeSystem,
+					actorType: model.ActorTypeSystem,
 					actorID:   uuid.New(),
 				},
 				{
 					name:      "unknown_actor_type",
-					actorType: auditevent.ActorType("unknown"),
+					actorType: model.ActorType("unknown"),
 					actorID:   uuid.New(),
 				},
 			}
@@ -174,13 +174,13 @@ func testInvalidAgentEventFields(
 		{
 			name: "denied_outcome",
 			mutate: func(event *Event) {
-				event.Outcome = auditevent.OutcomeDenied
+				event.Outcome = model.OutcomeDenied
 			},
 		},
 		{
 			name: "failed_outcome",
 			mutate: func(event *Event) {
-				event.Outcome = auditevent.OutcomeFailure
+				event.Outcome = model.OutcomeFailure
 			},
 		},
 		{

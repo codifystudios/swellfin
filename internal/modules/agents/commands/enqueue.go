@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (s *Service) EnqueueCommand(
@@ -87,8 +88,8 @@ func (s *Service) EnqueueCommand(
 				Where(
 					agentcommand.AgentIDEQ(record.ID),
 					agentcommand.StateIn(
-						agentcommand.StateQueued,
-						agentcommand.StateLeased,
+						model.CommandStateQueued,
+						model.CommandStateLeased,
 					),
 				).
 				Count(ctx)
@@ -104,8 +105,8 @@ func (s *Service) EnqueueCommand(
 				Create().
 				SetAgentID(record.ID).
 				SetRequestedBy(userID).
-				SetKind(agentcommand.Kind(validated.Kind)).
-				SetState(agentcommand.StateQueued).
+				SetKind(model.CommandKind(validated.Kind)).
+				SetState(model.CommandStateQueued).
 				SetAttemptCount(0).
 				SetMaxAttempts(validated.MaxAttempts).
 				SetCreatedAt(now).

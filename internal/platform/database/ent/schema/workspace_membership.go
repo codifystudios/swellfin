@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entschema "entgo.io/ent/schema"
@@ -29,7 +31,7 @@ func (WorkspaceMembership) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("role").
-			Values("owner", "admin", "member", "viewer").
+			GoType(model.Role("")).
 			Default("member"),
 
 		field.Time("created_at").
@@ -89,7 +91,7 @@ func (ServiceToken) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("role").
-			Values("owner", "admin", "member", "viewer").
+			GoType(model.Role("")).
 			Immutable(),
 
 		field.Bytes("token_hash").

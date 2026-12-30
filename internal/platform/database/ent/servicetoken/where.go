@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -178,23 +179,33 @@ func NameContainsFold(v string) predicate.ServiceToken {
 }
 
 // RoleEQ applies the EQ predicate on the "role" field.
-func RoleEQ(v Role) predicate.ServiceToken {
-	return predicate.ServiceToken(sql.FieldEQ(FieldRole, v))
+func RoleEQ(v model.Role) predicate.ServiceToken {
+	vc := v
+	return predicate.ServiceToken(sql.FieldEQ(FieldRole, vc))
 }
 
 // RoleNEQ applies the NEQ predicate on the "role" field.
-func RoleNEQ(v Role) predicate.ServiceToken {
-	return predicate.ServiceToken(sql.FieldNEQ(FieldRole, v))
+func RoleNEQ(v model.Role) predicate.ServiceToken {
+	vc := v
+	return predicate.ServiceToken(sql.FieldNEQ(FieldRole, vc))
 }
 
 // RoleIn applies the In predicate on the "role" field.
-func RoleIn(vs ...Role) predicate.ServiceToken {
-	return predicate.ServiceToken(sql.FieldIn(FieldRole, vs...))
+func RoleIn(vs ...model.Role) predicate.ServiceToken {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.ServiceToken(sql.FieldIn(FieldRole, v...))
 }
 
 // RoleNotIn applies the NotIn predicate on the "role" field.
-func RoleNotIn(vs ...Role) predicate.ServiceToken {
-	return predicate.ServiceToken(sql.FieldNotIn(FieldRole, vs...))
+func RoleNotIn(vs ...model.Role) predicate.ServiceToken {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.ServiceToken(sql.FieldNotIn(FieldRole, v...))
 }
 
 // TokenHashEQ applies the EQ predicate on the "token_hash" field.

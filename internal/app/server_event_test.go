@@ -12,6 +12,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // openEvents connects to the stream of a workspace. read returns the next
@@ -69,7 +70,7 @@ func requireEventRoles(t *testing.T, databaseURL, address, cookie string, worksp
 	}
 	defer func() { _ = store.Close() }()
 
-	setRole := func(role workspacemembership.Role) {
+	setRole := func(role model.Role) {
 		t.Helper()
 
 		if err := store.Client.WorkspaceMembership.Update().
@@ -80,8 +81,8 @@ func requireEventRoles(t *testing.T, databaseURL, address, cookie string, worksp
 		}
 	}
 
-	setRole(workspacemembership.RoleViewer)
-	defer setRole(workspacemembership.RoleOwner)
+	setRole(model.RoleViewer)
+	defer setRole(model.RoleOwner)
 
 	_, read := openEvents(t, address, cookie, workspaceID)
 	if got := read(); got != `ready {"secrets":false}` {

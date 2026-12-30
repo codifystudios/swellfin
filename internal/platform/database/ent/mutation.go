@@ -29,6 +29,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -1185,8 +1186,8 @@ type AgentCommandMutation struct {
 	typ                 string
 	id                  *uuid.UUID
 	requested_by        *uuid.UUID
-	kind                *agentcommand.Kind
-	state               *agentcommand.State
+	kind                *model.CommandKind
+	state               *model.CommandState
 	attempt_count       *int
 	addattempt_count    *int
 	max_attempts        *int
@@ -1384,12 +1385,12 @@ func (m *AgentCommandMutation) ResetRequestedBy() {
 }
 
 // SetKind sets the "kind" field.
-func (m *AgentCommandMutation) SetKind(a agentcommand.Kind) {
-	m.kind = &a
+func (m *AgentCommandMutation) SetKind(mk model.CommandKind) {
+	m.kind = &mk
 }
 
 // Kind returns the value of the "kind" field in the mutation.
-func (m *AgentCommandMutation) Kind() (r agentcommand.Kind, exists bool) {
+func (m *AgentCommandMutation) Kind() (r model.CommandKind, exists bool) {
 	v := m.kind
 	if v == nil {
 		return
@@ -1400,7 +1401,7 @@ func (m *AgentCommandMutation) Kind() (r agentcommand.Kind, exists bool) {
 // OldKind returns the old "kind" field's value of the AgentCommand entity.
 // If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AgentCommandMutation) OldKind(ctx context.Context) (v agentcommand.Kind, err error) {
+func (m *AgentCommandMutation) OldKind(ctx context.Context) (v model.CommandKind, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldKind is only allowed on UpdateOne operations")
 	}
@@ -1420,12 +1421,12 @@ func (m *AgentCommandMutation) ResetKind() {
 }
 
 // SetState sets the "state" field.
-func (m *AgentCommandMutation) SetState(a agentcommand.State) {
-	m.state = &a
+func (m *AgentCommandMutation) SetState(ms model.CommandState) {
+	m.state = &ms
 }
 
 // State returns the value of the "state" field in the mutation.
-func (m *AgentCommandMutation) State() (r agentcommand.State, exists bool) {
+func (m *AgentCommandMutation) State() (r model.CommandState, exists bool) {
 	v := m.state
 	if v == nil {
 		return
@@ -1436,7 +1437,7 @@ func (m *AgentCommandMutation) State() (r agentcommand.State, exists bool) {
 // OldState returns the old "state" field's value of the AgentCommand entity.
 // If the AgentCommand object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AgentCommandMutation) OldState(ctx context.Context) (v agentcommand.State, err error) {
+func (m *AgentCommandMutation) OldState(ctx context.Context) (v model.CommandState, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldState is only allowed on UpdateOne operations")
 	}
@@ -2108,14 +2109,14 @@ func (m *AgentCommandMutation) SetField(name string, value ent.Value) error {
 		m.SetRequestedBy(v)
 		return nil
 	case agentcommand.FieldKind:
-		v, ok := value.(agentcommand.Kind)
+		v, ok := value.(model.CommandKind)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetKind(v)
 		return nil
 	case agentcommand.FieldState:
-		v, ok := value.(agentcommand.State)
+		v, ok := value.(model.CommandState)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -2424,7 +2425,7 @@ type AgentCredentialMutation struct {
 	fingerprint            *[]byte
 	public_key_fingerprint *[]byte
 	issuer_fingerprint     *[]byte
-	state                  *agentcredential.State
+	state                  *model.CredentialState
 	not_before             *time.Time
 	expires_at             *time.Time
 	created_at             *time.Time
@@ -2723,12 +2724,12 @@ func (m *AgentCredentialMutation) ResetIssuerFingerprint() {
 }
 
 // SetState sets the "state" field.
-func (m *AgentCredentialMutation) SetState(a agentcredential.State) {
-	m.state = &a
+func (m *AgentCredentialMutation) SetState(ms model.CredentialState) {
+	m.state = &ms
 }
 
 // State returns the value of the "state" field in the mutation.
-func (m *AgentCredentialMutation) State() (r agentcredential.State, exists bool) {
+func (m *AgentCredentialMutation) State() (r model.CredentialState, exists bool) {
 	v := m.state
 	if v == nil {
 		return
@@ -2739,7 +2740,7 @@ func (m *AgentCredentialMutation) State() (r agentcredential.State, exists bool)
 // OldState returns the old "state" field's value of the AgentCredential entity.
 // If the AgentCredential object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AgentCredentialMutation) OldState(ctx context.Context) (v agentcredential.State, err error) {
+func (m *AgentCredentialMutation) OldState(ctx context.Context) (v model.CredentialState, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldState is only allowed on UpdateOne operations")
 	}
@@ -3165,7 +3166,7 @@ func (m *AgentCredentialMutation) SetField(name string, value ent.Value) error {
 		m.SetIssuerFingerprint(v)
 		return nil
 	case agentcredential.FieldState:
-		v, ok := value.(agentcredential.State)
+		v, ok := value.(model.CredentialState)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -4139,12 +4140,12 @@ type AuditEventMutation struct {
 	typ           string
 	id            *uuid.UUID
 	workspace_id  *uuid.UUID
-	actor_type    *auditevent.ActorType
+	actor_type    *model.ActorType
 	actor_id      *uuid.UUID
 	action        *string
 	resource_type *string
 	resource_id   *uuid.UUID
-	outcome       *auditevent.Outcome
+	outcome       *model.Outcome
 	request_id    *uuid.UUID
 	created_at    *time.Time
 	clearedFields map[string]struct{}
@@ -4307,12 +4308,12 @@ func (m *AuditEventMutation) ResetWorkspaceID() {
 }
 
 // SetActorType sets the "actor_type" field.
-func (m *AuditEventMutation) SetActorType(at auditevent.ActorType) {
-	m.actor_type = &at
+func (m *AuditEventMutation) SetActorType(mt model.ActorType) {
+	m.actor_type = &mt
 }
 
 // ActorType returns the value of the "actor_type" field in the mutation.
-func (m *AuditEventMutation) ActorType() (r auditevent.ActorType, exists bool) {
+func (m *AuditEventMutation) ActorType() (r model.ActorType, exists bool) {
 	v := m.actor_type
 	if v == nil {
 		return
@@ -4323,7 +4324,7 @@ func (m *AuditEventMutation) ActorType() (r auditevent.ActorType, exists bool) {
 // OldActorType returns the old "actor_type" field's value of the AuditEvent entity.
 // If the AuditEvent object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditEventMutation) OldActorType(ctx context.Context) (v auditevent.ActorType, err error) {
+func (m *AuditEventMutation) OldActorType(ctx context.Context) (v model.ActorType, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldActorType is only allowed on UpdateOne operations")
 	}
@@ -4513,12 +4514,12 @@ func (m *AuditEventMutation) ResetResourceID() {
 }
 
 // SetOutcome sets the "outcome" field.
-func (m *AuditEventMutation) SetOutcome(a auditevent.Outcome) {
-	m.outcome = &a
+func (m *AuditEventMutation) SetOutcome(value model.Outcome) {
+	m.outcome = &value
 }
 
 // Outcome returns the value of the "outcome" field in the mutation.
-func (m *AuditEventMutation) Outcome() (r auditevent.Outcome, exists bool) {
+func (m *AuditEventMutation) Outcome() (r model.Outcome, exists bool) {
 	v := m.outcome
 	if v == nil {
 		return
@@ -4529,7 +4530,7 @@ func (m *AuditEventMutation) Outcome() (r auditevent.Outcome, exists bool) {
 // OldOutcome returns the old "outcome" field's value of the AuditEvent entity.
 // If the AuditEvent object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditEventMutation) OldOutcome(ctx context.Context) (v auditevent.Outcome, err error) {
+func (m *AuditEventMutation) OldOutcome(ctx context.Context) (v model.Outcome, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldOutcome is only allowed on UpdateOne operations")
 	}
@@ -4765,7 +4766,7 @@ func (m *AuditEventMutation) SetField(name string, value ent.Value) error {
 		m.SetWorkspaceID(v)
 		return nil
 	case auditevent.FieldActorType:
-		v, ok := value.(auditevent.ActorType)
+		v, ok := value.(model.ActorType)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -4800,7 +4801,7 @@ func (m *AuditEventMutation) SetField(name string, value ent.Value) error {
 		m.SetResourceID(v)
 		return nil
 	case auditevent.FieldOutcome:
-		v, ok := value.(auditevent.Outcome)
+		v, ok := value.(model.Outcome)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -4984,7 +4985,7 @@ type DeploymentTargetMutation struct {
 	name                           *string
 	slug                           *string
 	description                    *string
-	provider                       *deploymenttarget.Provider
+	provider                       *model.Provider
 	created_at                     *time.Time
 	updated_at                     *time.Time
 	archived_at                    *time.Time
@@ -5254,12 +5255,12 @@ func (m *DeploymentTargetMutation) ResetDescription() {
 }
 
 // SetProvider sets the "provider" field.
-func (m *DeploymentTargetMutation) SetProvider(d deploymenttarget.Provider) {
-	m.provider = &d
+func (m *DeploymentTargetMutation) SetProvider(value model.Provider) {
+	m.provider = &value
 }
 
 // Provider returns the value of the "provider" field in the mutation.
-func (m *DeploymentTargetMutation) Provider() (r deploymenttarget.Provider, exists bool) {
+func (m *DeploymentTargetMutation) Provider() (r model.Provider, exists bool) {
 	v := m.provider
 	if v == nil {
 		return
@@ -5270,7 +5271,7 @@ func (m *DeploymentTargetMutation) Provider() (r deploymenttarget.Provider, exis
 // OldProvider returns the old "provider" field's value of the DeploymentTarget entity.
 // If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DeploymentTargetMutation) OldProvider(ctx context.Context) (v deploymenttarget.Provider, err error) {
+func (m *DeploymentTargetMutation) OldProvider(ctx context.Context) (v model.Provider, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
 	}
@@ -5745,7 +5746,7 @@ func (m *DeploymentTargetMutation) SetField(name string, value ent.Value) error 
 		m.SetDescription(v)
 		return nil
 	case deploymenttarget.FieldProvider:
-		v, ok := value.(deploymenttarget.Provider)
+		v, ok := value.(model.Provider)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -6957,7 +6958,7 @@ type OperationMutation struct {
 	requested_by        *uuid.UUID
 	kind                *string
 	idempotency_key     *string
-	status              *operation.Status
+	status              *model.OperationStatus
 	river_job_id        *int64
 	addriver_job_id     *int64
 	attempt_count       *int
@@ -7243,12 +7244,12 @@ func (m *OperationMutation) ResetIdempotencyKey() {
 }
 
 // SetStatus sets the "status" field.
-func (m *OperationMutation) SetStatus(o operation.Status) {
-	m.status = &o
+func (m *OperationMutation) SetStatus(ms model.OperationStatus) {
+	m.status = &ms
 }
 
 // Status returns the value of the "status" field in the mutation.
-func (m *OperationMutation) Status() (r operation.Status, exists bool) {
+func (m *OperationMutation) Status() (r model.OperationStatus, exists bool) {
 	v := m.status
 	if v == nil {
 		return
@@ -7259,7 +7260,7 @@ func (m *OperationMutation) Status() (r operation.Status, exists bool) {
 // OldStatus returns the old "status" field's value of the Operation entity.
 // If the Operation object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OperationMutation) OldStatus(ctx context.Context) (v operation.Status, err error) {
+func (m *OperationMutation) OldStatus(ctx context.Context) (v model.OperationStatus, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
 	}
@@ -8035,7 +8036,7 @@ func (m *OperationMutation) SetField(name string, value ent.Value) error {
 		m.SetIdempotencyKey(v)
 		return nil
 	case operation.FieldStatus:
-		v, ok := value.(operation.Status)
+		v, ok := value.(model.OperationStatus)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -11281,7 +11282,7 @@ type ServiceTokenMutation struct {
 	typ              string
 	id               *uuid.UUID
 	name             *string
-	role             *servicetoken.Role
+	role             *model.Role
 	token_hash       *[]byte
 	created_by       *uuid.UUID
 	created_at       *time.Time
@@ -11472,12 +11473,12 @@ func (m *ServiceTokenMutation) ResetName() {
 }
 
 // SetRole sets the "role" field.
-func (m *ServiceTokenMutation) SetRole(s servicetoken.Role) {
-	m.role = &s
+func (m *ServiceTokenMutation) SetRole(value model.Role) {
+	m.role = &value
 }
 
 // Role returns the value of the "role" field in the mutation.
-func (m *ServiceTokenMutation) Role() (r servicetoken.Role, exists bool) {
+func (m *ServiceTokenMutation) Role() (r model.Role, exists bool) {
 	v := m.role
 	if v == nil {
 		return
@@ -11488,7 +11489,7 @@ func (m *ServiceTokenMutation) Role() (r servicetoken.Role, exists bool) {
 // OldRole returns the old "role" field's value of the ServiceToken entity.
 // If the ServiceToken object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ServiceTokenMutation) OldRole(ctx context.Context) (v servicetoken.Role, err error) {
+func (m *ServiceTokenMutation) OldRole(ctx context.Context) (v model.Role, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRole is only allowed on UpdateOne operations")
 	}
@@ -11872,7 +11873,7 @@ func (m *ServiceTokenMutation) SetField(name string, value ent.Value) error {
 		m.SetName(v)
 		return nil
 	case servicetoken.FieldRole:
-		v, ok := value.(servicetoken.Role)
+		v, ok := value.(model.Role)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -13782,7 +13783,7 @@ type WorkspaceMembershipMutation struct {
 	op               Op
 	typ              string
 	id               *uuid.UUID
-	role             *workspacemembership.Role
+	role             *model.Role
 	created_at       *time.Time
 	updated_at       *time.Time
 	clearedFields    map[string]struct{}
@@ -13972,12 +13973,12 @@ func (m *WorkspaceMembershipMutation) ResetWorkspaceID() {
 }
 
 // SetRole sets the "role" field.
-func (m *WorkspaceMembershipMutation) SetRole(w workspacemembership.Role) {
-	m.role = &w
+func (m *WorkspaceMembershipMutation) SetRole(value model.Role) {
+	m.role = &value
 }
 
 // Role returns the value of the "role" field in the mutation.
-func (m *WorkspaceMembershipMutation) Role() (r workspacemembership.Role, exists bool) {
+func (m *WorkspaceMembershipMutation) Role() (r model.Role, exists bool) {
 	v := m.role
 	if v == nil {
 		return
@@ -13988,7 +13989,7 @@ func (m *WorkspaceMembershipMutation) Role() (r workspacemembership.Role, exists
 // OldRole returns the old "role" field's value of the WorkspaceMembership entity.
 // If the WorkspaceMembership object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WorkspaceMembershipMutation) OldRole(ctx context.Context) (v workspacemembership.Role, err error) {
+func (m *WorkspaceMembershipMutation) OldRole(ctx context.Context) (v model.Role, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRole is only allowed on UpdateOne operations")
 	}
@@ -14244,7 +14245,7 @@ func (m *WorkspaceMembershipMutation) SetField(name string, value ent.Value) err
 		m.SetWorkspaceID(v)
 		return nil
 	case workspacemembership.FieldRole:
-		v, ok := value.(workspacemembership.Role)
+		v, ok := value.(model.Role)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}

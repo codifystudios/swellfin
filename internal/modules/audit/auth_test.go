@@ -6,19 +6,19 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func validAuthenticationEvent(action Action) Event {
 	userID := uuid.New()
 
 	return Event{
-		ActorType:    auditevent.ActorTypeUser,
+		ActorType:    model.ActorTypeUser,
 		ActorID:      userID,
 		Action:       action,
 		ResourceType: ResourceUser,
 		ResourceID:   userID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 }
@@ -26,11 +26,11 @@ func validAuthenticationEvent(action Action) Event {
 func validSetupEvent() Event {
 	return Event{
 		WorkspaceID:  uuid.New(),
-		ActorType:    auditevent.ActorTypeSystem,
+		ActorType:    model.ActorTypeSystem,
 		Action:       ActionSetupCompleted,
 		ResourceType: ResourceUser,
 		ResourceID:   uuid.New(),
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 }
@@ -49,7 +49,7 @@ func TestValidateAuthenticationEvents(t *testing.T) {
 		{
 			name: "invalid actor type",
 			mutate: func(event *Event) {
-				event.ActorType = auditevent.ActorTypeSystem
+				event.ActorType = model.ActorTypeSystem
 			},
 		},
 		{
@@ -79,7 +79,7 @@ func TestValidateAuthenticationEvents(t *testing.T) {
 		{
 			name: "invalid outcome",
 			mutate: func(event *Event) {
-				event.Outcome = auditevent.OutcomeFailure
+				event.Outcome = model.OutcomeFailure
 			},
 		},
 		{
@@ -136,7 +136,7 @@ func TestValidateSetupEvent(t *testing.T) {
 		{
 			name: "invalid actor type",
 			mutate: func(event *Event) {
-				event.ActorType = auditevent.ActorTypeUser
+				event.ActorType = model.ActorTypeUser
 			},
 		},
 		{
@@ -166,7 +166,7 @@ func TestValidateSetupEvent(t *testing.T) {
 		{
 			name: "invalid outcome",
 			mutate: func(event *Event) {
-				event.Outcome = auditevent.OutcomeFailure
+				event.Outcome = model.OutcomeFailure
 			},
 		},
 		{

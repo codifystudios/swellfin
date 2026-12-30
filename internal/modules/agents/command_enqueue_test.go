@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func enrollCommandTestAgent(
@@ -295,8 +296,8 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 
 	if record.AgentID != enrollment.Identity.AgentID ||
 		record.RequestedBy != f.adminID ||
-		record.Kind != agentcommand.KindNoop ||
-		record.State != agentcommand.StateQueued ||
+		record.Kind != model.CommandKindNoop ||
+		record.State != model.CommandStateQueued ||
 		record.AttemptCount != 0 ||
 		record.MaxAttempts != commands.DefaultCommandMaxAttempts ||
 		record.DeliveryID != nil ||
@@ -332,12 +333,12 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if event.ActorType != auditevent.ActorTypeUser ||
+	if event.ActorType != model.ActorTypeUser ||
 		event.ActorID == nil ||
 		*event.ActorID != f.adminID ||
 		event.RequestID == nil ||
 		*event.RequestID != requestID ||
-		event.Outcome != auditevent.OutcomeSuccess {
+		event.Outcome != model.OutcomeSuccess {
 		t.Fatal("unexpected command audit event")
 	}
 }
@@ -397,7 +398,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	if err := f.store.Client.AgentCommand.
 		UpdateOneID(exhausted.ID).
-		SetState(agentcommand.StateLeased).
+		SetState(model.CommandStateLeased).
 		SetAttemptCount(1).
 		SetDeliveryID(uuid.New()).
 		SetDeliverySessionID(uuid.New()).
@@ -419,19 +420,19 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	tests := []struct {
 		id        uuid.UUID
-		state     agentcommand.State
+		state     model.CommandState
 		errorCode string
 		action    audit.Action
 	}{
 		{
 			expiring.ID,
-			agentcommand.StateExpired,
+			model.CommandStateExpired,
 			string(protocol.CommandErrorExpired),
 			audit.ActionAgentCommandExpired,
 		},
 		{
 			exhausted.ID,
-			agentcommand.StateFailed,
+			model.CommandStateFailed,
 			commands.CommandErrorDeliveryExhausted,
 			audit.ActionAgentCommandFailed,
 		},
@@ -468,10 +469,10 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if event.ActorType != auditevent.ActorTypeSystem ||
+		if event.ActorType != model.ActorTypeSystem ||
 			event.ActorID != nil ||
 			event.RequestID == nil ||
-			event.Outcome != auditevent.OutcomeSuccess {
+			event.Outcome != model.OutcomeSuccess {
 			t.Fatal("unexpected reconciliation audit event")
 		}
 	}
@@ -481,8 +482,8 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 		Where(
 			agentcommand.AgentIDEQ(agentID),
 			agentcommand.StateIn(
-				agentcommand.StateQueued,
-				agentcommand.StateLeased,
+				model.CommandStateQueued,
+				model.CommandStateLeased,
 			),
 		).
 		Count(f.ctx)

@@ -14,6 +14,17 @@ import (
 
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
+// Account is a user who may sign in.
+type Account struct {
+	ID          uuid.UUID
+	Email       string
+	DisplayName string
+}
+
+func toAccount(record *ent.User) Account {
+	return Account{ID: record.ID, Email: record.Email, DisplayName: record.DisplayName}
+}
+
 type Service struct {
 	client    *ent.Client
 	dummyHash string
@@ -37,14 +48,14 @@ func (s *Service) Authenticate(
 	ctx context.Context,
 	email string,
 	password string,
-) (*ent.User, error) {
+) (Account, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 
 	if email == "" ||
 		len(email) > 254 ||
 		password == "" ||
 		len(password) > security.MaxPasswordBytes {
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
 	account, err := s.client.User.
@@ -58,14 +69,14 @@ func (s *Service) Authenticate(
 			s.dummyHash,
 		)
 		if verifyErr != nil {
-			return nil, verifyErr
+			return Account{}, verifyErr
 		}
 
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
 	if err != nil {
-		return nil, err
+		return Account{}, err
 	}
 
 	valid, err := security.VerifyPassword(
@@ -73,38 +84,38 @@ func (s *Service) Authenticate(
 		account.PasswordHash,
 	)
 	if err != nil {
-		return nil, err
+		return Account{}, err
 	}
 
 	if !valid || !account.IsActive {
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
-	return account, nil
+	return toAccount(account), nil
 }
 
 func (s *Service) CurrentUser(
 	ctx context.Context,
 	userID string,
-) (*ent.User, error) {
+) (Account, error) {
 	id, err := uuid.Parse(userID)
 	if err != nil {
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
 	account, err := s.client.User.Get(ctx, id)
 
 	if ent.IsNotFound(err) {
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
 	if err != nil {
-		return nil, err
+		return Account{}, err
 	}
 
 	if !account.IsActive {
-		return nil, ErrInvalidCredentials
+		return Account{}, ErrInvalidCredentials
 	}
 
-	return account, nil
+	return toAccount(account), nil
 }

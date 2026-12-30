@@ -11,7 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -69,9 +69,9 @@ func (s *Service) setTarget(
 		caller,
 		workspaceID,
 		projectID,
-		[]workspacemembership.Role{
-			workspacemembership.RoleOwner,
-			workspacemembership.RoleAdmin,
+		[]model.Role{
+			model.RoleOwner,
+			model.RoleAdmin,
 		},
 		func(txClient *ent.Client) error {
 			// withMutation already authorizes access and locks the active

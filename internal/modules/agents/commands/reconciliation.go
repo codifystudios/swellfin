@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // Reconcile requires the caller to hold the target
@@ -32,8 +33,8 @@ func Reconcile(
 		Where(
 			agentcommand.AgentIDEQ(agentID),
 			agentcommand.StateIn(
-				agentcommand.StateQueued,
-				agentcommand.StateLeased,
+				model.CommandStateQueued,
+				model.CommandStateLeased,
 			),
 		).
 		ForUpdate().
@@ -45,22 +46,22 @@ func Reconcile(
 	events := make([]audit.Event, 0)
 
 	for _, record := range records {
-		var state agentcommand.State
+		var state model.CommandState
 		var errorCode string
 		var action audit.Action
 
 		switch {
 		case !now.Before(record.ExpiresAt):
-			state = agentcommand.StateExpired
+			state = model.CommandStateExpired
 			errorCode = string(protocol.CommandErrorExpired)
 			action = audit.ActionAgentCommandExpired
 
-		case record.State == agentcommand.StateLeased &&
+		case record.State == model.CommandStateLeased &&
 			record.LeaseExpiresAt != nil &&
 			!now.Before(*record.LeaseExpiresAt) &&
 			record.AttemptCount >= record.MaxAttempts:
 
-			state = agentcommand.StateFailed
+			state = model.CommandStateFailed
 			errorCode = CommandErrorDeliveryExhausted
 			action = audit.ActionAgentCommandFailed
 
@@ -116,8 +117,8 @@ func Cancel(
 		Where(
 			agentcommand.AgentIDEQ(agentID),
 			agentcommand.StateIn(
-				agentcommand.StateQueued,
-				agentcommand.StateLeased,
+				model.CommandStateQueued,
+				model.CommandStateLeased,
 			),
 		).
 		ForUpdate().
@@ -137,7 +138,7 @@ func Cancel(
 
 		if err := client.AgentCommand.
 			UpdateOne(record).
-			SetState(agentcommand.StateCanceled).
+			SetState(model.CommandStateCanceled).
 			SetErrorCode(CommandErrorAgentRevoked).
 			SetFinishedAt(finishedAt).
 			SetUpdatedAt(finishedAt).
@@ -305,13 +306,13 @@ func (r *Reconciler) reconcileAgent(
 func dueCommands(now time.Time) predicate.AgentCommand {
 	return agentcommand.And(
 		agentcommand.StateIn(
-			agentcommand.StateQueued,
-			agentcommand.StateLeased,
+			model.CommandStateQueued,
+			model.CommandStateLeased,
 		),
 		agentcommand.Or(
 			agentcommand.ExpiresAtLTE(now),
 			agentcommand.And(
-				agentcommand.StateEQ(agentcommand.StateLeased),
+				agentcommand.StateEQ(model.CommandStateLeased),
 				agentcommand.LeaseExpiresAtLTE(now),
 				func(selector *sql.Selector) {
 					selector.Where(sql.ColumnsGTE(

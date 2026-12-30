@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/transport/events"
 )
@@ -29,7 +29,7 @@ func eventAccess(
 			return events.Access{}, err
 		}
 
-		allowed := func(roles ...workspacemembership.Role) (bool, error) {
+		allowed := func(roles ...model.Role) (bool, error) {
 			err := workspaceService.RequireRole(ctx, caller, workspaceID, roles...)
 			if errors.Is(err, workspaces.ErrAccessDenied) {
 				return false, nil
@@ -39,10 +39,10 @@ func eventAccess(
 		}
 
 		member, err := allowed(
-			workspacemembership.RoleOwner,
-			workspacemembership.RoleAdmin,
-			workspacemembership.RoleMember,
-			workspacemembership.RoleViewer,
+			model.RoleOwner,
+			model.RoleAdmin,
+			model.RoleMember,
+			model.RoleViewer,
 		)
 		if err != nil {
 			return events.Access{}, err
@@ -52,7 +52,7 @@ func eventAccess(
 			return events.Access{}, events.ErrEnded
 		}
 
-		secrets, err := allowed(workspacemembership.RoleOwner, workspacemembership.RoleAdmin)
+		secrets, err := allowed(model.RoleOwner, model.RoleAdmin)
 		if err != nil {
 			return events.Access{}, err
 		}

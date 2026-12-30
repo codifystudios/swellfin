@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
@@ -561,13 +562,13 @@ func requireRewrapAudit(
 			auditevent.ResourceTypeEQ(
 				string(audit.ResourceSecretVersion),
 			),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeSystem),
+			auditevent.ActorTypeEQ(model.ActorTypeSystem),
 			auditevent.ActorIDIsNil(),
 			auditevent.RequestIDEQ(requestID),
 			auditevent.ActionEQ(
 				string(audit.ActionSecretKeyRewrapped),
 			),
-			auditevent.OutcomeEQ(auditevent.OutcomeSuccess),
+			auditevent.OutcomeEQ(model.OutcomeSuccess),
 		).
 		Count(f.ctx)
 

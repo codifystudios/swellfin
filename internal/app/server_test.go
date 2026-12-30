@@ -21,6 +21,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -126,7 +127,7 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 		_, err := client.WorkspaceMembership.Create().
 			SetUserID(userID).
 			SetWorkspaceID(workspaceID).
-			SetRole(workspacemembership.RoleOwner).
+			SetRole(model.RoleOwner).
 			Save(t.Context())
 
 		return err

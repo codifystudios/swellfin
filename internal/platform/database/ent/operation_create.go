@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // OperationCreate is the builder for creating a Operation entity.
@@ -56,13 +57,13 @@ func (_c *OperationCreate) SetIdempotencyKey(v string) *OperationCreate {
 }
 
 // SetStatus sets the "status" field.
-func (_c *OperationCreate) SetStatus(v operation.Status) *OperationCreate {
+func (_c *OperationCreate) SetStatus(v model.OperationStatus) *OperationCreate {
 	_c.mutation.SetStatus(v)
 	return _c
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_c *OperationCreate) SetNillableStatus(v *operation.Status) *OperationCreate {
+func (_c *OperationCreate) SetNillableStatus(v *model.OperationStatus) *OperationCreate {
 	if v != nil {
 		_c.SetStatus(*v)
 	}

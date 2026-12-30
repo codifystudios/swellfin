@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entSchema "entgo.io/ent/schema"
@@ -30,18 +32,11 @@ func (AgentCommand) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("kind").
-			Values("noop").
+			GoType(model.CommandKind("")).
 			Immutable(),
 
 		field.Enum("state").
-			Values(
-				"queued",
-				"leased",
-				"succeeded",
-				"failed",
-				"expired",
-				"canceled",
-			).
+			GoType(model.CommandState("")).
 			Default("queued"),
 
 		field.Int("attempt_count").

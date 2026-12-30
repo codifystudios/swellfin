@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -84,27 +86,12 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// State defines the type for the "state" enum field.
-type State string
-
-// StatePending is the default value of the State enum.
-const DefaultState = StatePending
-
-// State values.
-const (
-	StatePending State = "pending"
-	StateActive  State = "active"
-	StateRevoked State = "revoked"
-)
-
-func (s State) String() string {
-	return string(s)
-}
+const DefaultState model.CredentialState = "pending"
 
 // StateValidator is a validator for the "state" field enum values. It is called by the builders before save.
-func StateValidator(s State) error {
+func StateValidator(s model.CredentialState) error {
 	switch s {
-	case StatePending, StateActive, StateRevoked:
+	case "pending", "active", "revoked":
 		return nil
 	default:
 		return fmt.Errorf("agentcredential: invalid enum value for state field: %q", s)

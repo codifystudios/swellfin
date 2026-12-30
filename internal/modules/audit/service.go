@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 var ErrInvalidEvent = errors.New("invalid audit event")
@@ -184,12 +184,12 @@ func validateEvent(event Event) error {
 		}
 
 	case ActionAuthLogin, ActionAuthLogout:
-		if event.ActorType != auditevent.ActorTypeUser ||
+		if event.ActorType != model.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||
 			event.WorkspaceID != uuid.Nil ||
 			event.ResourceType != ResourceUser ||
 			event.ResourceID != event.ActorID ||
-			event.Outcome != auditevent.OutcomeSuccess ||
+			event.Outcome != model.OutcomeSuccess ||
 			event.RequestID == uuid.Nil {
 			return fmt.Errorf(
 				"%w: invalid authentication event",
@@ -198,12 +198,12 @@ func validateEvent(event Event) error {
 		}
 
 	case ActionSetupCompleted:
-		if event.ActorType != auditevent.ActorTypeSystem ||
+		if event.ActorType != model.ActorTypeSystem ||
 			event.ActorID != uuid.Nil ||
 			event.WorkspaceID == uuid.Nil ||
 			event.ResourceType != ResourceUser ||
 			event.ResourceID == uuid.Nil ||
-			event.Outcome != auditevent.OutcomeSuccess ||
+			event.Outcome != model.OutcomeSuccess ||
 			event.RequestID == uuid.Nil {
 			return fmt.Errorf(
 				"%w: invalid setup event",
@@ -225,42 +225,42 @@ func validWorkspaceResourceEvent(
 	event Event,
 	resourceType ResourceType,
 ) bool {
-	callerType := event.ActorType == auditevent.ActorTypeUser ||
-		event.ActorType == auditevent.ActorTypeService
+	callerType := event.ActorType == model.ActorTypeUser ||
+		event.ActorType == model.ActorTypeService
 
 	return callerType &&
 		event.ActorID != uuid.Nil &&
 		event.WorkspaceID != uuid.Nil &&
 		event.ResourceType == resourceType &&
 		event.ResourceID != uuid.Nil &&
-		event.Outcome == auditevent.OutcomeSuccess
+		event.Outcome == model.OutcomeSuccess
 }
 
 func validSystemSecretKeyEvent(event Event) bool {
-	return event.ActorType == auditevent.ActorTypeSystem &&
+	return event.ActorType == model.ActorTypeSystem &&
 		event.ActorID == uuid.Nil &&
 		event.WorkspaceID != uuid.Nil &&
 		event.ResourceType == ResourceSecretVersion &&
 		event.ResourceID != uuid.Nil &&
-		event.Outcome == auditevent.OutcomeSuccess
+		event.Outcome == model.OutcomeSuccess
 }
 
 func validAgentEvent(event Event) bool {
 	if event.WorkspaceID == uuid.Nil ||
 		event.ResourceID == uuid.Nil ||
 		event.RequestID == uuid.Nil ||
-		event.Outcome != auditevent.OutcomeSuccess {
+		event.Outcome != model.OutcomeSuccess {
 		return false
 	}
 
-	isUser := event.ActorType == auditevent.ActorTypeUser &&
+	isUser := event.ActorType == model.ActorTypeUser &&
 		event.ActorID != uuid.Nil
 
 	// Archiving a target revokes its enrollment tokens, which a service may do.
-	isService := event.ActorType == auditevent.ActorTypeService &&
+	isService := event.ActorType == model.ActorTypeService &&
 		event.ActorID != uuid.Nil
 
-	isSystem := event.ActorType == auditevent.ActorTypeSystem &&
+	isSystem := event.ActorType == model.ActorTypeSystem &&
 		event.ActorID == uuid.Nil
 
 	switch event.Action {
@@ -311,12 +311,12 @@ func validAgentEvent(event Event) bool {
 
 // validTokenEvent accepts a user or, for the command line, the system.
 func validTokenEvent(event Event) bool {
-	user := event.ActorType == auditevent.ActorTypeUser && event.ActorID != uuid.Nil
-	operator := event.ActorType == auditevent.ActorTypeSystem && event.ActorID == uuid.Nil
+	user := event.ActorType == model.ActorTypeUser && event.ActorID != uuid.Nil
+	operator := event.ActorType == model.ActorTypeSystem && event.ActorID == uuid.Nil
 
 	return (user || operator) &&
 		event.WorkspaceID != uuid.Nil &&
 		event.ResourceType == ResourceServiceToken &&
 		event.ResourceID != uuid.Nil &&
-		event.Outcome == auditevent.OutcomeSuccess
+		event.Outcome == model.OutcomeSuccess
 }

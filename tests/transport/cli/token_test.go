@@ -17,7 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/transport/cli"
 )
 
@@ -137,7 +137,7 @@ func TestHeadlessSetup(t *testing.T) {
 	}
 
 	event, err := client.AuditEvent.Query().Only(t.Context())
-	if err != nil || event.ActorType != auditevent.ActorTypeSystem || event.ActorID != nil {
+	if err != nil || event.ActorType != model.ActorTypeSystem || event.ActorID != nil {
 		t.Fatalf("audit %+v, %v", event, err)
 	}
 

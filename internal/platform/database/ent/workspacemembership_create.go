@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // WorkspaceMembershipCreate is the builder for creating a WorkspaceMembership entity.
@@ -37,13 +38,13 @@ func (_c *WorkspaceMembershipCreate) SetWorkspaceID(v uuid.UUID) *WorkspaceMembe
 }
 
 // SetRole sets the "role" field.
-func (_c *WorkspaceMembershipCreate) SetRole(v workspacemembership.Role) *WorkspaceMembershipCreate {
+func (_c *WorkspaceMembershipCreate) SetRole(v model.Role) *WorkspaceMembershipCreate {
 	_c.mutation.SetRole(v)
 	return _c
 }
 
 // SetNillableRole sets the "role" field if the given value is not nil.
-func (_c *WorkspaceMembershipCreate) SetNillableRole(v *workspacemembership.Role) *WorkspaceMembershipCreate {
+func (_c *WorkspaceMembershipCreate) SetNillableRole(v *model.Role) *WorkspaceMembershipCreate {
 	if v != nil {
 		_c.SetRole(*v)
 	}

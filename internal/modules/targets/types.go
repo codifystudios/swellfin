@@ -6,14 +6,17 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
-type Provider string
+// Provider is the runtime of a target.
+type Provider = model.Provider
 
+// The selectable providers.
 const (
-	ProviderDocker Provider = "docker"
-	ProviderPodman Provider = "podman"
+	ProviderDocker = model.ProviderDocker
+	ProviderPodman = model.ProviderPodman
 )
 
 // ProviderDefinition describes a selectable target kind. It does not

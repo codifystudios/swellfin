@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateProjectLifecycleEvents(t *testing.T) {
@@ -61,7 +61,7 @@ func TestValidateProjectLifecycleEvents(t *testing.T) {
 				{
 					name: "invalid actor type",
 					mutate: func(event *Event) {
-						event.ActorType = auditevent.ActorTypeSystem
+						event.ActorType = model.ActorTypeSystem
 					},
 				},
 				{
@@ -73,7 +73,7 @@ func TestValidateProjectLifecycleEvents(t *testing.T) {
 				{
 					name: "invalid outcome",
 					mutate: func(event *Event) {
-						event.Outcome = auditevent.OutcomeFailure
+						event.Outcome = model.OutcomeFailure
 					},
 				},
 			}

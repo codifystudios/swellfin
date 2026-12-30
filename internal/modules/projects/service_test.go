@@ -14,6 +14,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
@@ -421,14 +422,14 @@ func TestProjectService(t *testing.T) {
 
 		if event.Action != string(audit.ActionProjectCreated) ||
 			event.ResourceType != string(audit.ResourceProject) ||
-			event.ActorType != auditevent.ActorTypeUser ||
+			event.ActorType != model.ActorTypeUser ||
 			event.ActorID == nil ||
 			*event.ActorID != fixture.ownerID ||
 			event.WorkspaceID == nil ||
 			*event.WorkspaceID != fixture.workspaceID ||
 			event.ResourceID == nil ||
 			*event.ResourceID != projectID ||
-			event.Outcome != auditevent.OutcomeSuccess ||
+			event.Outcome != model.OutcomeSuccess ||
 			event.CreatedAt.IsZero() {
 			t.Errorf("unexpected audit event: %+v", event)
 		}

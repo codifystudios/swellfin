@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type operationCanceler interface {
@@ -124,14 +125,14 @@ func (s *Service) Cancel(
 			switch jobState {
 			case rivertype.JobStateCancelled:
 				update.
-					SetStatus(operation.StatusCanceled).
+					SetStatus(model.OperationStatusCanceled).
 					SetFinishedAt(now).
 					SetErrorCode("").
 					ClearRunToken()
 
 			case rivertype.JobStateRunning:
 				update.SetStatus(
-					operation.StatusCancelRequested,
+					model.OperationStatusCancelRequested,
 				)
 
 			default:

@@ -15,7 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -303,7 +303,7 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 
 	err := f.store.Client.AgentCredential.
 		UpdateOneID(response.Credential.ID).
-		SetState(agentcredential.StatePending).
+		SetState(model.CredentialStatePending).
 		ClearActivatedAt().
 		Exec(f.ctx)
 	if err != nil {
@@ -329,7 +329,7 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 			auth access.Authenticated,
 		) error {
 			if auth.Credential.State !=
-				agentcredential.StatePending {
+				model.CredentialStatePending {
 				t.Fatal("expected pending credential")
 			}
 
@@ -346,7 +346,7 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 
 	err = f.store.Client.AgentCredential.
 		UpdateOneID(response.Credential.ID).
-		SetState(agentcredential.StateRevoked).
+		SetState(model.CredentialStateRevoked).
 		SetRevokedAt(now).
 		Exec(f.ctx)
 	if err != nil {

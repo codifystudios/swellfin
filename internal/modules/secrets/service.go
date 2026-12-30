@@ -8,10 +8,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -330,7 +330,7 @@ func recordAudit(
 			Action:       action,
 			ResourceType: resourceType,
 			ResourceID:   resourceID,
-			Outcome:      auditevent.OutcomeSuccess,
+			Outcome:      model.OutcomeSuccess,
 		},
 	)
 }

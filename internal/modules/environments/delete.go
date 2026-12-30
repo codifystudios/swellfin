@@ -11,7 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -35,8 +35,8 @@ func (s *Service) Delete(
 		caller,
 		workspaceID,
 		projectID,
-		[]workspacemembership.Role{
-			workspacemembership.RoleOwner,
+		[]model.Role{
+			model.RoleOwner,
 		},
 		func(txClient *ent.Client) error {
 			record, err := findEnvironmentForMutation(

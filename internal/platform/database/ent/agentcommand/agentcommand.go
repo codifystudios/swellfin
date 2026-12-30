@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -109,52 +111,22 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// Kind defines the type for the "kind" enum field.
-type Kind string
-
-// Kind values.
-const (
-	KindNoop Kind = "noop"
-)
-
-func (k Kind) String() string {
-	return string(k)
-}
-
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
-func KindValidator(k Kind) error {
+func KindValidator(k model.CommandKind) error {
 	switch k {
-	case KindNoop:
+	case "noop":
 		return nil
 	default:
 		return fmt.Errorf("agentcommand: invalid enum value for kind field: %q", k)
 	}
 }
 
-// State defines the type for the "state" enum field.
-type State string
-
-// StateQueued is the default value of the State enum.
-const DefaultState = StateQueued
-
-// State values.
-const (
-	StateQueued    State = "queued"
-	StateLeased    State = "leased"
-	StateSucceeded State = "succeeded"
-	StateFailed    State = "failed"
-	StateExpired   State = "expired"
-	StateCanceled  State = "canceled"
-)
-
-func (s State) String() string {
-	return string(s)
-}
+const DefaultState model.CommandState = "queued"
 
 // StateValidator is a validator for the "state" field enum values. It is called by the builders before save.
-func StateValidator(s State) error {
+func StateValidator(s model.CommandState) error {
 	switch s {
-	case StateQueued, StateLeased, StateSucceeded, StateFailed, StateExpired, StateCanceled:
+	case "queued", "leased", "succeeded", "failed", "expired", "canceled":
 		return nil
 	default:
 		return fmt.Errorf("agentcommand: invalid enum value for state field: %q", s)

@@ -9,8 +9,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -63,13 +63,13 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 
 	for _, id := range []struct {
 		record    *ent.AgentCommand
-		state     agentcommand.State
+		state     model.CommandState
 		errorCode string
 	}{
-		{f.record(t, finished.ID), agentcommand.StateSucceeded, ""},
-		{f.record(t, leased.ID), agentcommand.StateCanceled, commands.CommandErrorAgentRevoked},
-		{f.record(t, queued.ID), agentcommand.StateCanceled, commands.CommandErrorAgentRevoked},
-		{f.record(t, expired.ID), agentcommand.StateExpired, string(protocol.CommandErrorExpired)},
+		{f.record(t, finished.ID), model.CommandStateSucceeded, ""},
+		{f.record(t, leased.ID), model.CommandStateCanceled, commands.CommandErrorAgentRevoked},
+		{f.record(t, queued.ID), model.CommandStateCanceled, commands.CommandErrorAgentRevoked},
+		{f.record(t, expired.ID), model.CommandStateExpired, string(protocol.CommandErrorExpired)},
 	} {
 		if id.record.State != id.state ||
 			id.record.ErrorCode != id.errorCode ||
@@ -92,7 +92,7 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 		Where(
 			auditevent.WorkspaceIDEQ(f.workspaceID),
 			auditevent.ActionEQ(string(audit.ActionAgentCommandCanceled)),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeUser),
+			auditevent.ActorTypeEQ(model.ActorTypeUser),
 			auditevent.ActorIDEQ(f.adminID),
 		).
 		Count(f.ctx)
@@ -126,8 +126,8 @@ func TestAgentCommandCancelAuditRollback(t *testing.T) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 
-	if f.record(t, leased.ID).State != agentcommand.StateLeased ||
-		f.record(t, queued.ID).State != agentcommand.StateQueued {
+	if f.record(t, leased.ID).State != model.CommandStateLeased ||
+		f.record(t, queued.ID).State != model.CommandStateQueued {
 		t.Fatal("commands changed despite rollback")
 	}
 

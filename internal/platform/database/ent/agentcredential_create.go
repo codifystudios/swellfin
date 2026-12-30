@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCredentialCreate is the builder for creating a AgentCredential entity.
@@ -54,13 +55,13 @@ func (_c *AgentCredentialCreate) SetIssuerFingerprint(v []byte) *AgentCredential
 }
 
 // SetState sets the "state" field.
-func (_c *AgentCredentialCreate) SetState(v agentcredential.State) *AgentCredentialCreate {
+func (_c *AgentCredentialCreate) SetState(v model.CredentialState) *AgentCredentialCreate {
 	_c.mutation.SetState(v)
 	return _c
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_c *AgentCredentialCreate) SetNillableState(v *agentcredential.State) *AgentCredentialCreate {
+func (_c *AgentCredentialCreate) SetNillableState(v *model.CredentialState) *AgentCredentialCreate {
 	if v != nil {
 		_c.SetState(*v)
 	}

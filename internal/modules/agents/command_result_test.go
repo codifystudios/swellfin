@@ -12,7 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type commandResultFixture struct {
@@ -165,12 +165,12 @@ func TestAgentCommandResultOutcomes(t *testing.T) {
 	tests := []struct {
 		name  string
 		code  protocol.CommandErrorCode
-		state agentcommand.State
+		state model.CommandState
 	}{
-		{"succeeded", protocol.CommandErrorNone, agentcommand.StateSucceeded},
-		{"execution failed", protocol.CommandErrorExecutionFailed, agentcommand.StateFailed},
-		{"unsupported", protocol.CommandErrorUnsupported, agentcommand.StateFailed},
-		{"expired on agent", protocol.CommandErrorExpired, agentcommand.StateFailed},
+		{"succeeded", protocol.CommandErrorNone, model.CommandStateSucceeded},
+		{"execution failed", protocol.CommandErrorExecutionFailed, model.CommandStateFailed},
+		{"unsupported", protocol.CommandErrorUnsupported, model.CommandStateFailed},
+		{"expired on agent", protocol.CommandErrorExpired, model.CommandStateFailed},
 	}
 
 	for _, test := range tests {
@@ -199,7 +199,7 @@ func TestAgentCommandResultOutcomes(t *testing.T) {
 				t.Fatalf("unexpected finished command: %+v", record)
 			}
 
-			if test.state == agentcommand.StateSucceeded {
+			if test.state == model.CommandStateSucceeded {
 				f.requireResultAudits(t, 1, 0)
 			} else {
 				f.requireResultAudits(t, 0, 1)
@@ -333,7 +333,7 @@ func TestAgentCommandResultExpiredCommand(t *testing.T) {
 
 	f.submit(t, request, ErrCommandConflict)
 
-	if state := f.record(t, delivery.ID).State; state != agentcommand.StateLeased {
+	if state := f.record(t, delivery.ID).State; state != model.CommandStateLeased {
 		t.Fatalf("rejected result changed state to %s", state)
 	}
 
@@ -342,7 +342,7 @@ func TestAgentCommandResultExpiredCommand(t *testing.T) {
 	pollTestAgentOnce(t, f.agentFixture, f.connection, f.session)
 	f.submit(t, request, ErrCommandConflict)
 
-	if state := f.record(t, delivery.ID).State; state != agentcommand.StateExpired {
+	if state := f.record(t, delivery.ID).State; state != model.CommandStateExpired {
 		t.Fatalf("expected expired command, got %s", state)
 	}
 
@@ -376,11 +376,11 @@ func TestAgentCommandResultIsolation(t *testing.T) {
 	request.CommandID = uuid.New()
 	f.submit(t, request, ErrCommandNotFound)
 
-	if state := f.record(t, foreignCommand.ID).State; state != agentcommand.StateQueued {
+	if state := f.record(t, foreignCommand.ID).State; state != model.CommandStateQueued {
 		t.Fatalf("foreign command changed to %s", state)
 	}
 
-	if state := f.record(t, own.ID).State; state != agentcommand.StateLeased {
+	if state := f.record(t, own.ID).State; state != model.CommandStateLeased {
 		t.Fatalf("own command changed to %s", state)
 	}
 

@@ -3,7 +3,7 @@ package audit
 import (
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type Action string
@@ -58,12 +58,12 @@ const (
 
 type Event struct {
 	WorkspaceID  uuid.UUID
-	ActorType    auditevent.ActorType
+	ActorType    model.ActorType
 	ActorID      uuid.UUID
 	Action       Action
 	ResourceType ResourceType
 	ResourceID   uuid.UUID
-	Outcome      auditevent.Outcome
+	Outcome      model.Outcome
 	RequestID    uuid.UUID
 }
 

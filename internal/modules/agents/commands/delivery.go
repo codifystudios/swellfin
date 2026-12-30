@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (s *Service) Poll(
@@ -119,7 +120,7 @@ func (s *Service) PollOnce(
 				Query().
 				Where(
 					agentcommand.AgentIDEQ(auth.Agent.ID),
-					agentcommand.StateEQ(agentcommand.StateLeased),
+					agentcommand.StateEQ(model.CommandStateLeased),
 				).
 				ForUpdate().
 				Only(ctx)
@@ -172,7 +173,7 @@ func (s *Service) PollOnce(
 				Query().
 				Where(
 					agentcommand.AgentIDEQ(auth.Agent.ID),
-					agentcommand.StateEQ(agentcommand.StateQueued),
+					agentcommand.StateEQ(model.CommandStateQueued),
 					agentcommand.CreatedAtLTE(auth.Now),
 				).
 				Order(
@@ -234,12 +235,12 @@ func leaseAgentCommand(
 	}
 
 	switch record.State {
-	case agentcommand.StateQueued:
+	case model.CommandStateQueued:
 		if record.AttemptCount != 0 {
 			return nil, access.ErrUnavailable
 		}
 
-	case agentcommand.StateLeased:
+	case model.CommandStateLeased:
 		if record.LeaseExpiresAt == nil ||
 			auth.Now.Before(*record.LeaseExpiresAt) {
 			return nil, access.ErrCommandConflict
@@ -259,7 +260,7 @@ func leaseAgentCommand(
 
 	updated, err := client.AgentCommand.
 		UpdateOne(record).
-		SetState(agentcommand.StateLeased).
+		SetState(model.CommandStateLeased).
 		SetAttemptCount(record.AttemptCount + 1).
 		SetDeliveryID(uuid.New()).
 		SetDeliverySessionID(sessionID).
@@ -277,7 +278,7 @@ func deliveryCommand(
 	record *ent.AgentCommand,
 ) (*protocol.Command, error) {
 	if record == nil ||
-		record.State != agentcommand.StateLeased ||
+		record.State != model.CommandStateLeased ||
 		record.DeliveryID == nil ||
 		record.LeaseExpiresAt == nil {
 		return nil, access.ErrUnavailable

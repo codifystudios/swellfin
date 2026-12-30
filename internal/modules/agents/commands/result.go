@@ -9,6 +9,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // SubmitCommandResult records the outcome of a leased command. Repeating an
@@ -73,7 +74,7 @@ func (s *Service) SubmitCommandResult(
 				return nil
 			}
 
-			if record.State != agentcommand.StateLeased {
+			if record.State != model.CommandStateLeased {
 				return access.ErrCommandConflict
 			}
 
@@ -131,10 +132,10 @@ func (s *Service) SubmitCommandResult(
 // commandResultTransition expects a validated outcome.
 func commandResultTransition(
 	outcome protocol.CommandOutcome,
-) (agentcommand.State, audit.Action) {
+) (model.CommandState, audit.Action) {
 	if outcome == protocol.CommandSucceeded {
-		return agentcommand.StateSucceeded, audit.ActionAgentCommandSucceeded
+		return model.CommandStateSucceeded, audit.ActionAgentCommandSucceeded
 	}
 
-	return agentcommand.StateFailed, audit.ActionAgentCommandFailed
+	return model.CommandStateFailed, audit.ActionAgentCommandFailed
 }

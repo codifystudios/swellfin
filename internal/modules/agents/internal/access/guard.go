@@ -11,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -131,8 +132,8 @@ func RequireAdmin(
 	}
 
 	switch membership.Role {
-	case workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin:
+	case model.RoleOwner,
+		model.RoleAdmin:
 		return nil
 
 	default:

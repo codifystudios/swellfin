@@ -10,7 +10,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
@@ -74,7 +74,7 @@ func createTestPendingConnection(
 		Create().
 		SetID(credentialID).
 		SetAgentID(identity.AgentID).
-		SetState(agentcredential.StatePending).
+		SetState(model.CredentialStatePending).
 		SetCertificateDer(issued.CertificateDER).
 		SetFingerprint(issued.Fingerprint[:]).
 		SetPublicKeyFingerprint(issued.PublicKeyFingerprint[:]).
@@ -387,7 +387,7 @@ func TestAgentSessionCredentialActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if previous.State != agentcredential.StateRevoked ||
+	if previous.State != model.CredentialStateRevoked ||
 		previous.RevokedAt == nil {
 		t.Fatal("previous credential was not revoked")
 	}
@@ -400,7 +400,7 @@ func TestAgentSessionCredentialActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if current.State != agentcredential.StateActive ||
+	if current.State != model.CredentialStateActive ||
 		current.ActivatedAt == nil ||
 		current.RevokedAt != nil {
 		t.Fatal("pending credential was not activated")
@@ -510,7 +510,7 @@ func TestAgentSessionActivationRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if previous.State != agentcredential.StateActive ||
+	if previous.State != model.CredentialStateActive ||
 		previous.RevokedAt != nil {
 		t.Fatal("previous credential was not restored")
 	}
@@ -523,7 +523,7 @@ func TestAgentSessionActivationRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if pending.State != agentcredential.StatePending ||
+	if pending.State != model.CredentialStatePending ||
 		pending.ActivatedAt != nil {
 		t.Fatal("pending credential activation was not rolled back")
 	}

@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	entschema "entgo.io/ent/schema"
@@ -39,11 +41,7 @@ func (AgentCredential) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("state").
-			Values(
-				"pending",
-				"active",
-				"revoked",
-			).
+			GoType(model.CredentialState("")).
 			Default("pending"),
 
 		field.Time("not_before").

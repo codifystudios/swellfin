@@ -11,9 +11,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -40,9 +39,9 @@ func (s *Service) Update(
 				ctx,
 				caller,
 				workspaceID,
-				workspacemembership.RoleOwner,
-				workspacemembership.RoleAdmin,
-				workspacemembership.RoleMember,
+				model.RoleOwner,
+				model.RoleAdmin,
+				model.RoleMember,
 			)
 			if err != nil {
 				return err
@@ -152,7 +151,7 @@ func (s *Service) Update(
 				Action:       audit.ActionProjectUpdated,
 				ResourceType: audit.ResourceProject,
 				ResourceID:   projectID,
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 			})
 			if err != nil {
 				return fmt.Errorf(

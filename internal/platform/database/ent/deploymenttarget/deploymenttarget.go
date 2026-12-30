@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -114,23 +116,10 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// Provider defines the type for the "provider" enum field.
-type Provider string
-
-// Provider values.
-const (
-	ProviderDocker Provider = "docker"
-	ProviderPodman Provider = "podman"
-)
-
-func (pr Provider) String() string {
-	return string(pr)
-}
-
 // ProviderValidator is a validator for the "provider" field enum values. It is called by the builders before save.
-func ProviderValidator(pr Provider) error {
+func ProviderValidator(pr model.Provider) error {
 	switch pr {
-	case ProviderDocker, ProviderPodman:
+	case "docker", "podman":
 		return nil
 	default:
 		return fmt.Errorf("deploymenttarget: invalid enum value for provider field: %q", pr)

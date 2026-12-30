@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // WorkspaceMembershipUpdate is the builder for updating WorkspaceMembership entities.
@@ -30,13 +31,13 @@ func (_u *WorkspaceMembershipUpdate) Where(ps ...predicate.WorkspaceMembership) 
 }
 
 // SetRole sets the "role" field.
-func (_u *WorkspaceMembershipUpdate) SetRole(v workspacemembership.Role) *WorkspaceMembershipUpdate {
+func (_u *WorkspaceMembershipUpdate) SetRole(v model.Role) *WorkspaceMembershipUpdate {
 	_u.mutation.SetRole(v)
 	return _u
 }
 
 // SetNillableRole sets the "role" field if the given value is not nil.
-func (_u *WorkspaceMembershipUpdate) SetNillableRole(v *workspacemembership.Role) *WorkspaceMembershipUpdate {
+func (_u *WorkspaceMembershipUpdate) SetNillableRole(v *model.Role) *WorkspaceMembershipUpdate {
 	if v != nil {
 		_u.SetRole(*v)
 	}
@@ -145,13 +146,13 @@ type WorkspaceMembershipUpdateOne struct {
 }
 
 // SetRole sets the "role" field.
-func (_u *WorkspaceMembershipUpdateOne) SetRole(v workspacemembership.Role) *WorkspaceMembershipUpdateOne {
+func (_u *WorkspaceMembershipUpdateOne) SetRole(v model.Role) *WorkspaceMembershipUpdateOne {
 	_u.mutation.SetRole(v)
 	return _u
 }
 
 // SetNillableRole sets the "role" field if the given value is not nil.
-func (_u *WorkspaceMembershipUpdateOne) SetNillableRole(v *workspacemembership.Role) *WorkspaceMembershipUpdateOne {
+func (_u *WorkspaceMembershipUpdateOne) SetNillableRole(v *model.Role) *WorkspaceMembershipUpdateOne {
 	if v != nil {
 		_u.SetRole(*v)
 	}

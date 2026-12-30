@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -288,23 +289,33 @@ func IssuerFingerprintLTE(v []byte) predicate.AgentCredential {
 }
 
 // StateEQ applies the EQ predicate on the "state" field.
-func StateEQ(v State) predicate.AgentCredential {
-	return predicate.AgentCredential(sql.FieldEQ(FieldState, v))
+func StateEQ(v model.CredentialState) predicate.AgentCredential {
+	vc := v
+	return predicate.AgentCredential(sql.FieldEQ(FieldState, vc))
 }
 
 // StateNEQ applies the NEQ predicate on the "state" field.
-func StateNEQ(v State) predicate.AgentCredential {
-	return predicate.AgentCredential(sql.FieldNEQ(FieldState, v))
+func StateNEQ(v model.CredentialState) predicate.AgentCredential {
+	vc := v
+	return predicate.AgentCredential(sql.FieldNEQ(FieldState, vc))
 }
 
 // StateIn applies the In predicate on the "state" field.
-func StateIn(vs ...State) predicate.AgentCredential {
-	return predicate.AgentCredential(sql.FieldIn(FieldState, vs...))
+func StateIn(vs ...model.CredentialState) predicate.AgentCredential {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCredential(sql.FieldIn(FieldState, v...))
 }
 
 // StateNotIn applies the NotIn predicate on the "state" field.
-func StateNotIn(vs ...State) predicate.AgentCredential {
-	return predicate.AgentCredential(sql.FieldNotIn(FieldState, vs...))
+func StateNotIn(vs ...model.CredentialState) predicate.AgentCredential {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCredential(sql.FieldNotIn(FieldState, v...))
 }
 
 // NotBeforeEQ applies the EQ predicate on the "not_before" field.

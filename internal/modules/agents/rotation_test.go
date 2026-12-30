@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -148,7 +149,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 	}
 
 	if pending.AgentID != enrollment.Identity.AgentID ||
-		pending.State != agentcredential.StatePending ||
+		pending.State != model.CredentialStatePending ||
 		pending.ActivatedAt != nil ||
 		pending.RevokedAt != nil {
 		t.Fatal("unexpected pending credential state")
@@ -162,7 +163,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if previous.State != agentcredential.StateActive ||
+	if previous.State != model.CredentialStateActive ||
 		previous.RevokedAt != nil {
 		t.Fatal("previous credential was revoked too early")
 	}
@@ -237,7 +238,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 			agentcredential.AgentIDEQ(
 				enrollment.Identity.AgentID,
 			),
-			agentcredential.StateEQ(agentcredential.StatePending),
+			agentcredential.StateEQ(model.CredentialStatePending),
 		).
 		Count(f.ctx)
 	if err != nil {
@@ -300,7 +301,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if previous.State != agentcredential.StateRevoked ||
+	if previous.State != model.CredentialStateRevoked ||
 		previous.RevokedAt == nil {
 		t.Fatal("old credential was not revoked")
 	}
@@ -313,7 +314,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if current.State != agentcredential.StateActive ||
+	if current.State != model.CredentialStateActive ||
 		current.ActivatedAt == nil {
 		t.Fatal("replacement credential was not activated")
 	}
@@ -498,7 +499,7 @@ func TestAgentRotationConcurrent(t *testing.T) {
 			agentcredential.AgentIDEQ(
 				enrollment.Identity.AgentID,
 			),
-			agentcredential.StateEQ(agentcredential.StatePending),
+			agentcredential.StateEQ(model.CredentialStatePending),
 		).
 		Count(f.ctx)
 	if err != nil {
@@ -593,7 +594,7 @@ func TestAgentRotationAuditRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if active.State != agentcredential.StateActive ||
+	if active.State != model.CredentialStateActive ||
 		active.RevokedAt != nil {
 		t.Fatal("existing credential state changed")
 	}

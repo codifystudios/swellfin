@@ -14,6 +14,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // WorkspaceMembership is the model entity for the WorkspaceMembership schema.
@@ -26,7 +27,7 @@ type WorkspaceMembership struct {
 	// WorkspaceID holds the value of the "workspace_id" field.
 	WorkspaceID uuid.UUID `json:"workspace_id,omitempty"`
 	// Role holds the value of the "role" field.
-	Role workspacemembership.Role `json:"role,omitempty"`
+	Role model.Role `json:"role,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -118,7 +119,7 @@ func (_m *WorkspaceMembership) assignValues(columns []string, values []any) erro
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field role", values[i])
 			} else if value.Valid {
-				_m.Role = workspacemembership.Role(value.String)
+				_m.Role = model.Role(value.String)
 			}
 		case workspacemembership.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {

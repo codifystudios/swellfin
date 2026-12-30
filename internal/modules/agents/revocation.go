@@ -14,6 +14,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (s *Service) RevokeAgent(
@@ -68,8 +69,8 @@ func (s *Service) RevokeAgent(
 				Where(
 					agentcredential.AgentIDEQ(record.ID),
 					agentcredential.StateIn(
-						agentcredential.StateActive,
-						agentcredential.StatePending,
+						model.CredentialStateActive,
+						model.CredentialStatePending,
 					),
 				).
 				ForUpdate().
@@ -81,7 +82,7 @@ func (s *Service) RevokeAgent(
 			for _, credential := range credentials {
 				if err := client.AgentCredential.
 					UpdateOneID(credential.ID).
-					SetState(agentcredential.StateRevoked).
+					SetState(model.CredentialStateRevoked).
 					SetRevokedAt(now).
 					Exec(ctx); err != nil {
 					return ErrUnavailable

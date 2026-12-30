@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -211,13 +212,13 @@ func ValidStoredCredential(
 	}
 
 	switch credential.State {
-	case agentcredential.StateActive:
+	case model.CredentialStateActive:
 		if credential.ActivatedAt == nil ||
 			now.Before(*credential.ActivatedAt) {
 			return false
 		}
 
-	case agentcredential.StatePending:
+	case model.CredentialStatePending:
 		if !allowPending ||
 			credential.ActivatedAt != nil {
 			return false

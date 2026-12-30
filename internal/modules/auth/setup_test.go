@@ -17,9 +17,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -220,7 +219,7 @@ func TestSetupAudit(t *testing.T) {
 
 		if membership.UserID != account.ID ||
 			membership.WorkspaceID != workspace.ID ||
-			membership.Role != workspacemembership.RoleOwner {
+			membership.Role != model.RoleOwner {
 			t.Fatal("invalid initial workspace membership")
 		}
 
@@ -230,14 +229,14 @@ func TestSetupAudit(t *testing.T) {
 		}
 
 		if record.Action != string(audit.ActionSetupCompleted) ||
-			record.ActorType != auditevent.ActorTypeSystem ||
+			record.ActorType != model.ActorTypeSystem ||
 			record.ActorID != nil ||
 			record.WorkspaceID == nil ||
 			*record.WorkspaceID != workspace.ID ||
 			record.ResourceType != string(audit.ResourceUser) ||
 			record.ResourceID == nil ||
 			*record.ResourceID != account.ID ||
-			record.Outcome != auditevent.OutcomeSuccess ||
+			record.Outcome != model.OutcomeSuccess ||
 			record.RequestID == nil ||
 			*record.RequestID != requestID ||
 			record.CreatedAt.IsZero() {
