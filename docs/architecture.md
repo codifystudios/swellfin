@@ -26,9 +26,9 @@ untrusted multi-tenant production guarantee follows from this design.
 
 ```mermaid
 flowchart TD
-  UI[React web application] --> CP["Go control plane / HTTP + Centrifuge RPC"]
+  UI[React web application] --> CP["Go control plane / HTTP API and event stream"]
   CP --> DB[("PostgreSQL: state, audit, River jobs")]
-  CP --> VK[("Valkey: sessions, realtime broker")]
+  CP --> VK[("Valkey: sessions")]
   DB --> W[Go worker]
   W --> G[Git provider]
   W --> BK[Isolated standalone BuildKit workers]
@@ -60,7 +60,7 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | For | Today | Planned |
 | --- | --- | --- |
 | Wiring | Uber Fx in server and worker, by hand in the CLI | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
-| API | Centrifuge RPC; HTTP for authentication, health and, one area at a time, business functions under `/api/v1` with the document at `/api/openapi.json` | Huma and OpenAPI for business functions ([#66](https://github.com/codifystudios/swellfin/issues/66)) |
+| API | Huma and OpenAPI under `/api/v1`, document at `/api/openapi.json`; login under `/api/auth` | — |
 | Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
@@ -74,12 +74,12 @@ artifact set. Each deployment revision pins artifact digests, environment,
 target and configuration/secret versions.
 
 These names describe logical boundaries, not frozen database schemas.
-Existing project/environment archival rules remain authoritative. The implemented target model uses stable UUIDs, immutable workspace ownership and provider kind, workspace-scoped reserved slugs, and an archival timestamp. Environment bindings are nullable and validated against workspace ownership and active lifecycle state. A target referenced by any active or archived environment cannot be archived. See [Deployment Targets](deployment-targets.md) for the current model and RPC contract.
+Existing project/environment archival rules remain authoritative. The implemented target model uses stable UUIDs, immutable workspace ownership and provider kind, workspace-scoped reserved slugs, and an archival timestamp. Environment bindings are nullable and validated against workspace ownership and active lifecycle state. A target referenced by any active or archived environment cannot be archived. See [Deployment Targets](deployment-targets.md) for the current model and API.
 Projects and environments with directly associated secrets cannot be permanently deleted, including when those secrets are disabled. The backend enforces scope ownership and restrictive database dependencies. Deletion of resources with future dependent bindings, artifacts or revisions must be explicitly designed and protected; never cascade into data loss.
 
-The backend authenticates and authorizes every operation. Target administration requires owner/admin permissions; members and viewers have read access within their workspace. Secret metadata reads and mutations require owner/admin roles; permanent secret deletion requires owner, a disabled secret and exact name confirmation. Stored plaintext values are not exposed through application RPC. Future credential consumers and destructive operations require separate least-privilege policy. Do not trust client-supplied actor identity.
+The backend authenticates and authorizes every operation. Target administration requires owner/admin permissions; members and viewers have read access within their workspace. Secret metadata reads and mutations require owner/admin roles; permanent secret deletion requires owner, a disabled secret and exact name confirmation. Stored plaintext values are not exposed through the API. Future credential consumers and destructive operations require separate least-privilege policy. Do not trust client-supplied actor identity.
 Create new audit events in the same SQL transaction as required mutations.
-Publish small authoritatively scoped realtime invalidations after commit.
+Publish small authoritatively scoped invalidations after commit.
 
 ## 4. Connectivity and capability checks
 
@@ -88,7 +88,7 @@ The current target foundation registers Docker Engine and Podman metadata only. 
 Agent-first connectivity for managed hosts: an outbound TLS connection,
 one-time enrollment token, rotating scoped machine credentials, authenticated
 versioned commands and explicit revocation. Keep the agent separate from
-browser WebSocket RPC. Do not expose an unauthenticated or public Docker or
+the browser API. Do not expose an unauthenticated or public Docker or
 Podman socket. Runtime socket access is highly privileged. Rootless support,
 host isolation and command permissions must be tested, not assumed.
 Direct provider APIs are appropriate for platforms that already expose
@@ -198,9 +198,8 @@ OpenBao integration requires verified TLS 1.3 and a restricted application
 token. See [Secret Management](secret-management.md) for the actual access
 contract, provider configuration, rotation, backup and recovery procedures.
 
-Stored plaintext is write-only through application RPC. Secret notifications
-use an owner/admin-only workspace channel and contain only an invalidation
-type. Future jobs, agents, Git, registry and runtime consumers must resolve
+Stored plaintext is write-only through the API. Secret events reach
+owners and admins only and contain only an invalidation type. Future jobs, agents, Git, registry and runtime consumers must resolve
 authorized references and independently enforce least privilege and
 redaction. Hash verification-only opaque tokens instead of retaining their
 cleartext when agent enrollment is introduced. Use scoped short-lived

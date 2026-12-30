@@ -192,131 +192,37 @@ If deletion is rolled back, the slug reservation is preserved.
 
 The same slug may be used in different workspaces.
 
-## Application RPC
+## HTTP API
 
-Project lifecycle operations are exposed through authenticated
-Centrifuge RPC methods.
+All routes are below `/api/v1/workspaces/{workspaceId}` and described in
+[`api/openapi.json`](../api/openapi.json). The actor comes from the session or
+[service token](service-tokens.md), never from the request. Errors are problem
+documents with a stable `code`.
 
-| Method | Description |
+| Route | Description |
 | --- | --- |
-| `project.list` | Retrieve active or archived projects. |
-| `project.get` | Retrieve metadata for an active or archived project. |
-| `project.create` | Create an active project. |
-| `project.update` | Update active project metadata. |
-| `project.archive` | Archive a project. |
-| `project.restore` | Restore a project. |
-| `project.delete` | Permanently delete an archived project. |
+| `GET /projects?archived=false` | List active or archived projects |
+| `GET /projects/{projectId}` | Get an active or archived project |
+| `POST /projects` | Create a project: `name`, `slug`, optional `description` |
+| `PUT /projects/{projectId}` | Update `name`, `slug` and `description` of an active project |
+| `POST /projects/{projectId}/archive` | Archive |
+| `POST /projects/{projectId}/restore` | Restore |
+| `DELETE /projects/{projectId}?confirmationSlug=…` | Permanently delete an archived project |
 
-### Listing Projects
+Project responses have a nullable `archivedAt`. Deletion needs the exact current
+slug and answers with `workspaceId` and `projectId`.
 
-By default, `project.list` returns active projects.
-
-Active project request:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "archived": false
-}
-```
-
-Archived project request:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "archived": true
-}
-```
-
-The `archived` field is optional. When omitted, the request returns
-active projects.
-
-If provided, it must be a boolean value.
-
-### Archive and Restore Requests
-
-Both `project.archive` and `project.restore` use the following
-request structure:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>"
-}
-```
-
-The actor identity is obtained from the authenticated session and
-must not be supplied by the client.
-
-Both methods return the resulting project metadata.
-
-Project responses include the nullable `archivedAt` field.
-
-Active project:
-
-```json
-{
-  "archivedAt": null
-}
-```
-
-Archived project:
-
-```json
-{
-  "archivedAt": "2026-01-01T12:00:00Z"
-}
-```
-
-These examples show only the lifecycle field. Actual project
-responses contain the remaining project metadata.
-
-### Delete Request
-
-The `project.delete` method uses the following request structure:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<project-id>",
-  "confirmationSlug": "my-project"
-}
-```
-
-All three fields are required.
-
-The confirmation slug must exactly match the current project slug.
-
-The actor identity and authorization are determined by the backend.
-
-A successful deletion returns:
-
-```json
-{
-  "workspaceId": "<workspace-id>",
-  "projectId": "<deleted-project-id>"
-}
-```
-
-The response contains the deleted resource identifiers rather than
-the previous project metadata.
-
-### Error Responses
-
-| Code | Description |
+| Code | Meaning |
 | --- | --- |
-| `101` | Invalid or expired session. |
-| `103` | Insufficient permissions. |
-| `107` | Invalid request or incorrect deletion confirmation. |
-| `404` | Project not found within the requested workspace. |
-| `409` | Project lifecycle conflict or database constraint violation. |
-| `100` | Internal operation failure. |
+| `unauthenticated` | Missing, invalid or expired login or token |
+| `permission_denied` | Insufficient permissions |
+| `invalid_request` | Invalid input or wrong deletion confirmation |
+| `project_not_found` | Not in this workspace |
+| `project_conflict` | Lifecycle conflict or database constraint |
+| `internal_error` | The operation failed |
 
-An active project or a project with remaining environments or directly
-associated secrets cannot be permanently deleted and returns a conflict error.
-
-A failed request returns no successful project mutation result.
+An active project, or one with environments or directly associated secrets,
+cannot be permanently deleted.
 
 ## Consistency
 
@@ -373,7 +279,7 @@ operations:
 
 Audit events contain internal actor, workspace and project identifiers.
 
-HTTP and RPC requests receive server-generated request IDs.
+Requests receive server-generated request IDs.
 
 The corresponding mutation, audit event and realtime publication
 attempt can be correlated through the request ID.
@@ -441,7 +347,7 @@ Publication takes place only after a successful database commit.
 Publication failure does not roll back an already committed lifecycle
 mutation.
 
-No additional project-specific WebSocket subscription is required.
+The event stream of the workspace covers projects; there is none per project.
 
 See [Realtime Architecture](realtime.md) for additional information.
 
@@ -537,11 +443,10 @@ go test -count=1 -v ./internal/modules/projects \
   -run '^(TestProjectLifecycle|TestProjectDelete)$'
 ```
 
-Run the lifecycle RPC integration tests:
+Run the API tests:
 
 ```bash
-go test -count=1 -v ./internal/transport/rpc \
-  -run '^(TestProjectLifecycleRPC|TestDistributedProjectLifecycleEvents|TestProjectDeleteRPC|TestDistributedProjectDeletionEvents)$'
+go test -count=1 -v ./tests/modules/projects
 ```
 
 ## Future Considerations

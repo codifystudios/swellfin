@@ -1,6 +1,38 @@
 package realtime
 
-import "github.com/google/uuid"
+import (
+	"errors"
+
+	"github.com/google/uuid"
+)
+
+// WorkspaceEventType names a change of a resource.
+type WorkspaceEventType string
+
+const (
+	EventProjectCreated  WorkspaceEventType = "project.created"
+	EventProjectUpdated  WorkspaceEventType = "project.updated"
+	EventProjectArchived WorkspaceEventType = "project.archived"
+	EventProjectRestored WorkspaceEventType = "project.restored"
+	EventProjectDeleted  WorkspaceEventType = "project.deleted"
+
+	EventEnvironmentCreated  WorkspaceEventType = "environment.created"
+	EventEnvironmentUpdated  WorkspaceEventType = "environment.updated"
+	EventEnvironmentArchived WorkspaceEventType = "environment.archived"
+	EventEnvironmentRestored WorkspaceEventType = "environment.restored"
+	EventEnvironmentDeleted  WorkspaceEventType = "environment.deleted"
+
+	EventTargetCreated  WorkspaceEventType = "target.created"
+	EventTargetUpdated  WorkspaceEventType = "target.updated"
+	EventTargetArchived WorkspaceEventType = "target.archived"
+	EventTargetRestored WorkspaceEventType = "target.restored"
+
+	EventEnvironmentTargetBound   WorkspaceEventType = "environment.target.bound"
+	EventEnvironmentTargetUnbound WorkspaceEventType = "environment.target.unbound"
+)
+
+// ErrNoWorkspace reports an event without its workspace.
+var ErrNoWorkspace = errors.New("event without a workspace")
 
 // Kind tells what an event is about.
 type Kind string

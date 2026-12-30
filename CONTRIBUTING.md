@@ -39,7 +39,7 @@ The main branch is protected. Pull requests must pass the Backend, Web and Depen
 - Reuse existing UI components, theme conventions and navigation patterns.
 - Keep queries scoped to authenticated identity and workspace where necessary.
 - Handle loading, empty, offline and error states explicitly.
-- Treat RPC responses and query results as authoritative; synchronize data when relevant realtime events arrive.
+- Treat API responses and query results as authoritative; synchronize data when relevant events arrive.
 - Keep frontend formatting, typing, linting and production builds clean.
 
 ### Testing

@@ -33,7 +33,7 @@ func New(authenticate Authenticator) (huma.API, http.Handler) {
 	config.OpenAPIPath = "/api/openapi"
 	// The documentation page would load scripts from a CDN.
 	config.DocsPath = ""
-	// No "$schema" fields and links: responses match the RPC ones.
+	// No "$schema" fields and links in responses.
 	config.SchemasPath = ""
 	config.CreateHooks = nil
 	config.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaName)

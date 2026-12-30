@@ -70,7 +70,7 @@ of the lifecycle of the corresponding application resource.
 
 ## Request Correlation
 
-HTTP and RPC requests receive server-generated request IDs.
+Requests receive server-generated request IDs.
 
 Client-provided request IDs are not trusted as authoritative
 identifiers.
@@ -78,8 +78,7 @@ identifiers.
 Request IDs allow operational logs and persisted audit events
 to be correlated.
 
-Realtime publication logs associated with an RPC mutation use
-the same request ID.
+Logs of a failed event publication use the same request ID.
 
 ## Consistency and Failure Handling
 
@@ -205,7 +204,7 @@ environment target records `environment.target.bound`; removal records
 `environment` and the environment identifier, not the target identifier.
 
 Each event contains the actor, workspace and affected resource IDs,
-success outcome and, for RPC requests, the server-generated request ID.
+success outcome and, for requests, the server-generated request ID.
 The existing audit schema does not record previous/new target IDs or
 configuration diffs on binding events. No endpoints, credential values,
 provider configuration or raw request bodies are stored.

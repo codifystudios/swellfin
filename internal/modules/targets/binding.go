@@ -15,7 +15,7 @@ import (
 // persist the binding within that same transaction.
 //
 // The target lock serializes new bindings with target archival. This helper
-// never independently authorizes access and must not be used as an RPC entry
+// never independently authorizes access and must not be used as an API entry
 // point.
 func LockForBinding(
 	ctx context.Context,

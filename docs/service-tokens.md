@@ -47,7 +47,7 @@ Authorization: Bearer sfst_v1_…
 
 A token is shown once; only its SHA-256 hash is stored. With an `Authorization`
 header, a session cookie is ignored. Tokens work for the HTTP API only, not for
-`/ws` or `/api/auth`. Send them over TLS only.
+`/api/auth` or the event stream. Send them over TLS only.
 
 ## Rights
 

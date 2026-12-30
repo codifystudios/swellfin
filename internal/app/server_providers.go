@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -30,7 +29,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/session"
 	"github.com/codify-studios/swellfin/internal/transport/events"
 	httptransport "github.com/codify-studios/swellfin/internal/transport/http"
-	"github.com/codify-studios/swellfin/internal/transport/rpc"
 )
 
 // serverResources are opened and closed by RunServer, not by Fx: a failing
@@ -87,12 +85,11 @@ type publisher interface {
 	realtime.SecretPublisher
 }
 
-// dashboard holds what only the web app needs: login, sessions, RPC and
-// realtime events. All of it depends on Valkey.
+// dashboard holds what only the web app needs: login, sessions and
+// live events. Sessions depend on Valkey.
 type dashboard struct {
 	session func(ctx context.Context, token string) (principal.Principal, error)
 	events  publisher
-	socket  http.Handler
 	stream  http.Handler
 	// endStreams lets the server shut down while dashboards follow events.
 	endStreams func()
@@ -108,41 +105,9 @@ func newDashboard(
 	authService *auth.Service,
 	auditService *audit.Service,
 	workspaceService *workspaces.Service,
-	projectService *projects.Service,
-	environmentService *environments.Service,
-	targetService *targets.Service,
-	secretService *secrets.Service,
 ) (dashboard, error) {
 	sessions := session.New(cacheStore.Client, cfg.SessionCookieSecure)
 	slog.Info("session manager initialized", "secure_cookie", cfg.SessionCookieSecure)
-
-	// The secret service is an option of the router: Fx would treat it as
-	// optional and silently drop it.
-	router := rpc.NewRouter(
-		authService,
-		sessions,
-		workspaceService,
-		projectService,
-		environmentService,
-		targetService,
-		rpc.WithSecretService(secretService),
-	)
-
-	service, err := realtime.Start(cfg.ValkeyURL, router.Register)
-	if err != nil {
-		return dashboard{}, fmt.Errorf("centrifuge startup failed: %w", err)
-	}
-
-	lifecycle.Append(fx.StopHook(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		if err := service.Close(ctx); err != nil {
-			slog.Error("centrifuge shutdown failed", "error", err)
-		}
-	}))
-
-	slog.Info("centrifuge started")
 
 	hub := realtime.NewHub()
 
@@ -174,7 +139,6 @@ func newDashboard(
 			hub, eventAccess(authenticate, workspaceService), events.DefaultOptions(),
 		),
 		endStreams: hub.Close,
-		socket:     router.Authenticate(service.Handler()),
 		login:      httptransport.NewAuthHandler(authService, sessions, auditService),
 		ping:       cacheStore.Ping,
 	}, nil
@@ -202,7 +166,7 @@ func newHTTPServer(
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           httptransport.NewRouter(ready, frontend.socket, frontend.stream, frontend.login, api),
+		Handler:           httptransport.NewRouter(ready, frontend.stream, frontend.login, api),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

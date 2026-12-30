@@ -152,7 +152,7 @@ Start the web application:
 moon run web:dev
 ```
 
-Open the address printed by Vite and sign in with the account created during setup. The Vite development proxy forwards authentication requests and WebSocket traffic to the Go server.
+Open the address printed by Vite and sign in with the account created during setup. The Vite development proxy forwards API requests and the event stream to the Go server.
 
 ### Worker health and readiness
 

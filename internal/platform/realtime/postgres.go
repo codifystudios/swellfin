@@ -40,7 +40,7 @@ func (n *Notifier) PublishSecretChanged(workspaceID uuid.UUID) error {
 
 func (n *Notifier) publish(event Event) error {
 	if event.WorkspaceID == uuid.Nil {
-		return ErrInvalidWorkspaceChannel
+		return ErrNoWorkspace
 	}
 
 	payload, err := json.Marshal(event)

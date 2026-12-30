@@ -36,7 +36,7 @@ select permitted secret references and define resolution and precedence.
 | List/read metadata and version history | Yes | Yes | No | No |
 | Create, replace value, disable or enable | Yes | Yes | No | No |
 | Permanently delete a disabled secret | Yes | No | No | No |
-| Reveal stored plaintext through application RPC | No | No | No | No |
+| Reveal stored plaintext through the API | No | No | No | No |
 
 Project and environment secrets are readable as metadata while their parents
 are archived, but application mutations are blocked until the relevant
@@ -376,35 +376,32 @@ Key destruction, automatic historical-key retirement, automated backup
 or rotation scheduling and a dedicated disaster-recovery workflow are not
 implemented by this feature.
 
-## Application RPC and web interface
+## HTTP API and web interface
 
 All operations require authenticated, authorized access to the exact scope.
+Routes are below `/api/v1/workspaces/{workspaceId}/secrets`.
 
-| Method | Result |
+| Route | Result |
 | --- | --- |
-| `secret.list` | `{ "secrets": [...] }`, metadata only |
-| `secret.get` | Secret metadata |
-| `secret.versions` | `{ "versions": [...] }`, ID, version number and creation time only |
-| `secret.create` | Created secret metadata |
-| `secret.updateValue` | Updated secret metadata |
-| `secret.disable` | Secret metadata |
-| `secret.enable` | Secret metadata |
-| `secret.delete` | Deleted workspace and secret identifiers |
+| `GET` | `{ "secrets": [...] }`, metadata only |
+| `GET /{secretId}` | Secret metadata |
+| `GET /{secretId}/versions` | `{ "versions": [...] }`, ID, version number and creation time only |
+| `POST` | Created secret metadata |
+| `PUT /{secretId}/value` | Updated secret metadata |
+| `POST /{secretId}/disable` | Secret metadata |
+| `POST /{secretId}/enable` | Secret metadata |
+| `DELETE /{secretId}?confirmationName=…` | Deleted workspace and secret identifiers |
 
-Use `workspaceId` for workspace scope, add `projectId` for project
-scope, and add both `projectId` and `environmentId` for environment scope.
-Lookups and existing-secret mutations also require `secretId`.
-Create requires `name` and canonical padded standard Base64
-`valueBase64`; value replacement requires `valueBase64`.
-Deletion requires `confirmationName`. Base64 is transport encoding,
-not encryption. Omitted/null value fields are rejected; an explicitly
-empty Base64 string represents zero bytes.
+Without query parameters the scope is the workspace; add `projectId` for a
+project, and `projectId` with `environmentId` for an environment. Create takes
+`name` and canonical padded standard Base64 `valueBase64`; replacing a value
+takes `valueBase64`. Base64 is transport encoding, not encryption. Omitted or
+null values are rejected; an empty string is a value of zero bytes.
 
 For example, this is a **disposable test value**, never a real credential:
 
 ```json
 {
-  "workspaceId": "<workspace-uuid>",
   "name": "TEST_TOKEN",
   "valueBase64": "dGVzdA=="
 }
@@ -418,8 +415,7 @@ and owner-only confirmed deletion. Secret values are write-only, kept out of
 query-cache metadata and cleared from the input after submission, subject
 to browser and runtime memory limitations.
 
-Ordinary RPC payloads remain limited to 8 KiB; secret value writes allow up
-to 96 KiB of encoded request data, and the WebSocket message limit is 128 KiB.
+Request bodies are limited to 8 KiB; secret value writes allow up to 96 KiB.
 The decoded secret limit is 64 KiB.
 
 ## Audit, notifications and redaction
@@ -431,18 +427,16 @@ actor when executed through the maintenance CLI. No-op lifecycle changes,
 rejected requests and failed transactions create no successful mutation event.
 
 Only after commit, a user-facing secret mutation publishes a generic
-`{"type":"secret.changed"}` invalidation on the privileged channel
-`workspace-secrets:<workspace-id>`. This channel requires an owner or
-administrator and is distinct from ordinary workspace channels. It carries
+`secret` event to the [event streams](realtime.md) of owners and
+administrators. It carries
 no secret name, identifier, scope, value or version. Maintenance rewrapping
 does not publish a user-facing value-change event. Publication failure does
 not roll back committed data.
 
-The client reloads authorized metadata after notification and reconnects.
-Subscription authorization is periodically revalidated; role revocation
-rejects subsequent protected RPCs immediately but existing subscription
-revocation is not instantaneous. No secret values may enter operational logs,
-audit records, realtime events, RPC replies or error details. Future jobs,
+The client reloads authorized metadata after an event and after reconnecting.
+Role revocation rejects further requests immediately; an open stream notices it
+within 30 seconds. No secret values may enter operational logs,
+audit records, realtime events, responses or error details. Future jobs,
 agents, Git, registry, build and telemetry integrations must carry only
 authorized references and independently enforce redaction and least privilege.
 Hash verification-only opaque agent tokens rather than storing recoverable
@@ -453,8 +447,8 @@ plaintext when those consumers are implemented.
 Go tests cover envelope encryption, context and tamper isolation, keyring
 validation and rotation, simulated OpenBao TLS behavior and rewrapping,
 versioning, exact scope and role checks, deletion dependencies, transaction
-rollback, concurrent mutations, metadata-only RPC, redaction and distributed
-privileged subscription behavior.
+rollback, concurrent mutations, metadata-only responses, redaction and who
+receives secret events.
 
 Run the backend tests with dedicated PostgreSQL and Valkey test URLs as
 described in [Local Development](development.md):
@@ -467,8 +461,7 @@ go test -count=1 -v \
   ./internal/modules/audit \
   ./internal/transport/cli
 
-go test -count=1 -v ./internal/transport/rpc \
-  -run '^(TestSecretRPC|TestDistributedSecretEvents)'
+go test -count=1 -v ./tests/modules/secrets ./tests/transport/events
 ```
 
 Run the isolated, real OpenBao TLS integration test:

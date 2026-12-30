@@ -92,3 +92,38 @@ func requireEventRoles(t *testing.T, databaseURL, address, cookie string, worksp
 		t.Fatalf("foreign workspace: HTTP %d", status)
 	}
 }
+
+// requireLogout checks that a session grants nothing after logging out.
+func requireLogout(t *testing.T, address, cookie string, workspaceID uuid.UUID) {
+	t.Helper()
+
+	send := func(method, path string) int {
+		t.Helper()
+
+		request, err := http.NewRequestWithContext(t.Context(), method, "http://"+address+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Cookie", cookie)
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+
+		return response.StatusCode
+	}
+
+	if status := send(http.MethodPost, "/api/auth/logout"); status != http.StatusNoContent {
+		t.Fatalf("logout: HTTP %d", status)
+	}
+
+	if status := send(http.MethodGet, "/api/v1/workspaces"); status != http.StatusUnauthorized {
+		t.Fatalf("API after logout: HTTP %d", status)
+	}
+
+	if status, _ := openEvents(t, address, cookie, workspaceID); status != http.StatusForbidden {
+		t.Fatalf("event stream after logout: HTTP %d", status)
+	}
+}

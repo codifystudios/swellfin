@@ -210,7 +210,7 @@ func (h handler) setArchived(
 	}
 }
 
-// apiError maps the errors of the module to stable codes, as the RPC does.
+// apiError maps the errors of the module to stable codes.
 func apiError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, workspaces.ErrAccessDenied):
