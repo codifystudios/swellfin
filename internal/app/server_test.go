@@ -24,7 +24,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
-	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -287,16 +286,27 @@ func TestRunServerIntegration(t *testing.T) {
 		t.Fatalf("HTTP %s differs from RPC %s", got, reply.Data)
 	}
 
-	requireProjectEvent(t, client, cfg.HTTPAddress, cookie, workspaceID)
+	requireEventRoles(t, cfg.DatabaseURL, cfg.HTTPAddress, cookie, workspaceID)
+
+	_, read := openEvents(t, cfg.HTTPAddress, cookie, workspaceID)
+	if got := read(); got != `ready {"secrets":true}` {
+		t.Fatalf("owner: %q", got)
+	}
+
+	requireProjectEvent(t, read, cfg.HTTPAddress, cookie, workspaceID)
 	requireServiceToken(t, cfg.HTTPAddress, cookie, workspaceID)
 
 	client.Close()
 	stop()
+	stopped := time.Now()
 
 	select {
 	case err := <-result:
 		if err != nil {
 			t.Fatalf("shutdown: %v", err)
+		}
+		if took := time.Since(stopped); took > 5*time.Second {
+			t.Fatalf("shutdown with an open stream took %s", took)
 		}
 	case <-time.After(40 * time.Second):
 		t.Fatal("server did not stop")
@@ -350,33 +360,8 @@ func getWorkspaces(t *testing.T, address, cookie string) []byte {
 }
 
 // requireProjectEvent checks that a change over HTTP reaches open dashboards.
-func requireProjectEvent(
-	t *testing.T,
-	client *centrifuge.Client,
-	address, cookie string,
-	workspaceID uuid.UUID,
-) {
+func requireProjectEvent(t *testing.T, read func() string, address, cookie string, workspaceID uuid.UUID) {
 	t.Helper()
-
-	subscription, err := client.NewSubscription(realtime.WorkspaceChannel(workspaceID))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	subscribed := make(chan struct{}, 1)
-	events := make(chan string, 1)
-	subscription.OnSubscribed(func(centrifuge.SubscribedEvent) { subscribed <- struct{}{} })
-	subscription.OnPublication(func(event centrifuge.PublicationEvent) { events <- string(event.Data) })
-
-	if err := subscription.Subscribe(); err != nil {
-		t.Fatal(err)
-	}
-
-	select {
-	case <-subscribed:
-	case <-time.After(10 * time.Second):
-		t.Fatal("subscription not confirmed")
-	}
 
 	request, err := http.NewRequestWithContext(
 		t.Context(),
@@ -400,12 +385,7 @@ func requireProjectEvent(
 		t.Fatalf("create project: HTTP %d", response.StatusCode)
 	}
 
-	select {
-	case event := <-events:
-		if event != `{"type":"project.created"}` {
-			t.Fatalf("unexpected event %s", event)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("no project event")
+	if got := read(); got != `workspace {"type":"project.created"}` {
+		t.Fatalf("event = %q", got)
 	}
 }

@@ -1,16 +1,15 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useMatch, useNavigate, useSearchParams } from "react-router";
 
-import { useSecretEvents } from "@/hooks/use-secret-events";
-import { useWorkspaceEvents } from "@/hooks/use-workspace-events";
+import { useLiveEvents } from "@/hooks/use-live-events";
+import { ApiError } from "@/lib/api/client";
 import type { Identity } from "@/lib/auth";
 import { projectsPath } from "@/lib/projects";
-import { canManageSecrets, secretsPath } from "@/lib/secrets";
+import { secretsPath } from "@/lib/secrets";
 import { listWorkspaces, type Workspace } from "@/lib/workspaces";
-import { useRealtime } from "@/providers/realtime-context";
+import { RealtimeContext } from "@/providers/realtime-context";
 import { SecretAccessContext } from "@/providers/secret-access-context";
 import { WorkspaceContext, type WorkspaceStatus } from "@/providers/workspace-context";
 
@@ -25,9 +24,13 @@ type WorkspaceSelection = {
 
 const EMPTY_WORKSPACES: Workspace[] = [];
 
-export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
-  const { client, connection } = useRealtime();
+const errorRetry = 5_000;
 
+function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "unauthenticated";
+}
+
+export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
   const navigate = useNavigate();
 
   const detailRoute = useMatch("/projects/:workspaceId/:id");
@@ -55,18 +58,20 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
   const query = useQuery({
     queryKey: ["swellfin", "workspaces", userId],
     queryFn: () => listWorkspaces(),
-    enabled: Boolean(userId) && connection === State.Connected,
+    enabled: Boolean(userId),
     staleTime: 0,
     gcTime: 0,
     retry: 1,
+    // Without workspaces there is no event stream to notice a server that is
+    // back, so ask again. A missing login does not come back by itself.
+    refetchInterval: ({ state }) =>
+      state.status === "error" && !isUnauthenticated(state.error) ? errorRetry : false,
   });
 
   let status: WorkspaceStatus = "ready";
 
   if (identityError || query.isError) {
     status = "error";
-  } else if (connection !== State.Connected) {
-    status = "offline";
   } else if (!userId || query.isPending) {
     status = "loading";
   }
@@ -84,19 +89,13 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
       ? (routeWorkspace ?? null)
       : (routeWorkspace ?? selectedWorkspace ?? workspaces[0] ?? null);
 
-  useWorkspaceEvents({
-    client,
+  const { connection, secretAccess } = useLiveEvents({
     userId,
     workspaceId: activeWorkspace?.id,
     enabled: status === "ready",
   });
 
-  const secretAccess = useSecretEvents({
-    client,
-    userId,
-    workspaceId: activeWorkspace?.id,
-    enabled: status === "ready" && canManageSecrets(activeWorkspace?.role),
-  });
+  const realtime = useMemo(() => ({ connection }), [connection]);
 
   const selectWorkspace = useCallback(
     (workspaceId: string) => {
@@ -129,8 +128,10 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
   );
 
   return (
-    <WorkspaceContext.Provider value={value}>
-      <SecretAccessContext.Provider value={secretAccess}>{children}</SecretAccessContext.Provider>
-    </WorkspaceContext.Provider>
+    <RealtimeContext.Provider value={realtime}>
+      <WorkspaceContext.Provider value={value}>
+        <SecretAccessContext.Provider value={secretAccess}>{children}</SecretAccessContext.Provider>
+      </WorkspaceContext.Provider>
+    </RealtimeContext.Provider>
   );
 }

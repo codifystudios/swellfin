@@ -1,5 +1,4 @@
 import { useMenu } from "@refinedev/core";
-import { State } from "centrifuge";
 import { Link, Outlet, useMatch } from "react-router";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -70,9 +69,9 @@ export function AppLayout() {
               <span
                 className={cn(
                   "size-2 rounded-full",
-                  connection === State.Connected && "bg-emerald-500",
-                  connection === State.Connecting && "bg-amber-500",
-                  connection === State.Disconnected && "bg-red-500",
+                  connection === "connected" && "bg-emerald-500",
+                  connection === "connecting" && "bg-amber-500",
+                  connection === "disconnected" && "bg-red-500",
                 )}
               />
 

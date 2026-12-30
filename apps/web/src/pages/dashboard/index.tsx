@@ -1,39 +1,8 @@
-import { State } from "centrifuge";
-import { useEffect, useState } from "react";
-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRealtime } from "@/providers/realtime-context";
 
 export default function DashboardPage() {
-  const { client, connection } = useRealtime();
-
-  const [rpcResult, setRpcResult] = useState("Waiting for RPC...");
-
-  useEffect(() => {
-    let active = true;
-
-    async function ping() {
-      try {
-        const result = await client.rpc("system.ping", {});
-
-        if (active && client.state === State.Connected) {
-          setRpcResult(JSON.stringify(result.data) ?? "No response");
-        }
-      } catch {
-        if (active && client.state === State.Connected) {
-          setRpcResult("RPC failed");
-        }
-      }
-    }
-
-    if (connection === State.Connected) {
-      void ping();
-    }
-
-    return () => {
-      active = false;
-    };
-  }, [client, connection]);
+  const { connection } = useRealtime();
 
   return (
     <div className="space-y-6">
@@ -41,15 +10,11 @@ export default function DashboardPage() {
 
       <Card className="rounded-md shadow-none">
         <CardHeader>
-          <CardTitle>Realtime connection</CardTitle>
+          <CardTitle>Live updates</CardTitle>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent>
           <p className="text-sm text-muted-foreground">Status: {connection}</p>
-
-          <pre className="rounded-md border bg-muted p-4 font-mono text-sm">
-            {connection === State.Connected ? rpcResult : "Waiting for connection..."}
-          </pre>
         </CardContent>
       </Card>
     </div>

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import {
   ArchiveIcon,
   LayersIcon,
@@ -52,7 +51,6 @@ import {
   targetProviderLabel,
 } from "@/lib/targets";
 import { cn } from "@/lib/utils";
-import { useRealtime } from "@/providers/realtime-context";
 
 type ProjectEnvironmentsProps = {
   userId: string;
@@ -139,14 +137,11 @@ export function ProjectEnvironments({
   canDelete,
   refreshing,
 }: ProjectEnvironmentsProps) {
-  const { client, connection } = useRealtime();
   const queryClient = useQueryClient();
 
   const [archived, setArchived] = useState(false);
   const [dialog, setDialog] = useState<EnvironmentDialog | null>(null);
   const [expandedSecretEnvironment, setExpandedSecretEnvironment] = useState<string | null>(null);
-
-  const connected = connection === State.Connected;
 
   const projectArchived = project.archivedAt !== null;
 
@@ -154,8 +149,6 @@ export function ProjectEnvironments({
     queryKey: environmentListQueryKey(userId, project.workspaceId, project.id, archived),
 
     queryFn: () => listEnvironments(project.workspaceId, project.id, archived),
-
-    enabled: connected,
 
     staleTime: 0,
     gcTime: 0,
@@ -168,7 +161,6 @@ export function ProjectEnvironments({
   const targetsQuery = useQuery({
     queryKey: targetListQueryKey(userId, project.workspaceId),
     queryFn: () => listTargets(project.workspaceId),
-    enabled: connected,
     staleTime: 0,
     gcTime: 0,
     retry: retryTargetQuery,
@@ -176,10 +168,6 @@ export function ProjectEnvironments({
 
   const mutation = useMutation<Environment | DeleteEnvironmentResult, unknown, MutationInput>({
     mutationFn: (input: MutationInput) => {
-      if (client.state !== State.Connected) {
-        throw new Error("Realtime connection unavailable.");
-      }
-
       if (projectArchived) {
         throw new Error("Archived projects are read-only.");
       }
@@ -271,7 +259,6 @@ export function ProjectEnvironments({
   });
 
   const canMutate =
-    connected &&
     !projectArchived &&
     !refreshing &&
     !query.isError &&
@@ -453,9 +440,7 @@ export function ProjectEnvironments({
             type="button"
             variant="outline"
             size="sm"
-            disabled={
-              !connected || query.isFetching || targetsQuery.isFetching || mutation.isPending
-            }
+            disabled={query.isFetching || targetsQuery.isFetching || mutation.isPending}
             className="rounded-md"
             onClick={() => {
               void query.refetch();
@@ -516,13 +501,7 @@ export function ProjectEnvironments({
         </p>
       )}
 
-      {!connected ? (
-        <Card className="rounded-md">
-          <CardContent className="py-8 text-sm text-muted-foreground">
-            <output>Realtime connection unavailable.</output>
-          </CardContent>
-        </Card>
-      ) : query.isError ? (
+      {query.isError ? (
         <Card className="rounded-md">
           <CardContent className="py-8 text-sm text-destructive">
             <p role="alert">{getListErrorMessage(query.error)}</p>

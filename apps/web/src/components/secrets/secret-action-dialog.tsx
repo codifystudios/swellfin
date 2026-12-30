@@ -1,4 +1,3 @@
-import { State } from "centrifuge";
 import { LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
@@ -25,7 +24,6 @@ import {
   type SecretMetadata,
   type SecretScope,
 } from "@/lib/secrets";
-import { useRealtime } from "@/providers/realtime-context";
 import { useSecretAccess } from "@/providers/secret-access-context";
 
 type SecretActionDialogProps = {
@@ -86,7 +84,6 @@ export function SecretActionDialog({
   onCommitted,
   onSettled,
 }: SecretActionDialogProps) {
-  const { client } = useRealtime();
   const access = useSecretAccess();
 
   const nameId = useId();
@@ -150,7 +147,7 @@ export function SecretActionDialog({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!canSubmit || pendingRef.current || client.state !== State.Connected) {
+    if (!canSubmit || pendingRef.current) {
       return;
     }
 

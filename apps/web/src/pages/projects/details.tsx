@@ -1,6 +1,5 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { ArchiveIcon, ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -30,7 +29,6 @@ import {
 import { secretQueryKey } from "@/lib/secrets";
 import { targetQueryKey } from "@/lib/targets";
 import { cn } from "@/lib/utils";
-import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -249,10 +247,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { client, connection } = useRealtime();
   const { status, workspaces } = useWorkspace();
-
-  const connected = connection === State.Connected;
 
   const validRoute = isUUID(workspaceId) && isUUID(projectId);
 
@@ -264,8 +259,7 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
   const canEdit = canManageLifecycle || workspace?.role === "member";
 
-  const enabled =
-    connected && status === "ready" && validRoute && Boolean(userId) && Boolean(workspace);
+  const enabled = status === "ready" && validRoute && Boolean(userId) && Boolean(workspace);
 
   const query = useQuery({
     queryKey: projectDetailQueryKey(userId, workspaceId, projectId),
@@ -288,10 +282,6 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
   const deletion = useMutation({
     mutationFn: (input: DeleteProjectInput) => {
-      if (client.state !== State.Connected) {
-        throw new Error("Realtime connection unavailable.");
-      }
-
       return deleteProject(input);
     },
 
@@ -360,8 +350,6 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
   if (!validRoute) {
     content = <ProjectDetailMessage message="This project could not be found." error />;
-  } else if (!connected) {
-    content = <ProjectDetailMessage message="Realtime connection unavailable." />;
   } else if (status === "error") {
     content = <ProjectDetailMessage message="Workspaces could not be loaded." error />;
   } else if (status === "loading" || !userId) {

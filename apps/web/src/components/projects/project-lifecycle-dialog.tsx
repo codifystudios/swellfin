@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { ArchiveIcon, LoaderCircleIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -22,7 +21,6 @@ import {
   type Project,
   type ProjectLifecycleInput,
 } from "@/lib/projects";
-import { useRealtime } from "@/providers/realtime-context";
 
 type ProjectLifecycleDialogProps = {
   userId: string;
@@ -61,24 +59,17 @@ export function ProjectLifecycleDialog({
   project,
   refreshing,
 }: ProjectLifecycleDialogProps) {
-  const { client, connection } = useRealtime();
   const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [targetArchived, setTargetArchived] = useState(project.archivedAt === null);
   const [baseUpdatedAt, setBaseUpdatedAt] = useState(project.updatedAt);
-
-  const connected = connection === State.Connected;
   const archived = project.archivedAt !== null;
 
   const stale = open && (baseUpdatedAt !== project.updatedAt || targetArchived === archived);
 
   const mutation = useMutation({
     mutationFn: (input: LifecycleMutationInput) => {
-      if (client.state !== State.Connected) {
-        throw new Error("Realtime connection unavailable.");
-      }
-
       const request: ProjectLifecycleInput = {
         workspaceId: input.workspaceId,
         projectId: input.projectId,
@@ -123,7 +114,7 @@ export function ProjectLifecycleDialog({
     setOpen(nextOpen);
   };
 
-  const canSubmit = connected && !refreshing && !mutation.isPending && !stale;
+  const canSubmit = !refreshing && !mutation.isPending && !stale;
 
   const handleConfirm = () => {
     if (!canSubmit) {
@@ -144,7 +135,7 @@ export function ProjectLifecycleDialog({
           <Button
             variant="outline"
             size="sm"
-            disabled={!connected || refreshing || mutation.isPending}
+            disabled={refreshing || mutation.isPending}
             className="rounded-md"
           />
         }

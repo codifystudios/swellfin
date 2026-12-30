@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { LoaderCircleIcon, PencilIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -24,7 +23,6 @@ import {
   type Project,
   type UpdateProjectInput,
 } from "@/lib/projects";
-import { useRealtime } from "@/providers/realtime-context";
 
 type EditProjectDialogProps = {
   userId: string;
@@ -57,7 +55,6 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function EditProjectDialog({ userId, project, refreshing }: EditProjectDialogProps) {
-  const { client, connection } = useRealtime();
   const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
@@ -65,8 +62,6 @@ export function EditProjectDialog({ userId, project, refreshing }: EditProjectDi
   const [slug, setSlug] = useState(project.slug);
   const [description, setDescription] = useState(project.description);
   const [baseUpdatedAt, setBaseUpdatedAt] = useState(project.updatedAt);
-
-  const connected = connection === State.Connected;
 
   const normalizedName = name.trim();
   const normalizedSlug = slug.trim().toLowerCase();
@@ -86,10 +81,6 @@ export function EditProjectDialog({ userId, project, refreshing }: EditProjectDi
 
   const mutation = useMutation({
     mutationFn: (input: UpdateProjectInput) => {
-      if (client.state !== State.Connected) {
-        throw new Error("Realtime connection unavailable.");
-      }
-
       return updateProject(input);
     },
 
@@ -126,7 +117,6 @@ export function EditProjectDialog({ userId, project, refreshing }: EditProjectDi
   };
 
   const canSubmit =
-    connected &&
     !refreshing &&
     !mutation.isPending &&
     !stale &&
@@ -154,14 +144,7 @@ export function EditProjectDialog({ userId, project, refreshing }: EditProjectDi
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!connected || refreshing}
-            className="rounded-md"
-          />
-        }
+        render={<Button variant="outline" size="sm" disabled={refreshing} className="rounded-md" />}
       >
         <PencilIcon className="size-4" />
         Edit project

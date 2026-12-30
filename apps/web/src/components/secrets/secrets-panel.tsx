@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import {
   HistoryIcon,
   KeyRoundIcon,
@@ -26,7 +25,6 @@ import {
   type SecretScope,
 } from "@/lib/secrets";
 import { cn } from "@/lib/utils";
-import { useRealtime } from "@/providers/realtime-context";
 import { useSecretAccess } from "@/providers/secret-access-context";
 
 type SecretsPanelProps = {
@@ -67,17 +65,13 @@ export function SecretsPanel(props: SecretsPanelProps) {
 }
 
 function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPanelProps) {
-  const { connection } = useRealtime();
   const { revoke } = useSecretAccess();
   const queryClient = useQueryClient();
   const [action, setAction] = useState<SecretAction | null>(null);
 
-  const connected = connection === State.Connected;
-
   const query = useQuery({
     queryKey: secretListQueryKey(userId, scope),
     queryFn: () => listSecrets(scope),
-    enabled: connected,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -89,8 +83,7 @@ function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPa
     }
   }, [query.error, revoke]);
 
-  const canWrite =
-    connected && !readOnly && !query.isError && !query.isPending && !query.isFetching;
+  const canWrite = !readOnly && !query.isError && !query.isPending && !query.isFetching;
 
   const selected =
     action && action.kind !== "create"
@@ -119,7 +112,7 @@ function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPa
             type="button"
             variant="outline"
             size="sm"
-            disabled={!connected || query.isFetching}
+            disabled={query.isFetching}
             onClick={() => {
               void query.refetch();
             }}
@@ -148,9 +141,7 @@ function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPa
         </p>
       )}
 
-      {!connected ? (
-        <output className="text-sm text-muted-foreground">Realtime connection unavailable.</output>
-      ) : query.isError ? (
+      {query.isError ? (
         <Card className="rounded-md">
           <CardContent className="py-6">
             <p className="text-sm text-destructive" role="alert">

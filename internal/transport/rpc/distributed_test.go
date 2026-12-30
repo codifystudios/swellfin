@@ -170,7 +170,7 @@ func newDistributedTestNode(
 		},
 		router.Authenticate(
 			realtimeService.Handler(),
-		),
+		), nil,
 		authHandler, nil,
 	)
 

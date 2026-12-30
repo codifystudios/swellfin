@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ import {
   type SecretMetadata,
   type SecretScope,
 } from "@/lib/secrets";
-import { useRealtime } from "@/providers/realtime-context";
 import { useSecretAccess } from "@/providers/secret-access-context";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -38,13 +36,12 @@ export function SecretVersionsDialog({
   secret: SecretMetadata;
   onClose: () => void;
 }) {
-  const { connection } = useRealtime();
   const { allowed, revoke } = useSecretAccess();
 
   const query = useQuery({
     queryKey: secretVersionsQueryKey(userId, scope, secret.id),
     queryFn: () => listSecretVersions(scope, secret.id),
-    enabled: allowed && connection === State.Connected,
+    enabled: allowed,
     staleTime: 0,
     gcTime: 0,
     retry: false,

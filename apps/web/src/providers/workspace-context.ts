@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 import type { Workspace } from "@/lib/workspaces";
 
-export type WorkspaceStatus = "loading" | "ready" | "offline" | "error";
+export type WorkspaceStatus = "loading" | "ready" | "error";
 
 export type WorkspaceContextValue = {
   workspaces: Workspace[];

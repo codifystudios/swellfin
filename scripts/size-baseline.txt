@@ -1,6 +1,5 @@
-lines 805 apps/web/src/components/environments/project-environments.tsx
+lines 784 apps/web/src/components/environments/project-environments.tsx
 lines 660 apps/web/src/components/ui/sidebar.tsx
-lines 511 apps/web/src/pages/projects/details.tsx
 lines 611 internal/modules/agents/enrollment_test.go
 lines 505 internal/modules/agents/enrollment_token_test.go
 lines 591 internal/modules/agents/revocation_test.go

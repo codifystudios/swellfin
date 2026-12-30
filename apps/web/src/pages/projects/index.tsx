@@ -1,6 +1,5 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
-import { State } from "centrifuge";
 import { ArchiveIcon, ArrowRightIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 
@@ -10,12 +9,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { Identity } from "@/lib/auth";
 import { listProjects, projectListQueryKey, projectPath, projectsPath } from "@/lib/projects";
 import { cn } from "@/lib/utils";
-import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
 
 export default function ProjectsPage() {
   const { data: identity } = useGetIdentity<Identity>();
-  const { connection } = useRealtime();
   const { activeWorkspace, status } = useWorkspace();
 
   const [searchParams] = useSearchParams();
@@ -24,8 +21,6 @@ export default function ProjectsPage() {
 
   const userId = identity?.id;
   const workspaceId = activeWorkspace?.id;
-
-  const connected = connection === State.Connected;
 
   const canCreate =
     activeWorkspace?.role === "owner" ||
@@ -43,7 +38,7 @@ export default function ProjectsPage() {
       return listProjects(workspaceId, archived);
     },
 
-    enabled: connected && status === "ready" && Boolean(userId) && Boolean(workspaceId),
+    enabled: status === "ready" && Boolean(userId) && Boolean(workspaceId),
 
     staleTime: 0,
     gcTime: 0,
@@ -68,9 +63,7 @@ export default function ProjectsPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={
-              !connected || !workspaceId || !userId || status !== "ready" || query.isFetching
-            }
+            disabled={!workspaceId || !userId || status !== "ready" || query.isFetching}
             onClick={() => {
               void query.refetch();
             }}
@@ -80,19 +73,14 @@ export default function ProjectsPage() {
             Refresh
           </Button>
 
-          {!archived &&
-            canCreate &&
-            connected &&
-            status === "ready" &&
-            userId &&
-            activeWorkspace && (
-              <CreateProjectDialog
-                key={`${userId}:${activeWorkspace.id}`}
-                userId={userId}
-                workspaceId={activeWorkspace.id}
-                workspaceName={activeWorkspace.name}
-              />
-            )}
+          {!archived && canCreate && status === "ready" && userId && activeWorkspace && (
+            <CreateProjectDialog
+              key={`${userId}:${activeWorkspace.id}`}
+              userId={userId}
+              workspaceId={activeWorkspace.id}
+              workspaceName={activeWorkspace.name}
+            />
+          )}
         </div>
       </header>
 
@@ -131,13 +119,7 @@ export default function ProjectsPage() {
         </nav>
       )}
 
-      {!connected ? (
-        <Card className="rounded-md">
-          <CardContent className="py-8 text-sm text-muted-foreground">
-            Realtime connection unavailable.
-          </CardContent>
-        </Card>
-      ) : status === "error" ? (
+      {status === "error" ? (
         <Card className="rounded-md">
           <CardContent className="py-8 text-sm text-destructive">
             Workspaces could not be loaded.
