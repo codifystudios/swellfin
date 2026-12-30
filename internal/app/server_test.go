@@ -256,6 +256,10 @@ func TestRunServerIntegration(t *testing.T) {
 	requireServiceToken(t, cfg.HTTPAddress, cookie, workspaceID)
 	requireLogout(t, cfg.HTTPAddress, cookie, workspaceID)
 
+	// Shutdown waits five seconds for a connection that never sent a request,
+	// such as one the client dialed in advance.
+	http.DefaultClient.CloseIdleConnections()
+
 	stop()
 	stopped := time.Now()
 
