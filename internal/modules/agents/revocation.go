@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
@@ -39,9 +40,11 @@ func (s *Service) RevokeAgent(
 		workspaceID,
 		targetID,
 		func(
-			client *ent.Client,
+			tx database.Tx,
 			target *ent.DeploymentTarget,
 		) error {
+			client := tx.Ent
+
 			record, err := client.Agent.Query().
 				Where(
 					agent.IDEQ(agentID),
@@ -99,7 +102,7 @@ func (s *Service) RevokeAgent(
 
 				if err := access.RecordAudit(
 					ctx,
-					client,
+					tx.Session,
 					event,
 				); err != nil {
 					return err
@@ -140,7 +143,7 @@ func (s *Service) RevokeAgent(
 
 				if err := access.RecordAudit(
 					ctx,
-					client,
+					tx.Session,
 					event,
 				); err != nil {
 					return err
@@ -152,7 +155,7 @@ func (s *Service) RevokeAgent(
 			// Commands that already ran out keep their own final state.
 			reconciled, err := commands.Reconcile(
 				ctx,
-				client,
+				tx.Session,
 				workspaceID,
 				record.ID,
 				now,
@@ -164,7 +167,7 @@ func (s *Service) RevokeAgent(
 
 			canceled, err := commands.Cancel(
 				ctx,
-				client,
+				tx.Session,
 				workspaceID,
 				record.ID,
 				userID,
@@ -201,7 +204,7 @@ func (s *Service) RevokeAgent(
 
 			if err := access.RecordAudit(
 				ctx,
-				client,
+				tx.Session,
 				event,
 			); err != nil {
 				return err

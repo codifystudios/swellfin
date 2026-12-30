@@ -81,7 +81,7 @@ func withTokens(cmd *cobra.Command, fn func(context.Context, *servicetokens.Serv
 	}
 	defer store.Close()
 
-	return fn(ctx, servicetokens.NewService(store.Client))
+	return fn(ctx, servicetokens.NewService(store))
 }
 
 // NewTokenCommand manages service tokens without a login.

@@ -24,16 +24,16 @@ var (
 )
 
 type Service struct {
-	client     *ent.Client
+	store      *database.Store
 	workspaces *workspaces.Service
 }
 
 func NewService(
-	client *ent.Client,
+	store *database.Store,
 	workspaceService *workspaces.Service,
 ) *Service {
 	return &Service{
-		client:     client,
+		store:      store,
 		workspaces: workspaceService,
 	}
 }
@@ -64,7 +64,7 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.client.DeploymentTarget.
+	query := s.store.Client.DeploymentTarget.
 		Query().
 		Where(deploymenttarget.WorkspaceIDEQ(workspaceID))
 
@@ -104,7 +104,7 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := findTarget(ctx, s.client, workspaceID, targetID, false)
+	record, err := findTarget(ctx, s.store.Client, workspaceID, targetID, false)
 	if err != nil {
 		return Summary{}, err
 	}
@@ -124,7 +124,9 @@ func (s *Service) Create(
 		ctx,
 		caller,
 		workspaceID,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			validated, err := validateCreateInput(input)
 			if err != nil {
 				return err
@@ -147,7 +149,7 @@ func (s *Service) Create(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				record.ID,
@@ -194,28 +196,25 @@ func (s *Service) withMutation(
 	ctx context.Context,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
-	fn func(*ent.Client) error,
+	fn func(database.Tx) error,
 ) error {
 	if !caller.Valid() || workspaceID == uuid.Nil {
 		return ErrInvalidInput
 	}
 
-	return database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			if err := workspaces.NewService(txClient).RequireRole(
-				ctx,
-				caller,
-				workspaceID,
-				model.RoleOwner,
-				model.RoleAdmin,
-			); err != nil {
-				return err
-			}
+	return s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		if err := workspaces.NewService(tx.Session).RequireRole(
+			ctx,
+			caller,
+			workspaceID,
+			model.RoleOwner,
+			model.RoleAdmin,
+		); err != nil {
+			return err
+		}
 
-			return fn(txClient)
-		},
+		return fn(tx)
+	},
 	)
 }
 
@@ -252,13 +251,13 @@ func findTarget(
 
 func recordAudit(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	caller principal.Principal,
 	targetID uuid.UUID,
 	action audit.Action,
 ) error {
-	err := audit.NewService(client).Record(ctx, audit.Event{
+	err := audit.NewService(db).Record(ctx, audit.Event{
 		WorkspaceID:  workspaceID,
 		ActorType:    caller.ActorType(),
 		ActorID:      caller.ID,

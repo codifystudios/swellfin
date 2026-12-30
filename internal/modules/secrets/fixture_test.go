@@ -35,6 +35,7 @@ type secretFixture struct {
 	faults  *faultdb.Faults
 	ctx     context.Context
 	client  *ent.Client
+	store   *database.Store
 	service *Service
 
 	provider *encryption.LocalProvider
@@ -88,8 +89,9 @@ func newSecretFixture(t *testing.T) secretFixture {
 	f := secretFixture{
 		faults:   faults,
 		ctx:      ctx,
+		store:    store,
 		client:   store.Client,
-		service:  NewService(store.Client, cryptoService),
+		service:  NewService(store, cryptoService),
 		provider: provider,
 		crypto:   cryptoService,
 
@@ -139,126 +141,124 @@ func newSecretFixture(t *testing.T) secretFixture {
 		t.Fatal(err)
 	}
 
-	err = database.WithTx(
-		ctx,
-		f.client,
-		func(tx *ent.Client) error {
-			for _, id := range []uuid.UUID{
+	err = f.store.InTx(ctx, nil, func(shared database.Tx) error {
+		tx := shared.Ent
+		for _, id := range []uuid.UUID{
+			f.ownerID,
+			f.adminID,
+			f.memberID,
+			f.viewerID,
+			f.outsiderID,
+		} {
+			_, err := tx.User.Create().
+				SetID(id).
+				SetEmail(id.String() + "@example.com").
+				SetDisplayName("Secret Integration Test").
+				SetPasswordHash(hash).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		for _, id := range []uuid.UUID{
+			workspaceID,
+			foreignWorkspaceID,
+		} {
+			_, err := tx.Workspace.Create().
+				SetID(id).
+				SetName("Secret Integration Test").
+				SetSlug("test-" + id.String()).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		memberships := []struct {
+			userID      uuid.UUID
+			workspaceID uuid.UUID
+			role        model.Role
+		}{
+			{
 				f.ownerID,
-				f.adminID,
-				f.memberID,
-				f.viewerID,
-				f.outsiderID,
-			} {
-				_, err := tx.User.Create().
-					SetID(id).
-					SetEmail(id.String() + "@example.com").
-					SetDisplayName("Secret Integration Test").
-					SetPasswordHash(hash).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			for _, id := range []uuid.UUID{
 				workspaceID,
+				model.RoleOwner,
+			},
+			{
+				f.adminID,
+				workspaceID,
+				model.RoleAdmin,
+			},
+			{
+				f.memberID,
+				workspaceID,
+				model.RoleMember,
+			},
+			{
+				f.viewerID,
+				workspaceID,
+				model.RoleViewer,
+			},
+			{
+				f.outsiderID,
 				foreignWorkspaceID,
-			} {
-				_, err := tx.Workspace.Create().
-					SetID(id).
-					SetName("Secret Integration Test").
-					SetSlug("test-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
+				model.RoleOwner,
+			},
+			{
+				f.ownerID,
+				foreignWorkspaceID,
+				model.RoleAdmin,
+			},
+		}
 
-			memberships := []struct {
-				userID      uuid.UUID
-				workspaceID uuid.UUID
-				role        model.Role
-			}{
-				{
-					f.ownerID,
-					workspaceID,
-					model.RoleOwner,
-				},
-				{
-					f.adminID,
-					workspaceID,
-					model.RoleAdmin,
-				},
-				{
-					f.memberID,
-					workspaceID,
-					model.RoleMember,
-				},
-				{
-					f.viewerID,
-					workspaceID,
-					model.RoleViewer,
-				},
-				{
-					f.outsiderID,
-					foreignWorkspaceID,
-					model.RoleOwner,
-				},
-				{
-					f.ownerID,
-					foreignWorkspaceID,
-					model.RoleAdmin,
-				},
+		for _, membership := range memberships {
+			_, err := tx.WorkspaceMembership.
+				Create().
+				SetUserID(membership.userID).
+				SetWorkspaceID(membership.workspaceID).
+				SetRole(membership.role).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			for _, membership := range memberships {
-				_, err := tx.WorkspaceMembership.
-					Create().
-					SetUserID(membership.userID).
-					SetWorkspaceID(membership.workspaceID).
-					SetRole(membership.role).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		for _, scope := range []Scope{
+			f.environment,
+			f.otherProject,
+			f.foreign,
+		} {
+			_, err := tx.Project.Create().
+				SetID(scope.ProjectID).
+				SetWorkspaceID(scope.WorkspaceID).
+				SetName("Secret Integration Test").
+				SetSlug("test-" + scope.ProjectID.String()).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			for _, scope := range []Scope{
-				f.environment,
-				f.otherProject,
-				f.foreign,
-			} {
-				_, err := tx.Project.Create().
-					SetID(scope.ProjectID).
-					SetWorkspaceID(scope.WorkspaceID).
-					SetName("Secret Integration Test").
-					SetSlug("test-" + scope.ProjectID.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		for _, scope := range []Scope{
+			f.environment,
+			f.sibling,
+			f.otherProject,
+			f.foreign,
+		} {
+			_, err := tx.Environment.Create().
+				SetID(scope.EnvironmentID).
+				SetProjectID(scope.ProjectID).
+				SetName("Secret Integration Test").
+				SetSlug("test-" + scope.EnvironmentID.String()).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			for _, scope := range []Scope{
-				f.environment,
-				f.sibling,
-				f.otherProject,
-				f.foreign,
-			} {
-				_, err := tx.Environment.Create().
-					SetID(scope.EnvironmentID).
-					SetProjectID(scope.ProjectID).
-					SetName("Secret Integration Test").
-					SetSlug("test-" + scope.EnvironmentID.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/tests/apitest"
@@ -34,9 +35,9 @@ func (p *failingPublisher) PublishSecretChanged(workspaceID uuid.UUID) error {
 func TestSecretIsAnnouncedAfterCommitAndSurvivesFailure(t *testing.T) {
 	publisher := &failingPublisher{t: t}
 	service := newEncryption(t)
-	env := apitest.New(t, func(api huma.API, client *ent.Client, _ *apitest.Events) {
-		publisher.client = client
-		secrets.RegisterRoutes(api, secrets.NewService(client, service), publisher)
+	env := apitest.New(t, func(api huma.API, store *database.Store, _ *apitest.Events) {
+		publisher.client = store.Client
+		secrets.RegisterRoutes(api, secrets.NewService(store, service), publisher)
 	})
 
 	env.Call(t, env.OwnerID, http.MethodPost, env.Base()+"/secrets", createBody("A", encodedMarker),

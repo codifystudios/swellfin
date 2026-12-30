@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
@@ -134,69 +133,68 @@ func newOperationFixture(t *testing.T) operationFixture {
 		t.Fatal(err)
 	}
 
-	err = database.WithTx(
-		ctx,
-		store.Client,
-		func(client *ent.Client) error {
-			for _, id := range []uuid.UUID{
-				f.ownerID,
-				f.adminID,
-				f.memberID,
-				f.viewerID,
-				f.outsiderID,
-			} {
-				_, err := client.User.Create().
-					SetID(id).
-					SetEmail(id.String() + "@example.com").
-					SetDisplayName("Operation Integration Test").
-					SetPasswordHash(hash).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
+	err = store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			for _, id := range []uuid.UUID{
-				f.workspaceID,
-				f.foreignWorkspaceID,
-			} {
-				_, err := client.Workspace.Create().
-					SetID(id).
-					SetName("Operation Integration Test").
-					SetSlug("test-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		for _, id := range []uuid.UUID{
+			f.ownerID,
+			f.adminID,
+			f.memberID,
+			f.viewerID,
+			f.outsiderID,
+		} {
+			_, err := client.User.Create().
+				SetID(id).
+				SetEmail(id.String() + "@example.com").
+				SetDisplayName("Operation Integration Test").
+				SetPasswordHash(hash).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			memberships := []struct {
-				userID      uuid.UUID
-				workspaceID uuid.UUID
-				role        model.Role
-			}{
-				{f.ownerID, f.workspaceID, model.RoleOwner},
-				{f.adminID, f.workspaceID, model.RoleAdmin},
-				{f.memberID, f.workspaceID, model.RoleMember},
-				{f.viewerID, f.workspaceID, model.RoleViewer},
-				{f.outsiderID, f.foreignWorkspaceID, model.RoleOwner},
-				{f.ownerID, f.foreignWorkspaceID, model.RoleAdmin},
+		for _, id := range []uuid.UUID{
+			f.workspaceID,
+			f.foreignWorkspaceID,
+		} {
+			_, err := client.Workspace.Create().
+				SetID(id).
+				SetName("Operation Integration Test").
+				SetSlug("test-" + id.String()).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			for _, membership := range memberships {
-				_, err := client.WorkspaceMembership.
-					Create().
-					SetUserID(membership.userID).
-					SetWorkspaceID(membership.workspaceID).
-					SetRole(membership.role).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		memberships := []struct {
+			userID      uuid.UUID
+			workspaceID uuid.UUID
+			role        model.Role
+		}{
+			{f.ownerID, f.workspaceID, model.RoleOwner},
+			{f.adminID, f.workspaceID, model.RoleAdmin},
+			{f.memberID, f.workspaceID, model.RoleMember},
+			{f.viewerID, f.workspaceID, model.RoleViewer},
+			{f.outsiderID, f.foreignWorkspaceID, model.RoleOwner},
+			{f.ownerID, f.foreignWorkspaceID, model.RoleAdmin},
+		}
+
+		for _, membership := range memberships {
+			_, err := client.WorkspaceMembership.
+				Create().
+				SetUserID(membership.userID).
+				SetWorkspaceID(membership.workspaceID).
+				SetRole(membership.role).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

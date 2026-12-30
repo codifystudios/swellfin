@@ -57,7 +57,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	f.service = NewService(
-		f.client,
+		f.store,
 		oldEncryption,
 	)
 
@@ -126,7 +126,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	maintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		newEncryption,
 	)
 
@@ -264,7 +264,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 	t.Log("rejecting key version downgrade")
 
 	staleMaintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		oldEncryption,
 	)
 
@@ -331,7 +331,7 @@ func TestSecretKeyRewrapProviderMigration(t *testing.T) {
 	t.Log("rejecting migration without historical provider")
 
 	unavailableMaintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		destinationOnly,
 	)
 
@@ -362,7 +362,7 @@ func TestSecretKeyRewrapProviderMigration(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	maintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		migrationEncryption,
 	)
 

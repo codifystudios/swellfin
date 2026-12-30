@@ -17,7 +17,7 @@ import (
 func newTestCommandReconciler(
 	f commandResultFixture,
 ) *commands.Reconciler {
-	reconciler := commands.NewReconciler(f.store.Client)
+	reconciler := commands.NewReconciler(f.store)
 	reconciler.Now = f.service.guard.Now
 
 	return reconciler

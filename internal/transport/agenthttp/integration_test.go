@@ -91,7 +91,7 @@ func newAgentHTTPFixture(t *testing.T) agentHTTPFixture {
 	f := agentHTTPFixture{
 		ctx:         ctx,
 		store:       store,
-		service:     agents.NewService(store.Client, authority),
+		service:     agents.NewService(store, authority),
 		authority:   authority,
 		ownerID:     uuid.New(),
 		workspaceID: uuid.New(),
@@ -109,50 +109,49 @@ func newAgentHTTPFixture(t *testing.T) agentHTTPFixture {
 		t.Fatal(err)
 	}
 
-	err = database.WithTx(
-		ctx,
-		store.Client,
-		func(client *ent.Client) error {
-			err := client.User.
-				Create().
-				SetID(f.ownerID).
-				SetEmail(f.ownerID.String() + "@example.com").
-				SetDisplayName("Agent HTTP Integration Test").
-				SetPasswordHash(hash).
-				Exec(ctx)
-			if err != nil {
-				return err
-			}
+	err = store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			err = client.Workspace.
-				Create().
-				SetID(f.workspaceID).
-				SetName("Agent HTTP Integration Test").
-				SetSlug("test-" + f.workspaceID.String()).
-				Exec(ctx)
-			if err != nil {
-				return err
-			}
+		err := client.User.
+			Create().
+			SetID(f.ownerID).
+			SetEmail(f.ownerID.String() + "@example.com").
+			SetDisplayName("Agent HTTP Integration Test").
+			SetPasswordHash(hash).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
 
-			err = client.WorkspaceMembership.
-				Create().
-				SetUserID(f.ownerID).
-				SetWorkspaceID(f.workspaceID).
-				SetRole(model.RoleOwner).
-				Exec(ctx)
-			if err != nil {
-				return err
-			}
+		err = client.Workspace.
+			Create().
+			SetID(f.workspaceID).
+			SetName("Agent HTTP Integration Test").
+			SetSlug("test-" + f.workspaceID.String()).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
 
-			return client.DeploymentTarget.
-				Create().
-				SetID(f.targetID).
-				SetWorkspaceID(f.workspaceID).
-				SetName("Agent HTTP Test Target").
-				SetSlug("target-" + f.targetID.String()).
-				SetProvider(model.ProviderDocker).
-				Exec(ctx)
-		},
+		err = client.WorkspaceMembership.
+			Create().
+			SetUserID(f.ownerID).
+			SetWorkspaceID(f.workspaceID).
+			SetRole(model.RoleOwner).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
+
+		return client.DeploymentTarget.
+			Create().
+			SetID(f.targetID).
+			SetWorkspaceID(f.workspaceID).
+			SetName("Agent HTTP Test Target").
+			SetSlug("target-" + f.targetID.String()).
+			SetProvider(model.ProviderDocker).
+			Exec(ctx)
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

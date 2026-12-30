@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/faultdb"
@@ -14,18 +15,18 @@ import (
 
 func openEnvironmentTest(
 	t *testing.T,
-) (context.Context, *ent.Client, string) {
+) (context.Context, *database.Store, *ent.Client, string) {
 	t.Helper()
 
-	ctx, client, hash, _ := openFaultyEnvironmentTest(t)
+	ctx, store, client, hash, _ := openFaultyEnvironmentTest(t)
 
-	return ctx, client, hash
+	return ctx, store, client, hash
 }
 
 // openFaultyEnvironmentTest also returns the rules that make audit writes fail.
 func openFaultyEnvironmentTest(
 	t *testing.T,
-) (context.Context, *ent.Client, string, *faultdb.Faults) {
+) (context.Context, *database.Store, *ent.Client, string, *faultdb.Faults) {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -57,5 +58,5 @@ func openFaultyEnvironmentTest(
 		t.Fatal(err)
 	}
 
-	return ctx, store.Client, hash, faults
+	return ctx, store, store.Client, hash, faults
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
@@ -41,9 +42,11 @@ func (s *Service) CreateEnrollmentToken(
 		workspaceID,
 		targetID,
 		func(
-			txClient *ent.Client,
+			tx database.Tx,
 			target *ent.DeploymentTarget,
 		) error {
+			txClient := tx.Ent
+
 			enrolled, err := txClient.Agent.
 				Query().
 				Where(
@@ -95,7 +98,7 @@ func (s *Service) CreateEnrollmentToken(
 
 				if err := access.RecordAudit(
 					ctx,
-					txClient,
+					tx.Session,
 					event,
 				); err != nil {
 					return err
@@ -128,7 +131,7 @@ func (s *Service) CreateEnrollmentToken(
 
 			if err := access.RecordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				event,
 			); err != nil {
 				return err
@@ -180,9 +183,11 @@ func (s *Service) RevokeEnrollmentToken(
 		workspaceID,
 		targetID,
 		func(
-			txClient *ent.Client,
+			tx database.Tx,
 			target *ent.DeploymentTarget,
 		) error {
+			txClient := tx.Ent
+
 			record, err := txClient.AgentEnrollmentToken.
 				Query().
 				Where(
@@ -235,7 +240,7 @@ func (s *Service) RevokeEnrollmentToken(
 
 			if err := access.RecordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				auditEvent,
 			); err != nil {
 				return err

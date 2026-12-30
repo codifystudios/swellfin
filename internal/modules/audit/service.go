@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -15,12 +15,12 @@ import (
 var ErrInvalidEvent = errors.New("invalid audit event")
 
 type Service struct {
-	client *ent.Client
+	db database.Session
 }
 
-func NewService(client *ent.Client) *Service {
+func NewService(db database.Session) *Service {
 	return &Service{
-		client: client,
+		db: db,
 	}
 }
 
@@ -36,7 +36,7 @@ func (s *Service) Record(
 		return err
 	}
 
-	builder := s.client.AuditEvent.Create().
+	builder := s.db.Ent.AuditEvent.Create().
 		SetActorType(event.ActorType).
 		SetAction(string(event.Action)).
 		SetResourceType(string(event.ResourceType)).

@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/apitest"
@@ -25,8 +25,8 @@ const newToken = `{"name":"tidefly","role":"member"}`
 func newEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, _ *apitest.Events) {
-		servicetokens.RegisterRoutes(api, servicetokens.NewService(client))
+	return apitest.New(t, func(api huma.API, store *database.Store, _ *apitest.Events) {
+		servicetokens.RegisterRoutes(api, servicetokens.NewService(store))
 	})
 }
 

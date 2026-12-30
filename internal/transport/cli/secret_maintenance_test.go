@@ -182,7 +182,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 	workspaceID, ownerID := createMaintenanceCLIFixture(
 		t,
 		ctx,
-		client,
+		store,
 	)
 
 	directory := t.TempDir()
@@ -229,7 +229,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 	}
 
 	service := secrets.NewService(
-		client,
+		store,
 		oldEncryption,
 	)
 
@@ -549,9 +549,11 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 func createMaintenanceCLIFixture(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	store *database.Store,
 ) (uuid.UUID, uuid.UUID) {
 	t.Helper()
+
+	client := store.Client
 
 	workspaceID := uuid.New()
 	ownerID := uuid.New()
@@ -572,37 +574,35 @@ func createMaintenanceCLIFixture(
 		t.Fatal(err)
 	}
 
-	err = database.WithTx(
-		ctx,
-		client,
-		func(tx *ent.Client) error {
-			_, err := tx.User.Create().
-				SetID(ownerID).
-				SetEmail(ownerID.String() + "@example.com").
-				SetDisplayName("CLI Integration Test").
-				SetPasswordHash(hash).
-				Save(ctx)
-			if err != nil {
-				return err
-			}
-
-			_, err = tx.Workspace.Create().
-				SetID(workspaceID).
-				SetName("CLI Integration Test").
-				SetSlug("test-" + workspaceID.String()).
-				Save(ctx)
-			if err != nil {
-				return err
-			}
-
-			_, err = tx.WorkspaceMembership.Create().
-				SetUserID(ownerID).
-				SetWorkspaceID(workspaceID).
-				SetRole(model.RoleOwner).
-				Save(ctx)
-
+	err = store.InTx(ctx, nil, func(shared database.Tx) error {
+		tx := shared.Ent
+		_, err := tx.User.Create().
+			SetID(ownerID).
+			SetEmail(ownerID.String() + "@example.com").
+			SetDisplayName("CLI Integration Test").
+			SetPasswordHash(hash).
+			Save(ctx)
+		if err != nil {
 			return err
-		},
+		}
+
+		_, err = tx.Workspace.Create().
+			SetID(workspaceID).
+			SetName("CLI Integration Test").
+			SetSlug("test-" + workspaceID.String()).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.WorkspaceMembership.Create().
+			SetUserID(ownerID).
+			SetWorkspaceID(workspaceID).
+			SetRole(model.RoleOwner).
+			Save(ctx)
+
+		return err
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

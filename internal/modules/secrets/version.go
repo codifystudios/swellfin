@@ -36,7 +36,9 @@ func (s *Service) UpdateValue(
 		caller,
 		scope,
 		writeAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			if err := validateUpdateValueInput(
 				input,
 			); err != nil {
@@ -89,7 +91,7 @@ func (s *Service) UpdateValue(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				scope,
 				record.ID,
@@ -142,7 +144,9 @@ func (s *Service) ListVersions(
 		caller,
 		scope,
 		readAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findSecret(
 				ctx,
 				txClient,
@@ -308,7 +312,9 @@ func (s *Service) Create(
 		caller,
 		scope,
 		writeAccess,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			if err := validateCreateInput(input); err != nil {
 				return err
 			}
@@ -352,7 +358,7 @@ func (s *Service) Create(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				scope,
 				record.ID,

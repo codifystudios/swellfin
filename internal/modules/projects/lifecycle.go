@@ -68,133 +68,132 @@ func (s *Service) setArchived(
 
 	var result LifecycleResult
 
-	err := database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			workspaceService := workspaces.NewService(txClient)
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			err := workspaceService.RequireRole(
-				ctx,
-				caller,
-				workspaceID,
-				model.RoleOwner,
-				model.RoleAdmin,
+		workspaceService := workspaces.NewService(tx.Session)
+
+		err := workspaceService.RequireRole(
+			ctx,
+			caller,
+			workspaceID,
+			model.RoleOwner,
+			model.RoleAdmin,
+		)
+		if err != nil {
+			return err
+		}
+
+		record, err := txClient.Project.
+			Query().
+			Where(
+				project.IDEQ(projectID),
+				project.WorkspaceIDEQ(workspaceID),
+			).
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf(
+				"query project for lifecycle operation: %w",
+				err,
 			)
-			if err != nil {
-				return err
-			}
+		}
 
-			record, err := txClient.Project.
-				Query().
-				Where(
-					project.IDEQ(projectID),
-					project.WorkspaceIDEQ(workspaceID),
-				).
-				Only(ctx)
+		currentlyArchived := record.ArchivedAt != nil
 
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
-			if err != nil {
-				return fmt.Errorf(
-					"query project for lifecycle operation: %w",
-					err,
-				)
-			}
-
-			currentlyArchived := record.ArchivedAt != nil
-
-			if currentlyArchived == archived {
-				result = LifecycleResult{
-					Project: toSummary(record),
-					Changed: false,
-				}
-
-				return nil
-			}
-
-			mutation := txClient.Project.
-				Update().
-				Where(
-					project.IDEQ(projectID),
-					project.WorkspaceIDEQ(workspaceID),
-					project.UpdatedAtEQ(record.UpdatedAt),
-				)
-
-			if archived {
-				mutation.
-					Where(project.ArchivedAtIsNil()).
-					SetArchivedAt(time.Now().UTC())
-			} else {
-				mutation.
-					Where(project.ArchivedAtEQ(*record.ArchivedAt)).
-					ClearArchivedAt()
-			}
-
-			count, err := mutation.Save(ctx)
-
-			if ent.IsConstraintError(err) {
-				return fmt.Errorf(
-					"%w: database constraint violated",
-					ErrConflict,
-				)
-			}
-
-			if err != nil {
-				return fmt.Errorf(
-					"update project lifecycle: %w",
-					err,
-				)
-			}
-
-			if count != 1 {
-				return fmt.Errorf(
-					"%w: project changed concurrently",
-					ErrConflict,
-				)
-			}
-
-			updated, err := txClient.Project.
-				Query().
-				Where(
-					project.IDEQ(projectID),
-					project.WorkspaceIDEQ(workspaceID),
-				).
-				Only(ctx)
-			if err != nil {
-				return fmt.Errorf(
-					"query project after lifecycle operation: %w",
-					err,
-				)
-			}
-
-			auditService := audit.NewService(txClient)
-
-			err = auditService.Record(ctx, audit.Event{
-				WorkspaceID:  workspaceID,
-				ActorType:    caller.ActorType(),
-				ActorID:      caller.ID,
-				Action:       action,
-				ResourceType: audit.ResourceProject,
-				ResourceID:   projectID,
-				Outcome:      model.OutcomeSuccess,
-			})
-			if err != nil {
-				return fmt.Errorf(
-					"audit project lifecycle operation: %w",
-					err,
-				)
-			}
-
+		if currentlyArchived == archived {
 			result = LifecycleResult{
-				Project: toSummary(updated),
-				Changed: true,
+				Project: toSummary(record),
+				Changed: false,
 			}
 
 			return nil
-		},
+		}
+
+		mutation := txClient.Project.
+			Update().
+			Where(
+				project.IDEQ(projectID),
+				project.WorkspaceIDEQ(workspaceID),
+				project.UpdatedAtEQ(record.UpdatedAt),
+			)
+
+		if archived {
+			mutation.
+				Where(project.ArchivedAtIsNil()).
+				SetArchivedAt(time.Now().UTC())
+		} else {
+			mutation.
+				Where(project.ArchivedAtEQ(*record.ArchivedAt)).
+				ClearArchivedAt()
+		}
+
+		count, err := mutation.Save(ctx)
+
+		if ent.IsConstraintError(err) {
+			return fmt.Errorf(
+				"%w: database constraint violated",
+				ErrConflict,
+			)
+		}
+
+		if err != nil {
+			return fmt.Errorf(
+				"update project lifecycle: %w",
+				err,
+			)
+		}
+
+		if count != 1 {
+			return fmt.Errorf(
+				"%w: project changed concurrently",
+				ErrConflict,
+			)
+		}
+
+		updated, err := txClient.Project.
+			Query().
+			Where(
+				project.IDEQ(projectID),
+				project.WorkspaceIDEQ(workspaceID),
+			).
+			Only(ctx)
+		if err != nil {
+			return fmt.Errorf(
+				"query project after lifecycle operation: %w",
+				err,
+			)
+		}
+
+		auditService := audit.NewService(tx.Session)
+
+		err = auditService.Record(ctx, audit.Event{
+			WorkspaceID:  workspaceID,
+			ActorType:    caller.ActorType(),
+			ActorID:      caller.ID,
+			Action:       action,
+			ResourceType: audit.ResourceProject,
+			ResourceID:   projectID,
+			Outcome:      model.OutcomeSuccess,
+		})
+		if err != nil {
+			return fmt.Errorf(
+				"audit project lifecycle operation: %w",
+				err,
+			)
+		}
+
+		result = LifecycleResult{
+			Project: toSummary(updated),
+			Changed: true,
+		}
+
+		return nil
+	},
 	)
 	if err != nil {
 		return LifecycleResult{}, err

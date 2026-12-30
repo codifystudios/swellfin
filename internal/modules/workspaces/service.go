@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -14,12 +15,12 @@ import (
 )
 
 type Service struct {
-	client *ent.Client
+	db database.Session
 }
 
-func NewService(client *ent.Client) *Service {
+func NewService(db database.Session) *Service {
 	return &Service{
-		client: client,
+		db: db,
 	}
 }
 
@@ -31,7 +32,7 @@ func (s *Service) List(
 		return s.listForService(ctx, caller)
 	}
 
-	memberships, err := s.client.WorkspaceMembership.
+	memberships, err := s.db.Ent.WorkspaceMembership.
 		Query().
 		Where(workspacemembership.UserIDEQ(caller.ID)).
 		WithWorkspace().
@@ -68,7 +69,7 @@ func (s *Service) List(
 }
 
 func (s *Service) listForService(ctx context.Context, caller principal.Principal) ([]Summary, error) {
-	token, err := s.client.ServiceToken.
+	token, err := s.db.Ent.ServiceToken.
 		Query().
 		Where(
 			servicetoken.IDEQ(caller.ID),

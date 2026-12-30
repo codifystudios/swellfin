@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
@@ -51,6 +52,7 @@ type Env struct {
 	// Faults makes audit writes fail.
 	Faults  *faultdb.Faults
 	Client  *ent.Client
+	Store   *database.Store
 	Events  *Events
 	handler http.Handler
 
@@ -60,7 +62,7 @@ type Env struct {
 }
 
 // Register adds the operations under test.
-type Register func(api huma.API, client *ent.Client, events *Events)
+type Register func(api huma.API, store *database.Store, events *Events)
 
 // New prepares the database and the API, or skips without a test database.
 func New(t *testing.T, register Register) *Env {
@@ -79,7 +81,7 @@ func New(t *testing.T, register Register) *Env {
 	store, faults := faultdb.Open(t.Context(), t, databaseURL)
 	t.Cleanup(func() { _ = store.Close() })
 
-	env := &Env{Client: store.Client, Events: &Events{}, Faults: faults}
+	env := &Env{Store: store, Client: store.Client, Events: &Events{}, Faults: faults}
 	env.OwnerID = env.createUser(t)
 	env.AdminID = env.createUser(t)
 	env.MemberID = env.createUser(t)
@@ -98,7 +100,7 @@ func New(t *testing.T, register Register) *Env {
 
 	// The session token of a request is the ID of the user. Service tokens
 	// are checked against the database.
-	tokens := servicetokens.NewService(store.Client)
+	tokens := servicetokens.NewService(store)
 	api, handler := httpapi.New(func(ctx context.Context, credential httpapi.Credential) (principal.Principal, error) {
 		if credential.Bearer {
 			caller, err := tokens.Authenticate(ctx, credential.Token)
@@ -116,7 +118,7 @@ func New(t *testing.T, register Register) *Env {
 
 		return principal.User(id), nil
 	})
-	register(api, store.Client, env.Events)
+	register(api, store, env.Events)
 	env.handler = handler
 
 	return env

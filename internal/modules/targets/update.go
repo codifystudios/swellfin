@@ -29,7 +29,9 @@ func (s *Service) Update(
 		ctx,
 		caller,
 		workspaceID,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findTarget(
 				ctx, txClient, workspaceID, targetID, true,
 			)
@@ -76,7 +78,7 @@ func (s *Service) Update(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				targetID,

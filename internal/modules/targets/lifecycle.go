@@ -66,7 +66,9 @@ func (s *Service) setArchived(
 		ctx,
 		caller,
 		workspaceID,
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			record, err := findTarget(
 				ctx,
 				txClient,
@@ -80,7 +82,7 @@ func (s *Service) setArchived(
 
 			if err := requireLifecycleAdmin(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				workspaceID,
 			); err != nil {
@@ -151,7 +153,7 @@ func (s *Service) setArchived(
 
 			revokedTokenIDs, err = revokeTargetEnrollmentTokens(
 				ctx,
-				txClient,
+				tx.Session,
 				caller,
 				workspaceID,
 				targetID,
@@ -183,7 +185,7 @@ func (s *Service) setArchived(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				targetID,
@@ -233,11 +235,11 @@ func (s *Service) setArchived(
 
 func requireLifecycleAdmin(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 ) error {
-	role, err := workspaces.Role(ctx, client, caller, workspaceID, workspaces.UpdateLock)
+	role, err := workspaces.Role(ctx, db, caller, workspaceID, workspaces.UpdateLock)
 	if err != nil {
 		return err
 	}
@@ -254,12 +256,14 @@ func requireLifecycleAdmin(
 
 func revokeTargetEnrollmentTokens(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 	now time.Time,
 ) ([]uuid.UUID, error) {
+	client := db.Ent
+
 	tokens, err := client.AgentEnrollmentToken.
 		Query().
 		Where(
@@ -288,7 +292,7 @@ func revokeTargetEnrollmentTokens(
 			)
 		}
 
-		err = audit.NewService(client).Record(
+		err = audit.NewService(db).Record(
 			ctx,
 			audit.Event{
 				WorkspaceID:  workspaceID,

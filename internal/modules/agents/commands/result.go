@@ -7,6 +7,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -32,9 +33,11 @@ func (s *Service) SubmitCommandResult(
 		connection,
 		false,
 		func(
-			txClient *ent.Client,
+			tx database.Tx,
 			auth access.Authenticated,
 		) error {
+			txClient := tx.Ent
+
 			if err := access.RequireSession(auth, request.Session); err != nil {
 				return err
 			}
@@ -109,7 +112,7 @@ func (s *Service) SubmitCommandResult(
 				requestID,
 			)
 
-			if err := access.RecordAudit(ctx, txClient, event); err != nil {
+			if err := access.RecordAudit(ctx, tx.Session, event); err != nil {
 				return err
 			}
 

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
@@ -155,150 +156,150 @@ func (s *Service) reconcileOperation(
 	var changed bool
 	var reconciledStatus Status
 
-	err := s.store.WithSharedTx(
-		ctx,
-		func(client *ent.Client, tx *sql.Tx) error {
-			record, err := client.Operation.
-				Query().
-				Where(operation.IDEQ(operationID)).
-				ForUpdate().
-				Only(ctx)
-			if ent.IsNotFound(err) {
-				return nil
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
+
+		record, err := client.Operation.
+			Query().
+			Where(operation.IDEQ(operationID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+
+		status := Status(record.Status)
+
+		if status.IsTerminal() ||
+			record.UpdatedAt.After(olderThan) {
+			return nil
+		}
+
+		nextStatus := status
+		errorCode := ""
+
+		job, err := queue.GetOperationJobTx(
+			ctx,
+			tx.SQL,
+			record.ID,
+			record.RiverJobID,
+		)
+
+		switch {
+		case errors.Is(err, rivertype.ErrNotFound):
+			nextStatus = StatusFailed
+			errorCode = ErrorCodeJobMissing
+
+		case errors.Is(err, jobs.ErrOperationJobMismatch):
+			nextStatus = StatusFailed
+			errorCode = ErrorCodeJobMismatch
+
+		case err != nil:
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
-			if err != nil {
-				return err
-			}
 
-			status := Status(record.Status)
+			return ErrQueueUnavailable
 
-			if status.IsTerminal() ||
-				record.UpdatedAt.After(olderThan) {
-				return nil
-			}
+		default:
+			jobState := job.State
 
-			nextStatus := status
-			errorCode := ""
-
-			job, err := queue.GetOperationJobTx(
-				ctx,
-				tx,
-				record.ID,
-				record.RiverJobID,
-			)
-
-			switch {
-			case errors.Is(err, rivertype.ErrNotFound):
-				nextStatus = StatusFailed
-				errorCode = ErrorCodeJobMissing
-
-			case errors.Is(err, jobs.ErrOperationJobMismatch):
-				nextStatus = StatusFailed
-				errorCode = ErrorCodeJobMismatch
-
-			case err != nil:
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-
-				return ErrQueueUnavailable
-
-			default:
-				jobState := job.State
-
-				if status == StatusCancelRequested {
-					switch jobState {
-					case rivertype.JobStateAvailable,
-						rivertype.JobStatePending,
-						rivertype.JobStateScheduled,
-						rivertype.JobStateRetryable:
-
-						jobState, err = queue.CancelOperationTx(
-							ctx,
-							tx,
-							record.ID,
-							record.RiverJobID,
-						)
-						if err != nil {
-							if ctx.Err() != nil {
-								return ctx.Err()
-							}
-
-							return ErrQueueUnavailable
-						}
-					}
-				}
-
+			if status == StatusCancelRequested {
 				switch jobState {
-				case rivertype.JobStateRunning:
-					// River owns recovery of running jobs.
-					return nil
-
-				case rivertype.JobStateCancelled:
-					nextStatus = StatusCanceled
-
-				case rivertype.JobStateCompleted:
-					// A completed queue job alone is not proof
-					// of successful application execution.
-					nextStatus = StatusFailed
-					errorCode = ErrorCodeJobStateMismatch
-
-				case rivertype.JobStateDiscarded:
-					nextStatus = StatusFailed
-					errorCode = ErrorCodeExecutionFailed
-
-					if job.Attempt >= record.MaxAttempts {
-						errorCode = ErrorCodeAttemptsExhausted
-					}
-
 				case rivertype.JobStateAvailable,
 					rivertype.JobStatePending,
 					rivertype.JobStateScheduled,
 					rivertype.JobStateRetryable:
 
-					if job.Attempt >= record.MaxAttempts {
-						nextStatus = StatusFailed
-						errorCode = ErrorCodeAttemptsExhausted
-					} else if status == StatusRunning {
-						nextStatus = StatusRetrying
-						errorCode = ErrorCodeWorkerInterrupted
-					}
+					jobState, err = queue.CancelOperationTx(
+						ctx,
+						tx.SQL,
+						record.ID,
+						record.RiverJobID,
+					)
+					if err != nil {
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
 
-				default:
-					return ErrOperationFailed
+						return ErrQueueUnavailable
+					}
 				}
 			}
 
-			if nextStatus == status {
+			switch jobState {
+			case rivertype.JobStateRunning:
+				// River owns recovery of running jobs.
 				return nil
+
+			case rivertype.JobStateCancelled:
+				nextStatus = StatusCanceled
+
+			case rivertype.JobStateCompleted:
+				// A completed queue job alone is not proof
+				// of successful application execution.
+				nextStatus = StatusFailed
+				errorCode = ErrorCodeJobStateMismatch
+
+			case rivertype.JobStateDiscarded:
+				nextStatus = StatusFailed
+				errorCode = ErrorCodeExecutionFailed
+
+				if job.Attempt >= record.MaxAttempts {
+					errorCode = ErrorCodeAttemptsExhausted
+				}
+
+			case rivertype.JobStateAvailable,
+				rivertype.JobStatePending,
+				rivertype.JobStateScheduled,
+				rivertype.JobStateRetryable:
+
+				if job.Attempt >= record.MaxAttempts {
+					nextStatus = StatusFailed
+					errorCode = ErrorCodeAttemptsExhausted
+				} else if status == StatusRunning {
+					nextStatus = StatusRetrying
+					errorCode = ErrorCodeWorkerInterrupted
+				}
+
+			default:
+				return ErrOperationFailed
 			}
+		}
 
-			now := time.Now().UTC()
-
-			update := client.Operation.
-				UpdateOne(record).
-				SetStatus(model.OperationStatus(nextStatus)).
-				SetErrorCode(errorCode).
-				ClearRunToken()
-
-			if nextStatus.IsTerminal() {
-				update.SetFinishedAt(now)
-			}
-
-			if nextStatus == StatusCanceled &&
-				record.CancelRequestedAt == nil {
-				update.SetCancelRequestedAt(now)
-			}
-
-			if _, err := update.Save(ctx); err != nil {
-				return err
-			}
-
-			changed = true
-			reconciledStatus = nextStatus
-
+		if nextStatus == status {
 			return nil
-		},
+		}
+
+		now := time.Now().UTC()
+
+		update := client.Operation.
+			UpdateOne(record).
+			SetStatus(model.OperationStatus(nextStatus)).
+			SetErrorCode(errorCode).
+			ClearRunToken()
+
+		if nextStatus.IsTerminal() {
+			update.SetFinishedAt(now)
+		}
+
+		if nextStatus == StatusCanceled &&
+			record.CancelRequestedAt == nil {
+			update.SetCancelRequestedAt(now)
+		}
+
+		if _, err := update.Save(ctx); err != nil {
+			return err
+		}
+
+		changed = true
+		reconciledStatus = nextStatus
+
+		return nil
+	},
 	)
 	if err != nil {
 		return false, sanitizeOperationError(err)

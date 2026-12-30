@@ -32,15 +32,17 @@ type projectFixture struct {
 func newProjectFixture(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	store *database.Store,
 	hash string,
 ) projectFixture {
 	t.Helper()
 
+	client := store.Client
+
 	fixture := projectFixture{
 		service: NewService(
-			client,
-			workspaces.NewService(client),
+			store,
+			workspaces.NewService(store.Session()),
 		),
 		workspaceID:      uuid.New(),
 		otherWorkspaceID: uuid.New(),
@@ -55,98 +57,97 @@ func newProjectFixture(
 		cleanupProjectFixture(t, client, fixture)
 	})
 
-	err := database.WithTx(
-		ctx,
-		client,
-		func(txClient *ent.Client) error {
-			users := []struct {
-				id   uuid.UUID
-				name string
-			}{
-				{fixture.ownerID, "owner"},
-				{fixture.adminID, "admin"},
-				{fixture.memberID, "member"},
-				{fixture.viewerID, "viewer"},
-				{fixture.outsiderID, "outsider"},
-			}
+	err := store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			for _, account := range users {
-				_, err := txClient.User.Create().
-					SetID(account.id).
-					SetEmail(
-						account.name + "-" +
-							account.id.String() + "@example.com",
-					).
-					SetDisplayName(account.name).
-					SetPasswordHash(hash).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
+		users := []struct {
+			id   uuid.UUID
+			name string
+		}{
+			{fixture.ownerID, "owner"},
+			{fixture.adminID, "admin"},
+			{fixture.memberID, "member"},
+			{fixture.viewerID, "viewer"},
+			{fixture.outsiderID, "outsider"},
+		}
 
-			workspaceIDs := []uuid.UUID{
+		for _, account := range users {
+			_, err := txClient.User.Create().
+				SetID(account.id).
+				SetEmail(
+					account.name + "-" +
+						account.id.String() + "@example.com",
+				).
+				SetDisplayName(account.name).
+				SetPasswordHash(hash).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		workspaceIDs := []uuid.UUID{
+			fixture.workspaceID,
+			fixture.otherWorkspaceID,
+		}
+
+		for _, id := range workspaceIDs {
+			_, err := txClient.Workspace.Create().
+				SetID(id).
+				SetName("Integration Test").
+				SetSlug("test-" + id.String()).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		memberships := []struct {
+			userID      uuid.UUID
+			workspaceID uuid.UUID
+			role        model.Role
+		}{
+			{
+				fixture.ownerID,
 				fixture.workspaceID,
+				model.RoleOwner,
+			},
+			{
+				fixture.adminID,
+				fixture.workspaceID,
+				model.RoleAdmin,
+			},
+			{
+				fixture.memberID,
+				fixture.workspaceID,
+				model.RoleMember,
+			},
+			{
+				fixture.viewerID,
+				fixture.workspaceID,
+				model.RoleViewer,
+			},
+			{
+				fixture.outsiderID,
 				fixture.otherWorkspaceID,
-			}
+				model.RoleOwner,
+			},
+		}
 
-			for _, id := range workspaceIDs {
-				_, err := txClient.Workspace.Create().
-					SetID(id).
-					SetName("Integration Test").
-					SetSlug("test-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+		for _, membership := range memberships {
+			_, err := txClient.WorkspaceMembership.
+				Create().
+				SetUserID(membership.userID).
+				SetWorkspaceID(membership.workspaceID).
+				SetRole(membership.role).
+				Save(ctx)
+			if err != nil {
+				return err
 			}
+		}
 
-			memberships := []struct {
-				userID      uuid.UUID
-				workspaceID uuid.UUID
-				role        model.Role
-			}{
-				{
-					fixture.ownerID,
-					fixture.workspaceID,
-					model.RoleOwner,
-				},
-				{
-					fixture.adminID,
-					fixture.workspaceID,
-					model.RoleAdmin,
-				},
-				{
-					fixture.memberID,
-					fixture.workspaceID,
-					model.RoleMember,
-				},
-				{
-					fixture.viewerID,
-					fixture.workspaceID,
-					model.RoleViewer,
-				},
-				{
-					fixture.outsiderID,
-					fixture.otherWorkspaceID,
-					model.RoleOwner,
-				},
-			}
-
-			for _, membership := range memberships {
-				_, err := txClient.WorkspaceMembership.
-					Create().
-					SetUserID(membership.userID).
-					SetWorkspaceID(membership.workspaceID).
-					SetRole(membership.role).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

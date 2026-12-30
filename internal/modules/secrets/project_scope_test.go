@@ -209,7 +209,7 @@ func TestProjectSecretScope(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	maintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		migrationCrypto,
 	)
 
@@ -270,8 +270,8 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	service := projects.NewService(
-		f.client,
-		workspaces.NewService(f.client),
+		f.store,
+		workspaces.NewService(f.store.Session()),
 	)
 
 	item := createTestSecret(

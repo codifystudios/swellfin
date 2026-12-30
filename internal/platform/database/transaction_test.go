@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/url"
 	"os"
@@ -11,113 +12,173 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
-func TestWithTx(t *testing.T) {
+func openTransactionTest(t *testing.T) (context.Context, *Store) {
+	t.Helper()
+
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("SWELLFIN_TEST_DATABASE_URL is not set")
 	}
 
-	parsedURL, err := url.Parse(databaseURL)
-	if err != nil || parsedURL.Path != "/swellfin_test" {
+	parsed, err := url.Parse(databaseURL)
+	if err != nil || parsed.Path != "/swellfin_test" {
 		t.Fatal("transaction tests require swellfin_test database")
 	}
 
-	ctx, cancel := context.WithTimeout(
-		context.Background(),
-		30*time.Second,
-	)
-	defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
 
 	store, err := Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	t.Cleanup(func() { _ = store.Close() })
 
-	t.Run("commits successful transaction", func(t *testing.T) {
-		id := uuid.New()
+	return ctx, store
+}
 
-		t.Cleanup(func() {
-			cleanupCtx, cancel := context.WithTimeout(
-				context.Background(),
-				5*time.Second,
-			)
-			defer cancel()
+// writeThreeWays creates one workspace each through Ent, GORM and SQL, and
+// checks that each of them sees the rows of the others.
+func writeThreeWays(ctx context.Context, t *testing.T, store *Store, tx Tx, ids [3]uuid.UUID) {
+	t.Helper()
 
-			err := store.Client.Workspace.
-				DeleteOneID(id).
-				Exec(cleanupCtx)
+	if _, err := tx.Ent.Workspace.Create().
+		SetID(ids[0]).SetName("Ent").SetSlug("tx-" + ids[0].String()).Save(ctx); err != nil {
+		t.Fatal(err)
+	}
 
-			if err != nil && !ent.IsNotFound(err) {
-				t.Errorf("cleanup failed: %v", err)
-			}
-		})
+	// WithContext must keep GORM inside the transaction.
+	orm := tx.ORM.WithContext(ctx)
+	if err := orm.Create(&model.Workspace{ID: ids[1], Name: "GORM", Slug: "tx-" + ids[1].String()}).Error; err != nil {
+		t.Fatal(err)
+	}
 
-		err := WithTx(
-			ctx,
-			store.Client,
-			func(client *ent.Client) error {
-				_, err := client.Workspace.Create().
-					SetID(id).
-					SetName("Transaction Test").
-					SetSlug("tx-" + id.String()).
-					Save(ctx)
+	if _, err := tx.SQL.ExecContext(ctx,
+		"INSERT INTO workspaces (id, name, slug, created_at, updated_at) VALUES ($1, 'SQL', $2, now(), now())",
+		ids[2], "tx-"+ids[2].String(),
+	); err != nil {
+		t.Fatal(err)
+	}
 
-				return err
-			},
-		)
-		if err != nil {
-			t.Fatal(err)
+	var bySQL int
+
+	if err := tx.SQL.QueryRowContext(ctx,
+		"SELECT count(*) FROM workspaces WHERE id IN ($1, $2, $3)", ids[0], ids[1], ids[2],
+	).Scan(&bySQL); err != nil {
+		t.Fatal(err)
+	}
+
+	var byORM int64
+
+	if err := tx.ORM.WithContext(ctx).Model(&model.Workspace{}).Where("id IN ?", ids[:]).Count(&byORM).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	byEnt := 0
+
+	for _, id := range ids {
+		if _, err := tx.Ent.Workspace.Get(ctx, id); err == nil {
+			byEnt++
 		}
+	}
 
-		record, err := store.Client.Workspace.Get(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
+	if bySQL != 3 || byORM != 3 || byEnt != 3 {
+		t.Fatalf("inside the transaction: SQL %d, GORM %d, Ent %d", bySQL, byORM, byEnt)
+	}
 
-		if record.ID != id {
-			t.Errorf("unexpected workspace ID: %s", record.ID)
-		}
-	})
+	// The pool is another connection, also for GORM.
+	requireWorkspaces(ctx, t, store, ids, 0)
+}
 
-	t.Run("rolls back failed transaction", func(t *testing.T) {
-		id := uuid.New()
+func requireWorkspaces(ctx context.Context, t *testing.T, store *Store, ids [3]uuid.UUID, want int64) {
+	t.Helper()
 
-		expectedErr := errors.New("transaction failure")
+	var count int64
 
-		err := WithTx(
-			ctx,
-			store.Client,
-			func(client *ent.Client) error {
-				_, err := client.Workspace.Create().
-					SetID(id).
-					SetName("Rollback Test").
-					SetSlug("tx-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
+	err := store.Session().ORM.WithContext(ctx).Model(&model.Workspace{}).Where("id IN ?", ids[:]).Count(&count).Error
+	if err != nil || count != want {
+		t.Fatalf("on the pool: %d workspaces, want %d (%v)", count, want, err)
+	}
+}
+
+func TestInTx(t *testing.T) {
+	ctx, store := openTransactionTest(t)
+	failure := errors.New("transaction failure")
+
+	for name, test := range map[string]struct {
+		result error
+		stored int64
+	}{
+		"commits":    {stored: 3},
+		"rolls back": {result: failure},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ids := [3]uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+			t.Cleanup(func() {
+				for _, id := range ids {
+					if err := store.Client.Workspace.DeleteOneID(id).Exec(context.Background()); err != nil && !ent.IsNotFound(err) {
+						t.Errorf("cleanup failed: %v", err)
+					}
 				}
+			})
 
-				return expectedErr
-			},
-		)
+			err := store.InTx(ctx, nil, func(tx Tx) error {
+				writeThreeWays(ctx, t, store, tx, ids)
 
-		if !errors.Is(err, expectedErr) {
-			t.Fatalf(
-				"expected transaction failure, got %v",
-				err,
-			)
+				return test.result
+			})
+			if !errors.Is(err, test.result) {
+				t.Fatalf("got %v", err)
+			}
+
+			requireWorkspaces(ctx, t, store, ids, test.stored)
+		})
+	}
+}
+
+func TestInTxRollsBackOnPanic(t *testing.T) {
+	ctx, store := openTransactionTest(t)
+	ids := [3]uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("panic was swallowed")
+			}
+		}()
+
+		_ = store.InTx(ctx, nil, func(tx Tx) error {
+			writeThreeWays(ctx, t, store, tx, ids)
+			panic("callback")
+		})
+	}()
+
+	requireWorkspaces(ctx, t, store, ids, 0)
+}
+
+func TestInTxOptionsAndCommitFailure(t *testing.T) {
+	ctx, store := openTransactionTest(t)
+
+	err := store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx Tx) error {
+		var level string
+
+		if err := tx.ORM.WithContext(ctx).Raw("SHOW transaction_isolation").Scan(&level).Error; err != nil {
+			return err
 		}
 
-		_, err = store.Client.Workspace.Get(ctx, id)
-
-		if !ent.IsNotFound(err) {
-			t.Fatalf(
-				"expected rolled back workspace, got %v",
-				err,
-			)
+		if level != "serializable" {
+			t.Errorf("isolation: %s", level)
 		}
+
+		// A failed statement aborts the transaction, so the commit fails too.
+		_ = tx.ORM.WithContext(ctx).Exec("SELECT 1 / 0").Error
+
+		return nil
 	})
+	if err == nil {
+		t.Fatal("commit of an aborted transaction succeeded")
+	}
 }

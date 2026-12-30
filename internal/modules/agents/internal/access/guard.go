@@ -17,18 +17,18 @@ import (
 
 // Guard holds what every agent operation needs to lock and authenticate.
 type Guard struct {
-	Client    *ent.Client
+	Store     *database.Store
 	Authority *agentpki.Authority
 	Now       func() time.Time
 }
 
 // NewGuard returns a guard on the given database and authority.
 func NewGuard(
-	client *ent.Client,
+	store *database.Store,
 	authority *agentpki.Authority,
 ) *Guard {
 	return &Guard{
-		Client:    client,
+		Store:     store,
 		Authority: authority,
 		Now:       time.Now,
 	}
@@ -40,9 +40,9 @@ func (s *Guard) WithTargetMutation(
 	userID uuid.UUID,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
-	fn func(*ent.Client, *ent.DeploymentTarget) error,
+	fn func(database.Tx, *ent.DeploymentTarget) error,
 ) error {
-	if s == nil || s.Client == nil || s.Authority == nil {
+	if s == nil || s.Store == nil || s.Store.Client == nil || s.Authority == nil {
 		return ErrUnavailable
 	}
 
@@ -53,46 +53,45 @@ func (s *Guard) WithTargetMutation(
 		return ErrInvalidInput
 	}
 
-	err := database.WithTx(
-		ctx,
-		s.Client,
-		func(txClient *ent.Client) error {
-			if err := RequireAdmin(
-				ctx,
-				txClient,
-				userID,
-				workspaceID,
-				false,
-			); err != nil {
-				return err
-			}
+	err := s.Store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			target, err := LockTarget(
-				ctx,
-				txClient,
-				workspaceID,
-				targetID,
-			)
-			if err != nil {
-				return err
-			}
+		if err := RequireAdmin(
+			ctx,
+			txClient,
+			userID,
+			workspaceID,
+			false,
+		); err != nil {
+			return err
+		}
 
-			if err := RequireAdmin(
-				ctx,
-				txClient,
-				userID,
-				workspaceID,
-				true,
-			); err != nil {
-				return err
-			}
+		target, err := LockTarget(
+			ctx,
+			txClient,
+			workspaceID,
+			targetID,
+		)
+		if err != nil {
+			return err
+		}
 
-			if target.ArchivedAt != nil {
-				return ErrTargetArchived
-			}
+		if err := RequireAdmin(
+			ctx,
+			txClient,
+			userID,
+			workspaceID,
+			true,
+		); err != nil {
+			return err
+		}
 
-			return fn(txClient, target)
-		},
+		if target.ArchivedAt != nil {
+			return ErrTargetArchived
+		}
+
+		return fn(tx, target)
+	},
 	)
 
 	return SanitizeError(err)

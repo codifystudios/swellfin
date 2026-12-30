@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -26,11 +27,11 @@ func toAccount(record *ent.User) Account {
 }
 
 type Service struct {
-	client    *ent.Client
+	store     *database.Store
 	dummyHash string
 }
 
-func NewService(client *ent.Client) (*Service, error) {
+func NewService(store *database.Store) (*Service, error) {
 	dummyHash, err := security.HashPassword(
 		"swellfin-dummy-password-not-for-login",
 	)
@@ -39,7 +40,7 @@ func NewService(client *ent.Client) (*Service, error) {
 	}
 
 	return &Service{
-		client:    client,
+		store:     store,
 		dummyHash: dummyHash,
 	}, nil
 }
@@ -58,7 +59,7 @@ func (s *Service) Authenticate(
 		return Account{}, ErrInvalidCredentials
 	}
 
-	account, err := s.client.User.
+	account, err := s.store.Client.User.
 		Query().
 		Where(user.EmailEQ(email)).
 		Only(ctx)
@@ -103,7 +104,7 @@ func (s *Service) CurrentUser(
 		return Account{}, ErrInvalidCredentials
 	}
 
-	account, err := s.client.User.Get(ctx, id)
+	account, err := s.store.Client.User.Get(ctx, id)
 
 	if ent.IsNotFound(err) {
 		return Account{}, ErrInvalidCredentials

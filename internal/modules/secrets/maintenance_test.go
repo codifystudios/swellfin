@@ -63,7 +63,7 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	maintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		migration,
 	)
 
@@ -299,7 +299,7 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 	requireSecretError(t, err, nil)
 
 	maintenance := NewMaintenanceService(
-		f.client,
+		f.store,
 		migration,
 	)
 

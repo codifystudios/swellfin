@@ -53,111 +53,110 @@ func (s *Service) BeginExecution(
 
 	var execution Execution
 
-	err := database.WithTx(
-		ctx,
-		s.store.Client,
-		func(client *ent.Client) error {
-			record, err := client.Operation.
-				Query().
-				Where(operation.IDEQ(operationID)).
-				ForUpdate().
-				Only(ctx)
-			if ent.IsNotFound(err) {
-				return ErrNotFound
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
+
+		record, err := client.Operation.
+			Query().
+			Where(operation.IDEQ(operationID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if record.RiverJobID != jobID {
+			return ErrStaleExecution
+		}
+
+		status := Status(record.Status)
+
+		execution = Execution{
+			OperationID: record.ID,
+			JobID:       jobID,
+			Attempt:     attempt,
+			Kind:        Kind(record.Kind),
+			Timeout: time.Duration(record.TimeoutSeconds) *
+				time.Second,
+			Status: status,
+		}
+
+		if status.IsTerminal() {
+			return nil
+		}
+
+		if attempt < record.AttemptCount {
+			return ErrStaleExecution
+		}
+
+		if attempt > record.MaxAttempts {
+			return ErrConflict
+		}
+
+		if status == StatusCancelRequested {
+			if record.RunToken != nil &&
+				attempt <= record.AttemptCount {
+				return ErrStaleExecution
 			}
 
+			_, err := client.Operation.
+				UpdateOneID(record.ID).
+				SetStatus(model.OperationStatusCanceled).
+				SetFinishedAt(time.Now().UTC()).
+				ClearRunToken().
+				SetErrorCode("").
+				Save(ctx)
 			if err != nil {
 				return err
 			}
 
-			if record.RiverJobID != jobID {
-				return ErrStaleExecution
-			}
-
-			status := Status(record.Status)
-
-			execution = Execution{
-				OperationID: record.ID,
-				JobID:       jobID,
-				Attempt:     attempt,
-				Kind:        Kind(record.Kind),
-				Timeout: time.Duration(record.TimeoutSeconds) *
-					time.Second,
-				Status: status,
-			}
-
-			if status.IsTerminal() {
-				return nil
-			}
-
-			if attempt < record.AttemptCount {
-				return ErrStaleExecution
-			}
-
-			if attempt > record.MaxAttempts {
-				return ErrConflict
-			}
-
-			if status == StatusCancelRequested {
-				if record.RunToken != nil &&
-					attempt <= record.AttemptCount {
-					return ErrStaleExecution
-				}
-
-				_, err := client.Operation.
-					UpdateOneID(record.ID).
-					SetStatus(model.OperationStatusCanceled).
-					SetFinishedAt(time.Now().UTC()).
-					ClearRunToken().
-					SetErrorCode("").
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-
-				execution.Status = StatusCanceled
-
-				return nil
-			}
-
-			switch status {
-			case StatusQueued,
-				StatusRunning,
-				StatusRetrying:
-
-			default:
-				return ErrConflict
-			}
-
-			if attempt == record.AttemptCount {
-				if status != StatusRetrying ||
-					record.ErrorCode != ErrorCodeWorkerInterrupted {
-					return ErrStaleExecution
-				}
-			}
-
-			runToken := uuid.New()
-
-			builder := client.Operation.
-				UpdateOneID(record.ID).
-				SetStatus(model.OperationStatusRunning).
-				SetAttemptCount(attempt).
-				SetRunToken(runToken).
-				SetErrorCode("")
-
-			if record.StartedAt == nil {
-				builder.SetStartedAt(time.Now().UTC())
-			}
-
-			if _, err := builder.Save(ctx); err != nil {
-				return err
-			}
-
-			execution.RunToken = runToken
-			execution.Status = StatusRunning
+			execution.Status = StatusCanceled
 
 			return nil
-		},
+		}
+
+		switch status {
+		case StatusQueued,
+			StatusRunning,
+			StatusRetrying:
+
+		default:
+			return ErrConflict
+		}
+
+		if attempt == record.AttemptCount {
+			if status != StatusRetrying ||
+				record.ErrorCode != ErrorCodeWorkerInterrupted {
+				return ErrStaleExecution
+			}
+		}
+
+		runToken := uuid.New()
+
+		builder := client.Operation.
+			UpdateOneID(record.ID).
+			SetStatus(model.OperationStatusRunning).
+			SetAttemptCount(attempt).
+			SetRunToken(runToken).
+			SetErrorCode("")
+
+		if record.StartedAt == nil {
+			builder.SetStartedAt(time.Now().UTC())
+		}
+
+		if _, err := builder.Save(ctx); err != nil {
+			return err
+		}
+
+		execution.RunToken = runToken
+		execution.Status = StatusRunning
+
+		return nil
+	},
 	)
 	if err != nil {
 		return Execution{}, sanitizeOperationError(err)
@@ -193,88 +192,87 @@ func (s *Service) FinishExecution(
 
 	var result Status
 
-	err := database.WithTx(
-		ctx,
-		s.store.Client,
-		func(client *ent.Client) error {
-			record, err := client.Operation.
-				Query().
-				Where(operation.IDEQ(execution.OperationID)).
-				ForUpdate().
-				Only(ctx)
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			if err != nil {
-				return err
-			}
+		record, err := client.Operation.
+			Query().
+			Where(operation.IDEQ(execution.OperationID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
 
-			if record.RiverJobID != execution.JobID ||
-				record.AttemptCount != execution.Attempt ||
-				record.RunToken == nil ||
-				*record.RunToken != execution.RunToken {
-				return ErrStaleExecution
-			}
+		if err != nil {
+			return err
+		}
 
-			status := Status(record.Status)
+		if record.RiverJobID != execution.JobID ||
+			record.AttemptCount != execution.Attempt ||
+			record.RunToken == nil ||
+			*record.RunToken != execution.RunToken {
+			return ErrStaleExecution
+		}
 
-			if status != StatusRunning &&
-				status != StatusCancelRequested {
-				return ErrStaleExecution
-			}
+		status := Status(record.Status)
 
-			var nextStatus Status
-			var errorCode string
+		if status != StatusRunning &&
+			status != StatusCancelRequested {
+			return ErrStaleExecution
+		}
 
-			if status == StatusCancelRequested {
-				nextStatus = StatusCanceled
-			} else {
-				switch outcome {
-				case OutcomeSucceeded:
-					nextStatus = StatusSucceeded
+		var nextStatus Status
+		var errorCode string
 
-				case OutcomeInterrupted:
-					nextStatus = StatusRetrying
-					errorCode = ErrorCodeWorkerInterrupted
+		if status == StatusCancelRequested {
+			nextStatus = StatusCanceled
+		} else {
+			switch outcome {
+			case OutcomeSucceeded:
+				nextStatus = StatusSucceeded
 
-				case OutcomeUnsupportedKind:
+			case OutcomeInterrupted:
+				nextStatus = StatusRetrying
+				errorCode = ErrorCodeWorkerInterrupted
+
+			case OutcomeUnsupportedKind:
+				nextStatus = StatusFailed
+				errorCode = ErrorCodeUnsupportedKind
+
+			case OutcomeFailed, OutcomeTimeout:
+				if outcome == OutcomeTimeout {
+					errorCode = ErrorCodeTimeout
+				} else {
+					errorCode = ErrorCodeExecutionFailed
+				}
+
+				if record.AttemptCount >= record.MaxAttempts {
 					nextStatus = StatusFailed
-					errorCode = ErrorCodeUnsupportedKind
-
-				case OutcomeFailed, OutcomeTimeout:
-					if outcome == OutcomeTimeout {
-						errorCode = ErrorCodeTimeout
-					} else {
-						errorCode = ErrorCodeExecutionFailed
-					}
-
-					if record.AttemptCount >= record.MaxAttempts {
-						nextStatus = StatusFailed
-					} else {
-						nextStatus = StatusRetrying
-					}
+				} else {
+					nextStatus = StatusRetrying
 				}
 			}
+		}
 
-			builder := client.Operation.
-				UpdateOneID(record.ID).
-				SetStatus(model.OperationStatus(nextStatus)).
-				SetErrorCode(errorCode).
-				ClearRunToken()
+		builder := client.Operation.
+			UpdateOneID(record.ID).
+			SetStatus(model.OperationStatus(nextStatus)).
+			SetErrorCode(errorCode).
+			ClearRunToken()
 
-			if nextStatus.IsTerminal() {
-				builder.SetFinishedAt(time.Now().UTC())
-			}
+		if nextStatus.IsTerminal() {
+			builder.SetFinishedAt(time.Now().UTC())
+		}
 
-			if _, err := builder.Save(ctx); err != nil {
-				return err
-			}
+		if _, err := builder.Save(ctx); err != nil {
+			return err
+		}
 
-			result = nextStatus
+		result = nextStatus
 
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		return "", sanitizeOperationError(err)

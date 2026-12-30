@@ -202,7 +202,7 @@ func (s *Service) withScope(
 	caller principal.Principal,
 	scope Scope,
 	mode accessMode,
-	fn func(*ent.Client) error,
+	fn func(database.Tx) error,
 ) error {
 	if !caller.Valid() {
 		return ErrInvalidInput
@@ -218,26 +218,23 @@ func (s *Service) withScope(
 		return ErrInvalidInput
 	}
 
-	if s == nil || s.client == nil {
+	if s == nil || s.store == nil || s.store.Client == nil {
 		return ErrInternal
 	}
 
-	err := database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			if err := authorizeScope(
-				ctx,
-				txClient,
-				caller,
-				scope,
-				mode,
-			); err != nil {
-				return err
-			}
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		if err := authorizeScope(
+			ctx,
+			tx.Session,
+			caller,
+			scope,
+			mode,
+		); err != nil {
+			return err
+		}
 
-			return fn(txClient)
-		},
+		return fn(tx)
+	},
 	)
 
 	return sanitizeError(err)
@@ -245,14 +242,16 @@ func (s *Service) withScope(
 
 func authorizeScope(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	scope Scope,
 	mode accessMode,
 ) error {
+	client := db.Ent
+
 	if err := authorizeMembership(
 		ctx,
-		client,
+		db,
 		caller,
 		scope.WorkspaceID,
 		mode,
@@ -354,12 +353,12 @@ func lockScopeParents(
 
 func authorizeMembership(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	mode accessMode,
 ) error {
-	role, err := workspaces.Role(ctx, client, caller, workspaceID, workspaces.ShareLock)
+	role, err := workspaces.Role(ctx, db, caller, workspaceID, workspaces.ShareLock)
 	if err != nil {
 		return err
 	}

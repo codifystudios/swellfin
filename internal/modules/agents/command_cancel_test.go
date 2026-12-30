@@ -158,7 +158,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 	results := make(chan error, workers+1)
 
 	for range workers {
-		service := NewService(f.store.Client, f.authority)
+		service := NewService(f.store, f.authority)
 
 		go func() {
 			<-start
@@ -176,7 +176,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 		}()
 	}
 
-	revoker := NewService(f.store.Client, f.authority)
+	revoker := NewService(f.store, f.authority)
 
 	go func() {
 		<-start

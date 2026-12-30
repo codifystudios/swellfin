@@ -73,7 +73,9 @@ func (s *Service) setTarget(
 			model.RoleOwner,
 			model.RoleAdmin,
 		},
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			// withMutation already authorizes access and locks the active
 			// parent project. Lock the environment next and target last.
 			record, err := findEnvironmentForMutation(
@@ -142,7 +144,7 @@ func (s *Service) setTarget(
 
 			if err := recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				environmentID,

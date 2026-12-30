@@ -79,7 +79,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 	for i := 0; i < workers; i++ {
 		go func() {
 			service := NewService(
-				f.store.Client,
+				f.store,
 				f.authority,
 			)
 

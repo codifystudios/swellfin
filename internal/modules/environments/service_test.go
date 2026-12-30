@@ -16,10 +16,10 @@ import (
 )
 
 func TestEnvironmentService(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, store, client, hash := openEnvironmentTest(t)
 
 	t.Run("returns_empty_environment_lists", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		active, err := f.service.List(
 			ctx,
@@ -48,7 +48,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("creates_environments_for_authorized_roles", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		roles := []struct {
 			name string
@@ -171,7 +171,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("denies_unauthorized_creation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		for _, actorID := range []uuid.UUID{
 			f.viewerID,
@@ -212,7 +212,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("enforces_project_and_workspace_isolation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		local := createTestEnvironment(
 			t, ctx, f,
@@ -381,7 +381,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("enforces_project_scoped_slug_uniqueness", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -445,7 +445,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("updates_environments_for_authorized_roles", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -555,7 +555,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("rejects_invalid_and_unauthorized_updates", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -692,7 +692,7 @@ func TestEnvironmentService(t *testing.T) {
 	})
 
 	t.Run("rejects_access_after_membership_revocation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,

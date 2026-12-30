@@ -25,16 +25,16 @@ var (
 )
 
 type Service struct {
-	client     *ent.Client
+	store      *database.Store
 	workspaces *workspaces.Service
 }
 
 func NewService(
-	client *ent.Client,
+	store *database.Store,
 	workspaceService *workspaces.Service,
 ) *Service {
 	return &Service{
-		client:     client,
+		store:      store,
 		workspaces: workspaceService,
 	}
 }
@@ -85,7 +85,7 @@ func (s *Service) listByArchivalState(
 		return nil, err
 	}
 
-	query := s.client.Environment.
+	query := s.store.Client.Environment.
 		Query().
 		Where(
 			environment.ProjectIDEQ(projectID),
@@ -146,7 +146,7 @@ func (s *Service) Get(
 		return Summary{}, err
 	}
 
-	record, err := s.client.Environment.
+	record, err := s.store.Client.Environment.
 		Query().
 		Where(
 			environment.IDEQ(environmentID),
@@ -190,7 +190,9 @@ func (s *Service) Create(
 			model.RoleAdmin,
 			model.RoleMember,
 		},
-		func(txClient *ent.Client) error {
+		func(tx database.Tx) error {
+			txClient := tx.Ent
+
 			validated, err := validateCreateInput(input)
 			if err != nil {
 				return err
@@ -220,7 +222,7 @@ func (s *Service) Create(
 
 			err = recordAudit(
 				ctx,
-				txClient,
+				tx.Session,
 				workspaceID,
 				caller,
 				record.ID,
@@ -278,7 +280,7 @@ func (s *Service) authorizeRead(
 
 	_, err = findProject(
 		ctx,
-		s.client,
+		s.store.Client,
 		workspaceID,
 		projectID,
 		false,
@@ -293,7 +295,7 @@ func (s *Service) withMutation(
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	roles []model.Role,
-	fn func(*ent.Client) error,
+	fn func(database.Tx) error,
 ) error {
 	if !caller.Valid() ||
 		workspaceID == uuid.Nil ||
@@ -301,44 +303,41 @@ func (s *Service) withMutation(
 		return ErrInvalidInput
 	}
 
-	return database.WithTx(
-		ctx,
-		s.client,
-		func(txClient *ent.Client) error {
-			workspaceService := workspaces.NewService(
-				txClient,
+	return s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
+
+		workspaceService := workspaces.NewService(tx.Session)
+
+		err := workspaceService.RequireRole(
+			ctx,
+			caller,
+			workspaceID,
+			roles...,
+		)
+		if err != nil {
+			return err
+		}
+
+		record, err := findProject(
+			ctx,
+			txClient,
+			workspaceID,
+			projectID,
+			true,
+		)
+		if err != nil {
+			return err
+		}
+
+		if record.ArchivedAt != nil {
+			return fmt.Errorf(
+				"%w: project is archived",
+				ErrConflict,
 			)
+		}
 
-			err := workspaceService.RequireRole(
-				ctx,
-				caller,
-				workspaceID,
-				roles...,
-			)
-			if err != nil {
-				return err
-			}
-
-			record, err := findProject(
-				ctx,
-				txClient,
-				workspaceID,
-				projectID,
-				true,
-			)
-			if err != nil {
-				return err
-			}
-
-			if record.ArchivedAt != nil {
-				return fmt.Errorf(
-					"%w: project is archived",
-					ErrConflict,
-				)
-			}
-
-			return fn(txClient)
-		},
+		return fn(tx)
+	},
 	)
 }
 
@@ -407,13 +406,13 @@ func findEnvironmentForMutation(
 
 func recordAudit(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	caller principal.Principal,
 	environmentID uuid.UUID,
 	action audit.Action,
 ) error {
-	auditService := audit.NewService(client)
+	auditService := audit.NewService(db)
 
 	err := auditService.Record(ctx, audit.Event{
 		WorkspaceID:  workspaceID,

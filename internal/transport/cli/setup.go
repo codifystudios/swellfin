@@ -89,7 +89,7 @@ func NewSetupCommand() *cobra.Command {
 			}
 			defer store.Close()
 
-			if err := auth.Setup(ctx, store.Client, input); err != nil {
+			if err := auth.Setup(ctx, store, input); err != nil {
 				return err
 			}
 

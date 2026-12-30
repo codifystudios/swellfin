@@ -20,10 +20,10 @@ import (
 )
 
 func TestEnvironmentLifecycle(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, store, client, hash := openEnvironmentTest(t)
 
 	t.Run("archives_restores_and_deletes_environment", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -305,7 +305,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 	})
 
 	t.Run("enforces_lifecycle_permissions_and_confirmation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -441,7 +441,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 	})
 
 	t.Run("archived_project_blocks_environment_mutations", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		active := createTestEnvironment(
 			t, ctx, f,
@@ -593,7 +593,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 	})
 
 	t.Run("project_deletion_restricts_existing_environments", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -713,9 +713,9 @@ func TestEnvironmentLifecycle(t *testing.T) {
 }
 
 func TestEnvironmentAuditRollback(t *testing.T) {
-	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
+	ctx, store, client, hash, faults := openFaultyEnvironmentTest(t)
 
-	f := newEnvironmentFixture(t, ctx, client, hash)
+	f := newEnvironmentFixture(t, ctx, store, hash)
 
 	expectedErr := errors.New("audit persistence failed")
 
@@ -909,10 +909,10 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 }
 
 func TestEnvironmentConcurrency(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, store, client, hash := openEnvironmentTest(t)
 
 	t.Run("concurrent_creation_preserves_slug_uniqueness", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		start := make(chan struct{})
 		outcomes := make(chan error, 2)
@@ -983,7 +983,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 	})
 
 	t.Run("concurrent_restore_and_delete_cannot_both_succeed", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		item := createTestEnvironment(
 			t, ctx, f,
@@ -1095,7 +1095,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 	})
 
 	t.Run("environment_creation_waits_for_project_mutation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, client, hash)
+		f := newEnvironmentFixture(t, ctx, store, hash)
 
 		tx, err := client.Tx(ctx)
 		if err != nil {

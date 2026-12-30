@@ -11,7 +11,6 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
@@ -94,7 +93,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 		faults:             faults,
 		ctx:                ctx,
 		store:              store,
-		service:            NewService(store.Client, authority),
+		service:            NewService(store, authority),
 		authority:          authority,
 		workspaceID:        uuid.New(),
 		foreignWorkspaceID: uuid.New(),
@@ -119,137 +118,136 @@ func newAgentFixture(t *testing.T) agentFixture {
 		t.Fatal(err)
 	}
 
-	err = database.WithTx(
-		ctx,
-		store.Client,
-		func(client *ent.Client) error {
-			for _, id := range []uuid.UUID{
+	err = store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
+
+		for _, id := range []uuid.UUID{
+			f.ownerID,
+			f.adminID,
+			f.memberID,
+			f.viewerID,
+			f.outsiderID,
+		} {
+			_, err := client.User.
+				Create().
+				SetID(id).
+				SetEmail(id.String() + "@example.com").
+				SetDisplayName("Agent Integration Test").
+				SetPasswordHash(hash).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		for _, id := range []uuid.UUID{
+			f.workspaceID,
+			f.foreignWorkspaceID,
+		} {
+			_, err := client.Workspace.
+				Create().
+				SetID(id).
+				SetName("Agent Integration Test").
+				SetSlug("test-" + id.String()).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		memberships := []struct {
+			userID      uuid.UUID
+			workspaceID uuid.UUID
+			role        model.Role
+		}{
+			{
 				f.ownerID,
-				f.adminID,
-				f.memberID,
-				f.viewerID,
-				f.outsiderID,
-			} {
-				_, err := client.User.
-					Create().
-					SetID(id).
-					SetEmail(id.String() + "@example.com").
-					SetDisplayName("Agent Integration Test").
-					SetPasswordHash(hash).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			for _, id := range []uuid.UUID{
 				f.workspaceID,
+				model.RoleOwner,
+			},
+			{
+				f.adminID,
+				f.workspaceID,
+				model.RoleAdmin,
+			},
+			{
+				f.memberID,
+				f.workspaceID,
+				model.RoleMember,
+			},
+			{
+				f.viewerID,
+				f.workspaceID,
+				model.RoleViewer,
+			},
+			{
+				f.outsiderID,
 				f.foreignWorkspaceID,
-			} {
-				_, err := client.Workspace.
-					Create().
-					SetID(id).
-					SetName("Agent Integration Test").
-					SetSlug("test-" + id.String()).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
+				model.RoleOwner,
+			},
+			{
+				f.ownerID,
+				f.foreignWorkspaceID,
+				model.RoleAdmin,
+			},
+		}
+
+		for _, membership := range memberships {
+			_, err := client.WorkspaceMembership.
+				Create().
+				SetUserID(membership.userID).
+				SetWorkspaceID(membership.workspaceID).
+				SetRole(membership.role).
+				Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
+		targets := []struct {
+			id          uuid.UUID
+			workspaceID uuid.UUID
+			provider    model.Provider
+			archived    bool
+		}{
+			{
+				id:          f.targetID,
+				workspaceID: f.workspaceID,
+				provider:    model.ProviderDocker,
+			},
+			{
+				id:          f.foreignTargetID,
+				workspaceID: f.foreignWorkspaceID,
+				provider:    model.ProviderPodman,
+			},
+			{
+				id:          f.archivedTargetID,
+				workspaceID: f.workspaceID,
+				provider:    model.ProviderDocker,
+				archived:    true,
+			},
+		}
+
+		for _, target := range targets {
+			builder := client.DeploymentTarget.
+				Create().
+				SetID(target.id).
+				SetWorkspaceID(target.workspaceID).
+				SetName("Agent Integration Target").
+				SetSlug("test-" + target.id.String()).
+				SetProvider(target.provider)
+
+			if target.archived {
+				builder.SetArchivedAt(time.Now().UTC())
 			}
 
-			memberships := []struct {
-				userID      uuid.UUID
-				workspaceID uuid.UUID
-				role        model.Role
-			}{
-				{
-					f.ownerID,
-					f.workspaceID,
-					model.RoleOwner,
-				},
-				{
-					f.adminID,
-					f.workspaceID,
-					model.RoleAdmin,
-				},
-				{
-					f.memberID,
-					f.workspaceID,
-					model.RoleMember,
-				},
-				{
-					f.viewerID,
-					f.workspaceID,
-					model.RoleViewer,
-				},
-				{
-					f.outsiderID,
-					f.foreignWorkspaceID,
-					model.RoleOwner,
-				},
-				{
-					f.ownerID,
-					f.foreignWorkspaceID,
-					model.RoleAdmin,
-				},
+			if _, err := builder.Save(ctx); err != nil {
+				return err
 			}
+		}
 
-			for _, membership := range memberships {
-				_, err := client.WorkspaceMembership.
-					Create().
-					SetUserID(membership.userID).
-					SetWorkspaceID(membership.workspaceID).
-					SetRole(membership.role).
-					Save(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			targets := []struct {
-				id          uuid.UUID
-				workspaceID uuid.UUID
-				provider    model.Provider
-				archived    bool
-			}{
-				{
-					id:          f.targetID,
-					workspaceID: f.workspaceID,
-					provider:    model.ProviderDocker,
-				},
-				{
-					id:          f.foreignTargetID,
-					workspaceID: f.foreignWorkspaceID,
-					provider:    model.ProviderPodman,
-				},
-				{
-					id:          f.archivedTargetID,
-					workspaceID: f.workspaceID,
-					provider:    model.ProviderDocker,
-					archived:    true,
-				},
-			}
-
-			for _, target := range targets {
-				builder := client.DeploymentTarget.
-					Create().
-					SetID(target.id).
-					SetWorkspaceID(target.workspaceID).
-					SetName("Agent Integration Target").
-					SetSlug("test-" + target.id.String()).
-					SetProvider(target.provider)
-
-				if target.archived {
-					builder.SetArchivedAt(time.Now().UTC())
-				}
-
-				if _, err := builder.Save(ctx); err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		t.Fatal(err)

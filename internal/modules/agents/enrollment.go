@@ -27,7 +27,7 @@ func (s *Service) Enroll(
 	rawToken string,
 	request protocol.EnrollmentRequest,
 ) (protocol.EnrollmentResponse, error) {
-	if s.g() == nil || s.guard.Client == nil || s.guard.Authority == nil {
+	if s.g() == nil || s.guard.Store == nil || s.guard.Store.Client == nil || s.guard.Authority == nil {
 		return protocol.EnrollmentResponse{}, ErrUnavailable
 	}
 
@@ -68,248 +68,247 @@ func (s *Service) Enroll(
 		)
 	}
 
-	err = database.WithTx(
-		ctx,
-		s.guard.Client,
-		func(txClient *ent.Client) error {
-			candidate, err := txClient.AgentEnrollmentToken.
-				Query().
-				Where(matchTokenHash).
-				WithTarget().
-				Only(ctx)
+	err = s.guard.Store.InTx(ctx, nil, func(tx database.Tx) error {
+		txClient := tx.Ent
 
-			if ent.IsNotFound(err) {
+		candidate, err := txClient.AgentEnrollmentToken.
+			Query().
+			Where(matchTokenHash).
+			WithTarget().
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			return ErrInvalidEnrollmentToken
+		}
+
+		if err != nil {
+			return ErrUnavailable
+		}
+
+		if candidate.Edges.Target == nil ||
+			!usableEnrollmentToken(
+				candidate,
+				s.guard.Now().UTC(),
+			) {
+			return ErrInvalidEnrollmentToken
+		}
+
+		target, err := access.LockTarget(
+			ctx,
+			txClient,
+			candidate.Edges.Target.WorkspaceID,
+			candidate.TargetID,
+		)
+
+		if err == ErrTargetNotFound {
+			return ErrInvalidEnrollmentToken
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if target.ArchivedAt != nil {
+			return ErrInvalidEnrollmentToken
+		}
+
+		if err := access.RequireAdmin(
+			ctx,
+			txClient,
+			candidate.CreatedBy,
+			target.WorkspaceID,
+			true,
+		); err != nil {
+			if err == ErrAccessDenied {
 				return ErrInvalidEnrollmentToken
 			}
 
-			if err != nil {
-				return ErrUnavailable
-			}
+			return err
+		}
 
-			if candidate.Edges.Target == nil ||
-				!usableEnrollmentToken(
-					candidate,
-					s.guard.Now().UTC(),
-				) {
-				return ErrInvalidEnrollmentToken
-			}
+		token, err := txClient.AgentEnrollmentToken.
+			Query().
+			Where(
+				agentenrollmenttoken.IDEQ(candidate.ID),
+				agentenrollmenttoken.TargetIDEQ(target.ID),
+				matchTokenHash,
+			).
+			ForUpdate().
+			Only(ctx)
 
-			target, err := access.LockTarget(
-				ctx,
-				txClient,
-				candidate.Edges.Target.WorkspaceID,
-				candidate.TargetID,
-			)
+		if ent.IsNotFound(err) {
+			return ErrInvalidEnrollmentToken
+		}
 
-			if err == ErrTargetNotFound {
-				return ErrInvalidEnrollmentToken
-			}
+		if err != nil {
+			return ErrUnavailable
+		}
 
-			if err != nil {
-				return err
-			}
+		now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
-			if target.ArchivedAt != nil {
-				return ErrInvalidEnrollmentToken
-			}
+		if !usableEnrollmentToken(token, now) {
+			return ErrInvalidEnrollmentToken
+		}
 
-			if err := access.RequireAdmin(
-				ctx,
-				txClient,
-				candidate.CreatedBy,
-				target.WorkspaceID,
-				true,
-			); err != nil {
-				if err == ErrAccessDenied {
-					return ErrInvalidEnrollmentToken
-				}
+		enrolled, err := txClient.Agent.
+			Query().
+			Where(
+				agent.TargetIDEQ(target.ID),
+				agent.RevokedAtIsNil(),
+			).
+			Exist(ctx)
+		if err != nil {
+			return ErrUnavailable
+		}
 
-				return err
-			}
+		if enrolled {
+			return ErrInvalidEnrollmentToken
+		}
 
-			token, err := txClient.AgentEnrollmentToken.
-				Query().
-				Where(
-					agentenrollmenttoken.IDEQ(candidate.ID),
-					agentenrollmenttoken.TargetIDEQ(target.ID),
-					matchTokenHash,
-				).
-				ForUpdate().
-				Only(ctx)
-
-			if ent.IsNotFound(err) {
-				return ErrInvalidEnrollmentToken
-			}
-
-			if err != nil {
-				return ErrUnavailable
-			}
-
-			now := s.guard.Now().UTC().Truncate(time.Microsecond)
-
-			if !usableEnrollmentToken(token, now) {
-				return ErrInvalidEnrollmentToken
-			}
-
-			enrolled, err := txClient.Agent.
-				Query().
-				Where(
-					agent.TargetIDEQ(target.ID),
-					agent.RevokedAtIsNil(),
-				).
-				Exist(ctx)
-			if err != nil {
-				return ErrUnavailable
-			}
-
-			if enrolled {
-				return ErrInvalidEnrollmentToken
-			}
-
-			keyExists, err := txClient.AgentCredential.
-				Query().
-				Where(func(selector *sql.Selector) {
-					selector.Where(
-						sql.EQ(
-							selector.C(
-								agentcredential.FieldPublicKeyFingerprint,
-							),
-							keyFingerprint[:],
+		keyExists, err := txClient.AgentCredential.
+			Query().
+			Where(func(selector *sql.Selector) {
+				selector.Where(
+					sql.EQ(
+						selector.C(
+							agentcredential.FieldPublicKeyFingerprint,
 						),
-					)
-				}).
-				Exist(ctx)
-			if err != nil {
-				return ErrUnavailable
+						keyFingerprint[:],
+					),
+				)
+			}).
+			Exist(ctx)
+		if err != nil {
+			return ErrUnavailable
+		}
+
+		if keyExists {
+			return ErrInvalidCredential
+		}
+
+		identity := protocol.Identity{
+			AgentID:     uuid.New(),
+			WorkspaceID: target.WorkspaceID,
+			TargetID:    target.ID,
+		}
+
+		credentialID := uuid.New()
+
+		issued, err := s.guard.Authority.Issue(
+			request.CSR,
+			agentpki.CertificateIdentity{
+				Identity:     identity,
+				CredentialID: credentialID,
+			},
+			now,
+		)
+
+		if err != nil ||
+			issued.PublicKeyFingerprint != keyFingerprint {
+			return ErrUnavailable
+		}
+
+		err = txClient.Agent.
+			Create().
+			SetID(identity.AgentID).
+			SetTargetID(target.ID).
+			SetCreatedAt(now).
+			SetUpdatedAt(now).
+			Exec(ctx)
+		if err != nil {
+			return ErrUnavailable
+		}
+
+		err = txClient.AgentCredential.
+			Create().
+			SetID(credentialID).
+			SetAgentID(identity.AgentID).
+			SetCertificateDer(issued.CertificateDER).
+			SetFingerprint(issued.Fingerprint[:]).
+			SetPublicKeyFingerprint(
+				issued.PublicKeyFingerprint[:],
+			).
+			SetIssuerFingerprint(
+				issued.IssuerFingerprint[:],
+			).
+			SetState(model.CredentialStateActive).
+			SetNotBefore(issued.NotBefore).
+			SetExpiresAt(issued.ExpiresAt).
+			SetCreatedAt(now).
+			SetActivatedAt(now).
+			Exec(ctx)
+		if err != nil {
+			return ErrUnavailable
+		}
+
+		err = txClient.AgentEnrollmentToken.
+			UpdateOneID(token.ID).
+			SetConsumedAt(now).
+			Exec(ctx)
+		if err != nil {
+			return ErrUnavailable
+		}
+
+		events = []audit.Event{
+			access.SystemAuditEvent(
+				audit.ActionAgentEnrollmentTokenConsumed,
+				audit.ResourceAgentEnrollmentToken,
+				target.WorkspaceID,
+				token.ID,
+				requestID,
+			),
+			access.SystemAuditEvent(
+				audit.ActionAgentEnrolled,
+				audit.ResourceAgent,
+				target.WorkspaceID,
+				identity.AgentID,
+				requestID,
+			),
+			access.SystemAuditEvent(
+				audit.ActionAgentCredentialIssued,
+				audit.ResourceAgentCredential,
+				target.WorkspaceID,
+				credentialID,
+				requestID,
+			),
+			access.SystemAuditEvent(
+				audit.ActionAgentCredentialActivated,
+				audit.ResourceAgentCredential,
+				target.WorkspaceID,
+				credentialID,
+				requestID,
+			),
+		}
+
+		for _, event := range events {
+			if err := access.RecordAudit(
+				ctx,
+				tx.Session,
+				event,
+			); err != nil {
+				return err
 			}
+		}
 
-			if keyExists {
-				return ErrInvalidCredential
-			}
-
-			identity := protocol.Identity{
-				AgentID:     uuid.New(),
-				WorkspaceID: target.WorkspaceID,
-				TargetID:    target.ID,
-			}
-
-			credentialID := uuid.New()
-
-			issued, err := s.guard.Authority.Issue(
-				request.CSR,
-				agentpki.CertificateIdentity{
-					Identity:     identity,
-					CredentialID: credentialID,
+		result = protocol.EnrollmentResponse{
+			Version:  version,
+			Identity: identity,
+			Credential: protocol.Credential{
+				ID: credentialID,
+				CertificateChain: [][]byte{
+					issued.CertificateDER,
+					s.guard.Authority.CertificateDER(),
 				},
-				now,
-			)
+				ExpiresAt: issued.ExpiresAt,
+			},
+		}
 
-			if err != nil ||
-				issued.PublicKeyFingerprint != keyFingerprint {
-				return ErrUnavailable
-			}
+		if err := result.Validate(); err != nil {
+			return ErrUnavailable
+		}
 
-			err = txClient.Agent.
-				Create().
-				SetID(identity.AgentID).
-				SetTargetID(target.ID).
-				SetCreatedAt(now).
-				SetUpdatedAt(now).
-				Exec(ctx)
-			if err != nil {
-				return ErrUnavailable
-			}
-
-			err = txClient.AgentCredential.
-				Create().
-				SetID(credentialID).
-				SetAgentID(identity.AgentID).
-				SetCertificateDer(issued.CertificateDER).
-				SetFingerprint(issued.Fingerprint[:]).
-				SetPublicKeyFingerprint(
-					issued.PublicKeyFingerprint[:],
-				).
-				SetIssuerFingerprint(
-					issued.IssuerFingerprint[:],
-				).
-				SetState(model.CredentialStateActive).
-				SetNotBefore(issued.NotBefore).
-				SetExpiresAt(issued.ExpiresAt).
-				SetCreatedAt(now).
-				SetActivatedAt(now).
-				Exec(ctx)
-			if err != nil {
-				return ErrUnavailable
-			}
-
-			err = txClient.AgentEnrollmentToken.
-				UpdateOneID(token.ID).
-				SetConsumedAt(now).
-				Exec(ctx)
-			if err != nil {
-				return ErrUnavailable
-			}
-
-			events = []audit.Event{
-				access.SystemAuditEvent(
-					audit.ActionAgentEnrollmentTokenConsumed,
-					audit.ResourceAgentEnrollmentToken,
-					target.WorkspaceID,
-					token.ID,
-					requestID,
-				),
-				access.SystemAuditEvent(
-					audit.ActionAgentEnrolled,
-					audit.ResourceAgent,
-					target.WorkspaceID,
-					identity.AgentID,
-					requestID,
-				),
-				access.SystemAuditEvent(
-					audit.ActionAgentCredentialIssued,
-					audit.ResourceAgentCredential,
-					target.WorkspaceID,
-					credentialID,
-					requestID,
-				),
-				access.SystemAuditEvent(
-					audit.ActionAgentCredentialActivated,
-					audit.ResourceAgentCredential,
-					target.WorkspaceID,
-					credentialID,
-					requestID,
-				),
-			}
-
-			for _, event := range events {
-				if err := access.RecordAudit(
-					ctx,
-					txClient,
-					event,
-				); err != nil {
-					return err
-				}
-			}
-
-			result = protocol.EnrollmentResponse{
-				Version:  version,
-				Identity: identity,
-				Credential: protocol.Credential{
-					ID: credentialID,
-					CertificateChain: [][]byte{
-						issued.CertificateDER,
-						s.guard.Authority.CertificateDER(),
-					},
-					ExpiresAt: issued.ExpiresAt,
-				},
-			}
-
-			if err := result.Validate(); err != nil {
-				return ErrUnavailable
-			}
-
-			return nil
-		},
+		return nil
+	},
 	)
 	if err != nil {
 		return protocol.EnrollmentResponse{}, access.SanitizeError(err)

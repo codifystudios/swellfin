@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
@@ -37,120 +38,120 @@ func (s *Service) Cancel(
 
 	var result CancellationResult
 
-	err := s.store.WithSharedTx(
-		ctx,
-		func(client *ent.Client, tx *sql.Tx) error {
-			if err := requireOperator(
-				ctx,
-				client,
-				actorID,
-				workspaceID,
-				true,
-			); err != nil {
-				return err
-			}
+	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
+		client := tx.Ent
 
-			record, err := client.Operation.
-				Query().
-				Where(
-					operation.IDEQ(operationID),
-					operation.WorkspaceIDEQ(workspaceID),
-				).
-				ForUpdate().
-				Only(ctx)
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-			if err != nil {
-				return err
-			}
+		if err := requireOperator(
+			ctx,
+			tx.Session,
+			actorID,
+			workspaceID,
+			true,
+		); err != nil {
+			return err
+		}
 
-			status := Status(record.Status)
+		record, err := client.Operation.
+			Query().
+			Where(
+				operation.IDEQ(operationID),
+				operation.WorkspaceIDEQ(workspaceID),
+			).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
 
-			if status.IsTerminal() ||
-				status == StatusCancelRequested {
-				result = CancellationResult{
-					Operation: toSummary(record),
-					Changed:   false,
-				}
+		status := Status(record.Status)
 
-				return nil
-			}
-
-			switch status {
-			case StatusQueued, StatusRunning, StatusRetrying:
-			default:
-				return ErrConflict
-			}
-
-			canceler, ok := s.producer.(operationCanceler)
-			if !ok {
-				return ErrQueueUnavailable
-			}
-
-			jobState, err := canceler.CancelOperationTx(
-				ctx,
-				tx,
-				record.ID,
-				record.RiverJobID,
-			)
-			if err != nil {
-				switch {
-				case errors.Is(
-					err,
-					rivertype.ErrNotFound,
-				):
-					return ErrConflict
-
-				case errors.Is(
-					err,
-					jobs.ErrOperationJobMismatch,
-				):
-					return ErrConflict
-
-				case ctx.Err() != nil:
-					return ctx.Err()
-
-				default:
-					return ErrQueueUnavailable
-				}
-			}
-
-			now := time.Now().UTC()
-
-			update := client.Operation.
-				UpdateOne(record).
-				SetCancelRequestedAt(now)
-
-			switch jobState {
-			case rivertype.JobStateCancelled:
-				update.
-					SetStatus(model.OperationStatusCanceled).
-					SetFinishedAt(now).
-					SetErrorCode("").
-					ClearRunToken()
-
-			case rivertype.JobStateRunning:
-				update.SetStatus(
-					model.OperationStatusCancelRequested,
-				)
-
-			default:
-				return ErrConflict
-			}
-
-			updated, err := update.Save(ctx)
-			if err != nil {
-				return err
-			}
-
+		if status.IsTerminal() ||
+			status == StatusCancelRequested {
 			result = CancellationResult{
-				Operation: toSummary(updated),
-				Changed:   true,
+				Operation: toSummary(record),
+				Changed:   false,
 			}
 
 			return nil
-		},
+		}
+
+		switch status {
+		case StatusQueued, StatusRunning, StatusRetrying:
+		default:
+			return ErrConflict
+		}
+
+		canceler, ok := s.producer.(operationCanceler)
+		if !ok {
+			return ErrQueueUnavailable
+		}
+
+		jobState, err := canceler.CancelOperationTx(
+			ctx,
+			tx.SQL,
+			record.ID,
+			record.RiverJobID,
+		)
+		if err != nil {
+			switch {
+			case errors.Is(
+				err,
+				rivertype.ErrNotFound,
+			):
+				return ErrConflict
+
+			case errors.Is(
+				err,
+				jobs.ErrOperationJobMismatch,
+			):
+				return ErrConflict
+
+			case ctx.Err() != nil:
+				return ctx.Err()
+
+			default:
+				return ErrQueueUnavailable
+			}
+		}
+
+		now := time.Now().UTC()
+
+		update := client.Operation.
+			UpdateOne(record).
+			SetCancelRequestedAt(now)
+
+		switch jobState {
+		case rivertype.JobStateCancelled:
+			update.
+				SetStatus(model.OperationStatusCanceled).
+				SetFinishedAt(now).
+				SetErrorCode("").
+				ClearRunToken()
+
+		case rivertype.JobStateRunning:
+			update.SetStatus(
+				model.OperationStatusCancelRequested,
+			)
+
+		default:
+			return ErrConflict
+		}
+
+		updated, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+
+		result = CancellationResult{
+			Operation: toSummary(updated),
+			Changed:   true,
+		}
+
+		return nil
+	},
 	)
 	if err != nil {
 		return CancellationResult{}, sanitizeOperationError(err)

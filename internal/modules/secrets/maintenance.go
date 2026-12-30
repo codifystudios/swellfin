@@ -84,7 +84,7 @@ func (s *MaintenanceService) KeyUsage(
 		return nil, err
 	}
 
-	query := s.client.SecretVersion.Query()
+	query := s.store.Client.SecretVersion.Query()
 
 	if workspaceID != uuid.Nil {
 		query.Where(
@@ -142,7 +142,7 @@ func (s *MaintenanceService) CountKeyReferences(
 	}
 
 	count, err := selectedVersions(
-		s.client,
+		s.store.Client,
 		selection,
 	).Count(ctx)
 	if err != nil {
@@ -185,7 +185,7 @@ func (s *MaintenanceService) RewrapBatch(
 	ctx = ensureRequestID(ctx)
 
 	candidates, err := selectedVersions(
-		s.client,
+		s.store.Client,
 		selection,
 	).
 		Order(secretversion.ByID()).
@@ -283,7 +283,7 @@ func (s *MaintenanceService) validateWorkspace(
 	ctx context.Context,
 	workspaceID uuid.UUID,
 ) error {
-	if s == nil || s.client == nil {
+	if s == nil || s.store == nil || s.store.Client == nil {
 		return ErrInternal
 	}
 
@@ -295,7 +295,7 @@ func (s *MaintenanceService) validateWorkspace(
 		return nil
 	}
 
-	exists, err := s.client.Workspace.
+	exists, err := s.store.Client.Workspace.
 		Query().
 		Where(workspace.IDEQ(workspaceID)).
 		Exist(ctx)

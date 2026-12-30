@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 )
 
@@ -68,9 +69,12 @@ func readCancellationTestJob(
 
 	var job *rivertype.JobRow
 
-	err := f.store.WithSQLTx(
+	err := f.store.InTx(
 		f.ctx,
-		func(tx *sql.Tx) error {
+		nil,
+		func(shared database.Tx) error {
+			tx := shared.SQL
+
 			var err error
 
 			job, err = producer.GetOperationJobTx(
@@ -129,9 +133,12 @@ func TestOperationCancellationIntegration(t *testing.T) {
 
 	t.Log("rejecting mismatched operation and job identifiers")
 
-	err = f.store.WithSQLTx(
+	err = f.store.InTx(
 		f.ctx,
-		func(tx *sql.Tx) error {
+		nil,
+		func(shared database.Tx) error {
+			tx := shared.SQL
+
 			_, err := producer.CancelOperationTx(
 				f.ctx,
 				tx,

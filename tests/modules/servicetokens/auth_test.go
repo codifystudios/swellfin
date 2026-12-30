@@ -16,7 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -27,15 +27,15 @@ import (
 func newFullEnv(t *testing.T) *apitest.Env {
 	t.Helper()
 
-	return apitest.New(t, func(api huma.API, client *ent.Client, events *apitest.Events) {
-		members := workspaces.NewService(client)
+	return apitest.New(t, func(api huma.API, store *database.Store, events *apitest.Events) {
+		members := workspaces.NewService(store.Session())
 		workspaces.RegisterRoutes(api, members)
-		projects.RegisterRoutes(api, projects.NewService(client, members), events)
-		targets.RegisterRoutes(api, targets.NewService(client, members), events)
-		environments.RegisterRoutes(api, environments.NewService(client, members), events)
+		projects.RegisterRoutes(api, projects.NewService(store, members), events)
+		targets.RegisterRoutes(api, targets.NewService(store, members), events)
+		environments.RegisterRoutes(api, environments.NewService(store, members), events)
 		// Without encryption: roles are checked before it is needed.
-		secrets.RegisterRoutes(api, secrets.NewService(client, nil), events)
-		servicetokens.RegisterRoutes(api, servicetokens.NewService(client))
+		secrets.RegisterRoutes(api, secrets.NewService(store, nil), events)
+		servicetokens.RegisterRoutes(api, servicetokens.NewService(store))
 	})
 }
 
@@ -152,7 +152,7 @@ func TestExpiredToken(t *testing.T) {
 func requireNoRole(t *testing.T, env *apitest.Env, tokenID uuid.UUID) {
 	t.Helper()
 
-	_, err := workspaces.Role(t.Context(), env.Client, principal.Service(tokenID), env.WorkspaceID, workspaces.NoLock)
+	_, err := workspaces.Role(t.Context(), env.Store.Session(), principal.Service(tokenID), env.WorkspaceID, workspaces.NoLock)
 	if err != workspaces.ErrAccessDenied {
 		t.Fatalf("role lookup: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestServiceAudit(t *testing.T) {
 
 func TestOwnerTokenFromTheCommandLine(t *testing.T) {
 	env := newFullEnv(t)
-	tokens := servicetokens.NewService(env.Client)
+	tokens := servicetokens.NewService(env.Store)
 
 	workspace, err := env.Client.Workspace.Get(t.Context(), env.WorkspaceID)
 	if err != nil {
