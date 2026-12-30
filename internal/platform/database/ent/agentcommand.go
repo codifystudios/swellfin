@@ -13,6 +13,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCommand is the model entity for the AgentCommand schema.
@@ -25,9 +26,9 @@ type AgentCommand struct {
 	// RequestedBy holds the value of the "requested_by" field.
 	RequestedBy uuid.UUID `json:"requested_by,omitempty"`
 	// Kind holds the value of the "kind" field.
-	Kind agentcommand.Kind `json:"kind,omitempty"`
+	Kind model.CommandKind `json:"kind,omitempty"`
 	// State holds the value of the "state" field.
-	State agentcommand.State `json:"state,omitempty"`
+	State model.CommandState `json:"state,omitempty"`
 	// AttemptCount holds the value of the "attempt_count" field.
 	AttemptCount int `json:"attempt_count,omitempty"`
 	// MaxAttempts holds the value of the "max_attempts" field.
@@ -126,13 +127,13 @@ func (_m *AgentCommand) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
-				_m.Kind = agentcommand.Kind(value.String)
+				_m.Kind = model.CommandKind(value.String)
 			}
 		case agentcommand.FieldState:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field state", values[i])
 			} else if value.Valid {
-				_m.State = agentcommand.State(value.String)
+				_m.State = model.CommandState(value.String)
 			}
 		case agentcommand.FieldAttemptCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {

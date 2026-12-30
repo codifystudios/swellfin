@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (s *Service) Create(
@@ -119,7 +120,7 @@ func (s *Service) Create(
 				SetRequestedBy(actorID).
 				SetKind(string(input.Kind)).
 				SetIdempotencyKey(input.IdempotencyKey).
-				SetStatus(operation.StatusQueued).
+				SetStatus(model.OperationStatusQueued).
 				SetRiverJobID(jobID).
 				SetMaxAttempts(policy.maxAttempts).
 				SetTimeoutSeconds(

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
 )
@@ -33,7 +33,7 @@ func createServerTestToken(t *testing.T, databaseURL string, workspaceID uuid.UU
 	_, err = store.Client.ServiceToken.Create().
 		SetWorkspaceID(workspaceID).
 		SetName("headless test").
-		SetRole(servicetoken.RoleAdmin).
+		SetRole(model.RoleAdmin).
 		SetTokenHash(digest[:]).
 		SetCreatedBy(uuid.New()).
 		SetExpiresAt(time.Now().Add(time.Hour)).

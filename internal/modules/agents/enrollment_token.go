@@ -11,7 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -316,12 +316,12 @@ func enrollmentTokenAuditEvent(
 ) audit.Event {
 	return audit.Event{
 		WorkspaceID:  target.WorkspaceID,
-		ActorType:    auditevent.ActorTypeUser,
+		ActorType:    model.ActorTypeUser,
 		ActorID:      userID,
 		Action:       action,
 		ResourceType: audit.ResourceAgentEnrollmentToken,
 		ResourceID:   tokenID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    requestID,
 	}
 }

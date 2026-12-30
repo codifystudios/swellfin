@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCredentialUpdate is the builder for updating AgentCredential entities.
@@ -30,13 +31,13 @@ func (_u *AgentCredentialUpdate) Where(ps ...predicate.AgentCredential) *AgentCr
 }
 
 // SetState sets the "state" field.
-func (_u *AgentCredentialUpdate) SetState(v agentcredential.State) *AgentCredentialUpdate {
+func (_u *AgentCredentialUpdate) SetState(v model.CredentialState) *AgentCredentialUpdate {
 	_u.mutation.SetState(v)
 	return _u
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_u *AgentCredentialUpdate) SetNillableState(v *agentcredential.State) *AgentCredentialUpdate {
+func (_u *AgentCredentialUpdate) SetNillableState(v *model.CredentialState) *AgentCredentialUpdate {
 	if v != nil {
 		_u.SetState(*v)
 	}
@@ -176,13 +177,13 @@ type AgentCredentialUpdateOne struct {
 }
 
 // SetState sets the "state" field.
-func (_u *AgentCredentialUpdateOne) SetState(v agentcredential.State) *AgentCredentialUpdateOne {
+func (_u *AgentCredentialUpdateOne) SetState(v model.CredentialState) *AgentCredentialUpdateOne {
 	_u.mutation.SetState(v)
 	return _u
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_u *AgentCredentialUpdateOne) SetNillableState(v *agentcredential.State) *AgentCredentialUpdateOne {
+func (_u *AgentCredentialUpdateOne) SetNillableState(v *model.CredentialState) *AgentCredentialUpdateOne {
 	if v != nil {
 		_u.SetState(*v)
 	}

@@ -25,6 +25,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/tests/faultdb"
@@ -177,37 +178,37 @@ func newSecretFixture(t *testing.T) secretFixture {
 			memberships := []struct {
 				userID      uuid.UUID
 				workspaceID uuid.UUID
-				role        workspacemembership.Role
+				role        model.Role
 			}{
 				{
 					f.ownerID,
 					workspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 				{
 					f.adminID,
 					workspaceID,
-					workspacemembership.RoleAdmin,
+					model.RoleAdmin,
 				},
 				{
 					f.memberID,
 					workspaceID,
-					workspacemembership.RoleMember,
+					model.RoleMember,
 				},
 				{
 					f.viewerID,
 					workspaceID,
-					workspacemembership.RoleViewer,
+					model.RoleViewer,
 				},
 				{
 					f.outsiderID,
 					foreignWorkspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 				{
 					f.ownerID,
 					foreignWorkspaceID,
-					workspacemembership.RoleAdmin,
+					model.RoleAdmin,
 				},
 			}
 
@@ -605,10 +606,10 @@ func requireSecretAuditEvent(
 				string(audit.ResourceSecret),
 			),
 			auditevent.ActorIDEQ(actorID),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeUser),
+			auditevent.ActorTypeEQ(model.ActorTypeUser),
 			auditevent.RequestIDEQ(requestID),
 			auditevent.ActionEQ(string(action)),
-			auditevent.OutcomeEQ(auditevent.OutcomeSuccess),
+			auditevent.OutcomeEQ(model.OutcomeSuccess),
 		).
 		Count(f.ctx)
 

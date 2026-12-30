@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -276,7 +277,7 @@ func (s *Service) reconcileOperation(
 
 			update := client.Operation.
 				UpdateOne(record).
-				SetStatus(operation.Status(nextStatus)).
+				SetStatus(model.OperationStatus(nextStatus)).
 				SetErrorCode(errorCode).
 				ClearRunToken()
 

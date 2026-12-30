@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type operationEnqueuer interface {
@@ -117,8 +118,8 @@ func requireOperator(
 	}
 
 	switch membership.Role {
-	case workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin:
+	case model.RoleOwner,
+		model.RoleAdmin:
 		return nil
 
 	default:

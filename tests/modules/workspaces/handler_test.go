@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -69,7 +70,7 @@ func createMember(t *testing.T, client *ent.Client) (userID, workspaceID uuid.UU
 	_, err = client.WorkspaceMembership.Create().
 		SetUserID(userID).
 		SetWorkspaceID(workspaceID).
-		SetRole(workspacemembership.RoleOwner).
+		SetRole(model.RoleOwner).
 		Save(t.Context())
 	if err != nil {
 		t.Fatal(err)

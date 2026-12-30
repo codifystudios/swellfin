@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
@@ -1128,7 +1129,7 @@ func requireLifecycleAuditEvent(
 		t.Fatal(err)
 	}
 
-	if event.ActorType != auditevent.ActorTypeUser ||
+	if event.ActorType != model.ActorTypeUser ||
 		event.ActorID == nil ||
 		*event.ActorID != actorID ||
 		event.WorkspaceID == nil ||
@@ -1137,7 +1138,7 @@ func requireLifecycleAuditEvent(
 		*event.ResourceID != projectID ||
 		event.ResourceType != string(audit.ResourceProject) ||
 		event.Action != string(action) ||
-		event.Outcome != auditevent.OutcomeSuccess ||
+		event.Outcome != model.OutcomeSuccess ||
 		event.RequestID == nil ||
 		*event.RequestID != requestID ||
 		event.CreatedAt.IsZero() {

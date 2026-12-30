@@ -6,17 +6,17 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateSystemSecretRewrapEvent(t *testing.T) {
 	valid := Event{
 		WorkspaceID:  uuid.New(),
-		ActorType:    auditevent.ActorTypeSystem,
+		ActorType:    model.ActorTypeSystem,
 		Action:       ActionSecretKeyRewrapped,
 		ResourceType: ResourceSecretVersion,
 		ResourceID:   uuid.New(),
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 

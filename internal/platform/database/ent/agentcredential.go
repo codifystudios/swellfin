@@ -13,6 +13,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCredential is the model entity for the AgentCredential schema.
@@ -31,7 +32,7 @@ type AgentCredential struct {
 	// IssuerFingerprint holds the value of the "issuer_fingerprint" field.
 	IssuerFingerprint []byte `json:"issuer_fingerprint,omitempty"`
 	// State holds the value of the "state" field.
-	State agentcredential.State `json:"state,omitempty"`
+	State model.CredentialState `json:"state,omitempty"`
 	// NotBefore holds the value of the "not_before" field.
 	NotBefore time.Time `json:"not_before,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
@@ -136,7 +137,7 @@ func (_m *AgentCredential) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field state", values[i])
 			} else if value.Valid {
-				_m.State = agentcredential.State(value.String)
+				_m.State = model.CredentialState(value.String)
 			}
 		case agentcredential.FieldNotBefore:
 			if value, ok := values[i].(*sql.NullTime); !ok {

@@ -4,7 +4,7 @@ package principal
 import (
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // Kind tells users and services apart.
@@ -35,12 +35,12 @@ func (p Principal) Valid() bool {
 
 // ActorType is how audit events name this kind of caller. It is empty, and so
 // rejected by the audit log, for an invalid principal.
-func (p Principal) ActorType() auditevent.ActorType {
+func (p Principal) ActorType() model.ActorType {
 	switch p.Kind {
 	case KindUser:
-		return auditevent.ActorTypeUser
+		return model.ActorTypeUser
 	case KindService:
-		return auditevent.ActorTypeService
+		return model.ActorTypeService
 	default:
 		return ""
 	}

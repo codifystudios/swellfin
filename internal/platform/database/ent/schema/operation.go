@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -42,15 +44,7 @@ func (Operation) Fields() []ent.Field {
 			Sensitive(),
 
 		field.Enum("status").
-			Values(
-				"queued",
-				"running",
-				"retrying",
-				"cancel_requested",
-				"succeeded",
-				"failed",
-				"canceled",
-			).
+			GoType(model.OperationStatus("")).
 			Default("queued"),
 
 		field.Int64("river_job_id").

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AuditEvent is the model entity for the AuditEvent schema.
@@ -22,7 +23,7 @@ type AuditEvent struct {
 	// WorkspaceID holds the value of the "workspace_id" field.
 	WorkspaceID *uuid.UUID `json:"workspace_id,omitempty"`
 	// ActorType holds the value of the "actor_type" field.
-	ActorType auditevent.ActorType `json:"actor_type,omitempty"`
+	ActorType model.ActorType `json:"actor_type,omitempty"`
 	// ActorID holds the value of the "actor_id" field.
 	ActorID *uuid.UUID `json:"actor_id,omitempty"`
 	// Action holds the value of the "action" field.
@@ -32,7 +33,7 @@ type AuditEvent struct {
 	// ResourceID holds the value of the "resource_id" field.
 	ResourceID *uuid.UUID `json:"resource_id,omitempty"`
 	// Outcome holds the value of the "outcome" field.
-	Outcome auditevent.Outcome `json:"outcome,omitempty"`
+	Outcome model.Outcome `json:"outcome,omitempty"`
 	// RequestID holds the value of the "request_id" field.
 	RequestID *uuid.UUID `json:"request_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -85,7 +86,7 @@ func (_m *AuditEvent) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field actor_type", values[i])
 			} else if value.Valid {
-				_m.ActorType = auditevent.ActorType(value.String)
+				_m.ActorType = model.ActorType(value.String)
 			}
 		case auditevent.FieldActorID:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
@@ -117,7 +118,7 @@ func (_m *AuditEvent) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field outcome", values[i])
 			} else if value.Valid {
-				_m.Outcome = auditevent.Outcome(value.String)
+				_m.Outcome = model.Outcome(value.String)
 			}
 		case auditevent.FieldRequestID:
 			if value, ok := values[i].(*sql.NullScanner); !ok {

@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (e *Env) createUser(t *testing.T) uuid.UUID {
@@ -41,7 +42,7 @@ func (e *Env) createUser(t *testing.T) uuid.UUID {
 	return id
 }
 
-func (e *Env) createWorkspace(t *testing.T, members map[uuid.UUID]workspacemembership.Role) uuid.UUID {
+func (e *Env) createWorkspace(t *testing.T, members map[uuid.UUID]model.Role) uuid.UUID {
 	t.Helper()
 
 	id := uuid.New()

@@ -15,10 +15,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -244,8 +243,8 @@ func requireLifecycleAdmin(
 	}
 
 	switch role {
-	case workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin:
+	case model.RoleOwner,
+		model.RoleAdmin:
 		return nil
 
 	default:
@@ -298,7 +297,7 @@ func revokeTargetEnrollmentTokens(
 				Action:       audit.ActionAgentEnrollmentTokenRevoked,
 				ResourceType: audit.ResourceAgentEnrollmentToken,
 				ResourceID:   token.ID,
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 				RequestID:    logging.RequestID(ctx),
 			},
 		)

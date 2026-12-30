@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -142,23 +143,33 @@ func WorkspaceIDNotNil() predicate.AuditEvent {
 }
 
 // ActorTypeEQ applies the EQ predicate on the "actor_type" field.
-func ActorTypeEQ(v ActorType) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldEQ(FieldActorType, v))
+func ActorTypeEQ(v model.ActorType) predicate.AuditEvent {
+	vc := v
+	return predicate.AuditEvent(sql.FieldEQ(FieldActorType, vc))
 }
 
 // ActorTypeNEQ applies the NEQ predicate on the "actor_type" field.
-func ActorTypeNEQ(v ActorType) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldNEQ(FieldActorType, v))
+func ActorTypeNEQ(v model.ActorType) predicate.AuditEvent {
+	vc := v
+	return predicate.AuditEvent(sql.FieldNEQ(FieldActorType, vc))
 }
 
 // ActorTypeIn applies the In predicate on the "actor_type" field.
-func ActorTypeIn(vs ...ActorType) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldIn(FieldActorType, vs...))
+func ActorTypeIn(vs ...model.ActorType) predicate.AuditEvent {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AuditEvent(sql.FieldIn(FieldActorType, v...))
 }
 
 // ActorTypeNotIn applies the NotIn predicate on the "actor_type" field.
-func ActorTypeNotIn(vs ...ActorType) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldNotIn(FieldActorType, vs...))
+func ActorTypeNotIn(vs ...model.ActorType) predicate.AuditEvent {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AuditEvent(sql.FieldNotIn(FieldActorType, v...))
 }
 
 // ActorIDEQ applies the EQ predicate on the "actor_id" field.
@@ -392,23 +403,33 @@ func ResourceIDNotNil() predicate.AuditEvent {
 }
 
 // OutcomeEQ applies the EQ predicate on the "outcome" field.
-func OutcomeEQ(v Outcome) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldEQ(FieldOutcome, v))
+func OutcomeEQ(v model.Outcome) predicate.AuditEvent {
+	vc := v
+	return predicate.AuditEvent(sql.FieldEQ(FieldOutcome, vc))
 }
 
 // OutcomeNEQ applies the NEQ predicate on the "outcome" field.
-func OutcomeNEQ(v Outcome) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldNEQ(FieldOutcome, v))
+func OutcomeNEQ(v model.Outcome) predicate.AuditEvent {
+	vc := v
+	return predicate.AuditEvent(sql.FieldNEQ(FieldOutcome, vc))
 }
 
 // OutcomeIn applies the In predicate on the "outcome" field.
-func OutcomeIn(vs ...Outcome) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldIn(FieldOutcome, vs...))
+func OutcomeIn(vs ...model.Outcome) predicate.AuditEvent {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AuditEvent(sql.FieldIn(FieldOutcome, v...))
 }
 
 // OutcomeNotIn applies the NotIn predicate on the "outcome" field.
-func OutcomeNotIn(vs ...Outcome) predicate.AuditEvent {
-	return predicate.AuditEvent(sql.FieldNotIn(FieldOutcome, vs...))
+func OutcomeNotIn(vs ...model.Outcome) predicate.AuditEvent {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AuditEvent(sql.FieldNotIn(FieldOutcome, v...))
 }
 
 // RequestIDEQ applies the EQ predicate on the "request_id" field.

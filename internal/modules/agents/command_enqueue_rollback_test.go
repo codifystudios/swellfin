@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -182,7 +183,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if previous.State != agentcommand.StateExpired ||
+	if previous.State != model.CommandStateExpired ||
 		previous.FinishedAt == nil ||
 		!previous.FinishedAt.Equal(now) ||
 		previous.ErrorCode != string(protocol.CommandErrorExpired) {
@@ -238,7 +239,7 @@ func requireOriginalCommandUnchanged(
 	record := records[0]
 
 	if record.ID != original.ID ||
-		record.State != agentcommand.StateQueued ||
+		record.State != model.CommandStateQueued ||
 		record.AttemptCount != 0 ||
 		record.DeliveryID != nil ||
 		record.DeliverySessionID != nil ||

@@ -13,6 +13,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // DeploymentTarget is the model entity for the DeploymentTarget schema.
@@ -29,7 +30,7 @@ type DeploymentTarget struct {
 	// Description holds the value of the "description" field.
 	Description string `json:"description,omitempty"`
 	// Provider holds the value of the "provider" field.
-	Provider deploymenttarget.Provider `json:"provider,omitempty"`
+	Provider model.Provider `json:"provider,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -155,7 +156,7 @@ func (_m *DeploymentTarget) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field provider", values[i])
 			} else if value.Valid {
-				_m.Provider = deploymenttarget.Provider(value.String)
+				_m.Provider = model.Provider(value.String)
 			}
 		case deploymenttarget.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {

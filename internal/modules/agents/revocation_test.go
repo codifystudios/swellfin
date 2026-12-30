@@ -11,8 +11,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
@@ -45,7 +45,7 @@ func createPendingTestCredential(
 		Create().
 		SetID(credentialID).
 		SetAgentID(identity.AgentID).
-		SetState(agentcredential.StatePending).
+		SetState(model.CredentialStatePending).
 		SetCertificateDer(issued.CertificateDER).
 		SetFingerprint(issued.Fingerprint[:]).
 		SetPublicKeyFingerprint(issued.PublicKeyFingerprint[:]).
@@ -240,7 +240,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if credential.State != agentcredential.StateRevoked ||
+		if credential.State != model.CredentialStateRevoked ||
 			credential.RevokedAt == nil {
 			t.Fatal("credential was not revoked")
 		}
@@ -280,10 +280,10 @@ func TestAgentRevocationIntegration(t *testing.T) {
 	resourceIDs := make(map[uuid.UUID]bool)
 
 	for _, event := range events {
-		if event.ActorType != auditevent.ActorTypeUser ||
+		if event.ActorType != model.ActorTypeUser ||
 			event.ActorID == nil ||
 			*event.ActorID != f.adminID ||
-			event.Outcome != auditevent.OutcomeSuccess ||
+			event.Outcome != model.OutcomeSuccess ||
 			event.RequestID == nil ||
 			*event.RequestID == uuid.Nil ||
 			event.ResourceID == nil {
@@ -495,7 +495,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if active.State != agentcredential.StateActive ||
+	if active.State != model.CredentialStateActive ||
 		active.RevokedAt != nil {
 		t.Fatal("active credential revocation was not rolled back")
 	}
@@ -508,7 +508,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if pending.State != agentcredential.StatePending ||
+	if pending.State != model.CredentialStatePending ||
 		pending.RevokedAt != nil {
 		t.Fatal("pending credential revocation was not rolled back")
 	}

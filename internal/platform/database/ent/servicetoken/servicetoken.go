@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -77,25 +79,10 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// Role defines the type for the "role" enum field.
-type Role string
-
-// Role values.
-const (
-	RoleOwner  Role = "owner"
-	RoleAdmin  Role = "admin"
-	RoleMember Role = "member"
-	RoleViewer Role = "viewer"
-)
-
-func (r Role) String() string {
-	return string(r)
-}
-
 // RoleValidator is a validator for the "role" field enum values. It is called by the builders before save.
-func RoleValidator(r Role) error {
+func RoleValidator(r model.Role) error {
 	switch r {
-	case RoleOwner, RoleAdmin, RoleMember, RoleViewer:
+	case "owner", "admin", "member", "viewer":
 		return nil
 	default:
 		return fmt.Errorf("servicetoken: invalid enum value for role field: %q", r)

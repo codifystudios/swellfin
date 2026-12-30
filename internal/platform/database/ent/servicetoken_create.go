@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ServiceTokenCreate is the builder for creating a ServiceToken entity.
@@ -36,7 +37,7 @@ func (_c *ServiceTokenCreate) SetName(v string) *ServiceTokenCreate {
 }
 
 // SetRole sets the "role" field.
-func (_c *ServiceTokenCreate) SetRole(v servicetoken.Role) *ServiceTokenCreate {
+func (_c *ServiceTokenCreate) SetRole(v model.Role) *ServiceTokenCreate {
 	_c.mutation.SetRole(v)
 	return _c
 }

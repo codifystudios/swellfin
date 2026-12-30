@@ -10,6 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type testCommandPollResult struct {
@@ -114,7 +115,7 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 			agentcommand.AgentIDEQ(
 				enrollment.Identity.AgentID,
 			),
-			agentcommand.StateEQ(agentcommand.StateLeased),
+			agentcommand.StateEQ(model.CommandStateLeased),
 		).
 		Count(f.ctx)
 	if err != nil {

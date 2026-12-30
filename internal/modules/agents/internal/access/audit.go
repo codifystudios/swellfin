@@ -8,8 +8,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func AuditRequestID(ctx context.Context) uuid.UUID {
@@ -25,7 +25,7 @@ func RecordAudit(
 	txClient *ent.Client,
 	event audit.Event,
 ) error {
-	event.Outcome = auditevent.OutcomeSuccess
+	event.Outcome = model.OutcomeSuccess
 
 	if err := audit.NewService(txClient).
 		Record(ctx, event); err != nil {
@@ -65,10 +65,10 @@ func UserAuditEvent(
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
 		WorkspaceID:  workspaceID,
-		ActorType:    auditevent.ActorTypeUser,
+		ActorType:    model.ActorTypeUser,
 		ActorID:      userID,
 		RequestID:    requestID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 	}
 }
 
@@ -81,11 +81,11 @@ func SystemAuditEvent(
 ) audit.Event {
 	return audit.Event{
 		WorkspaceID:  workspaceID,
-		ActorType:    auditevent.ActorTypeSystem,
+		ActorType:    model.ActorTypeSystem,
 		Action:       action,
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    requestID,
 	}
 }

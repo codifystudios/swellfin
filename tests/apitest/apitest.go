@@ -19,8 +19,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/tests/faultdb"
@@ -86,14 +86,14 @@ func New(t *testing.T, register Register) *Env {
 	env.ViewerID = env.createUser(t)
 	env.OutsiderID = env.createUser(t)
 
-	env.WorkspaceID = env.createWorkspace(t, map[uuid.UUID]workspacemembership.Role{
-		env.OwnerID:  workspacemembership.RoleOwner,
-		env.AdminID:  workspacemembership.RoleAdmin,
-		env.MemberID: workspacemembership.RoleMember,
-		env.ViewerID: workspacemembership.RoleViewer,
+	env.WorkspaceID = env.createWorkspace(t, map[uuid.UUID]model.Role{
+		env.OwnerID:  model.RoleOwner,
+		env.AdminID:  model.RoleAdmin,
+		env.MemberID: model.RoleMember,
+		env.ViewerID: model.RoleViewer,
 	})
-	env.ForeignWorkspaceID = env.createWorkspace(t, map[uuid.UUID]workspacemembership.Role{
-		env.OutsiderID: workspacemembership.RoleOwner,
+	env.ForeignWorkspaceID = env.createWorkspace(t, map[uuid.UUID]model.Role{
+		env.OutsiderID: model.RoleOwner,
 	})
 
 	// The session token of a request is the ID of the user. Service tokens

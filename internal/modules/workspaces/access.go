@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -36,13 +37,13 @@ func Role(
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	lock Lock,
-) (workspacemembership.Role, error) {
+) (model.Role, error) {
 	if !caller.Valid() || workspaceID == uuid.Nil {
 		return "", ErrAccessDenied
 	}
 
 	var (
-		role workspacemembership.Role
+		role model.Role
 		err  error
 	)
 
@@ -69,7 +70,7 @@ func userRole(
 	userID uuid.UUID,
 	workspaceID uuid.UUID,
 	lock Lock,
-) (workspacemembership.Role, error) {
+) (model.Role, error) {
 	query := client.WorkspaceMembership.
 		Query().
 		Where(
@@ -98,7 +99,7 @@ func serviceRole(
 	tokenID uuid.UUID,
 	workspaceID uuid.UUID,
 	lock Lock,
-) (workspacemembership.Role, error) {
+) (model.Role, error) {
 	query := client.ServiceToken.
 		Query().
 		Where(
@@ -121,7 +122,7 @@ func serviceRole(
 	}
 
 	// Owner tokens come from the command line only.
-	return workspacemembership.Role(token.Role), nil
+	return token.Role, nil
 }
 
 // RequireRole allows the caller only with one of the given roles.
@@ -129,7 +130,7 @@ func (s *Service) RequireRole(
 	ctx context.Context,
 	caller principal.Principal,
 	workspaceID uuid.UUID,
-	allowedRoles ...workspacemembership.Role,
+	allowedRoles ...model.Role,
 ) error {
 	role, err := Role(ctx, s.client, caller, workspaceID, NoLock)
 	if err != nil {

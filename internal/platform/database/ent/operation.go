@@ -13,6 +13,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // Operation is the model entity for the Operation schema.
@@ -29,7 +30,7 @@ type Operation struct {
 	// IdempotencyKey holds the value of the "idempotency_key" field.
 	IdempotencyKey string `json:"-"`
 	// Status holds the value of the "status" field.
-	Status operation.Status `json:"status,omitempty"`
+	Status model.OperationStatus `json:"status,omitempty"`
 	// RiverJobID holds the value of the "river_job_id" field.
 	RiverJobID int64 `json:"river_job_id,omitempty"`
 	// AttemptCount holds the value of the "attempt_count" field.
@@ -143,7 +144,7 @@ func (_m *Operation) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
-				_m.Status = operation.Status(value.String)
+				_m.Status = model.OperationStatus(value.String)
 			}
 		case operation.FieldRiverJobID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {

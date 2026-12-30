@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -25,7 +27,7 @@ func (AuditEvent) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("actor_type").
-			Values("user", "system", "service").
+			GoType(model.ActorType("")).
 			Immutable(),
 
 		field.UUID("actor_id", uuid.UUID{}).
@@ -49,7 +51,7 @@ func (AuditEvent) Fields() []ent.Field {
 			Immutable(),
 
 		field.Enum("outcome").
-			Values("success", "denied", "failure").
+			GoType(model.Outcome("")).
 			Immutable(),
 
 		field.UUID("request_id", uuid.UUID{}).

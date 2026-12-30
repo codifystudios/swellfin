@@ -8,7 +8,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -31,10 +31,10 @@ func (s *Service) Update(
 		caller,
 		workspaceID,
 		projectID,
-		[]workspacemembership.Role{
-			workspacemembership.RoleOwner,
-			workspacemembership.RoleAdmin,
-			workspacemembership.RoleMember,
+		[]model.Role{
+			model.RoleOwner,
+			model.RoleAdmin,
+			model.RoleMember,
 		},
 		func(txClient *ent.Client) error {
 			record, err := findEnvironmentForMutation(

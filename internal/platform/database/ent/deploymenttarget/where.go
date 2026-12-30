@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -308,23 +309,33 @@ func DescriptionContainsFold(v string) predicate.DeploymentTarget {
 }
 
 // ProviderEQ applies the EQ predicate on the "provider" field.
-func ProviderEQ(v Provider) predicate.DeploymentTarget {
-	return predicate.DeploymentTarget(sql.FieldEQ(FieldProvider, v))
+func ProviderEQ(v model.Provider) predicate.DeploymentTarget {
+	vc := v
+	return predicate.DeploymentTarget(sql.FieldEQ(FieldProvider, vc))
 }
 
 // ProviderNEQ applies the NEQ predicate on the "provider" field.
-func ProviderNEQ(v Provider) predicate.DeploymentTarget {
-	return predicate.DeploymentTarget(sql.FieldNEQ(FieldProvider, v))
+func ProviderNEQ(v model.Provider) predicate.DeploymentTarget {
+	vc := v
+	return predicate.DeploymentTarget(sql.FieldNEQ(FieldProvider, vc))
 }
 
 // ProviderIn applies the In predicate on the "provider" field.
-func ProviderIn(vs ...Provider) predicate.DeploymentTarget {
-	return predicate.DeploymentTarget(sql.FieldIn(FieldProvider, vs...))
+func ProviderIn(vs ...model.Provider) predicate.DeploymentTarget {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.DeploymentTarget(sql.FieldIn(FieldProvider, v...))
 }
 
 // ProviderNotIn applies the NotIn predicate on the "provider" field.
-func ProviderNotIn(vs ...Provider) predicate.DeploymentTarget {
-	return predicate.DeploymentTarget(sql.FieldNotIn(FieldProvider, vs...))
+func ProviderNotIn(vs ...model.Provider) predicate.DeploymentTarget {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.DeploymentTarget(sql.FieldNotIn(FieldProvider, v...))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

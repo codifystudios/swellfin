@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -121,31 +123,12 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// Status defines the type for the "status" enum field.
-type Status string
-
-// StatusQueued is the default value of the Status enum.
-const DefaultStatus = StatusQueued
-
-// Status values.
-const (
-	StatusQueued          Status = "queued"
-	StatusRunning         Status = "running"
-	StatusRetrying        Status = "retrying"
-	StatusCancelRequested Status = "cancel_requested"
-	StatusSucceeded       Status = "succeeded"
-	StatusFailed          Status = "failed"
-	StatusCanceled        Status = "canceled"
-)
-
-func (s Status) String() string {
-	return string(s)
-}
+const DefaultStatus model.OperationStatus = "queued"
 
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
-func StatusValidator(s Status) error {
+func StatusValidator(s model.OperationStatus) error {
 	switch s {
-	case StatusQueued, StatusRunning, StatusRetrying, StatusCancelRequested, StatusSucceeded, StatusFailed, StatusCanceled:
+	case "queued", "running", "retrying", "cancel_requested", "succeeded", "failed", "canceled":
 		return nil
 	default:
 		return fmt.Errorf("operation: invalid enum value for status field: %q", s)

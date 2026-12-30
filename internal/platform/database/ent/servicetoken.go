@@ -13,6 +13,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ServiceToken is the model entity for the ServiceToken schema.
@@ -25,7 +26,7 @@ type ServiceToken struct {
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Role holds the value of the "role" field.
-	Role servicetoken.Role `json:"role,omitempty"`
+	Role model.Role `json:"role,omitempty"`
 	// TokenHash holds the value of the "token_hash" field.
 	TokenHash []byte `json:"-"`
 	// CreatedBy holds the value of the "created_by" field.
@@ -114,7 +115,7 @@ func (_m *ServiceToken) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field role", values[i])
 			} else if value.Valid {
-				_m.Role = servicetoken.Role(value.String)
+				_m.Role = model.Role(value.String)
 			}
 		case servicetoken.FieldTokenHash:
 			if value, ok := values[i].(*[]byte); !ok {

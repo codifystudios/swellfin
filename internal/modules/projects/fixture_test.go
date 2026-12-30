@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 type projectFixture struct {
@@ -103,32 +104,32 @@ func newProjectFixture(
 			memberships := []struct {
 				userID      uuid.UUID
 				workspaceID uuid.UUID
-				role        workspacemembership.Role
+				role        model.Role
 			}{
 				{
 					fixture.ownerID,
 					fixture.workspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 				{
 					fixture.adminID,
 					fixture.workspaceID,
-					workspacemembership.RoleAdmin,
+					model.RoleAdmin,
 				},
 				{
 					fixture.memberID,
 					fixture.workspaceID,
-					workspacemembership.RoleMember,
+					model.RoleMember,
 				},
 				{
 					fixture.viewerID,
 					fixture.workspaceID,
-					workspacemembership.RoleViewer,
+					model.RoleViewer,
 				},
 				{
 					fixture.outsiderID,
 					fixture.otherWorkspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 			}
 

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -178,43 +179,63 @@ func RequestedByLTE(v uuid.UUID) predicate.AgentCommand {
 }
 
 // KindEQ applies the EQ predicate on the "kind" field.
-func KindEQ(v Kind) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldEQ(FieldKind, v))
+func KindEQ(v model.CommandKind) predicate.AgentCommand {
+	vc := v
+	return predicate.AgentCommand(sql.FieldEQ(FieldKind, vc))
 }
 
 // KindNEQ applies the NEQ predicate on the "kind" field.
-func KindNEQ(v Kind) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldNEQ(FieldKind, v))
+func KindNEQ(v model.CommandKind) predicate.AgentCommand {
+	vc := v
+	return predicate.AgentCommand(sql.FieldNEQ(FieldKind, vc))
 }
 
 // KindIn applies the In predicate on the "kind" field.
-func KindIn(vs ...Kind) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldIn(FieldKind, vs...))
+func KindIn(vs ...model.CommandKind) predicate.AgentCommand {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCommand(sql.FieldIn(FieldKind, v...))
 }
 
 // KindNotIn applies the NotIn predicate on the "kind" field.
-func KindNotIn(vs ...Kind) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldNotIn(FieldKind, vs...))
+func KindNotIn(vs ...model.CommandKind) predicate.AgentCommand {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCommand(sql.FieldNotIn(FieldKind, v...))
 }
 
 // StateEQ applies the EQ predicate on the "state" field.
-func StateEQ(v State) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldEQ(FieldState, v))
+func StateEQ(v model.CommandState) predicate.AgentCommand {
+	vc := v
+	return predicate.AgentCommand(sql.FieldEQ(FieldState, vc))
 }
 
 // StateNEQ applies the NEQ predicate on the "state" field.
-func StateNEQ(v State) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldNEQ(FieldState, v))
+func StateNEQ(v model.CommandState) predicate.AgentCommand {
+	vc := v
+	return predicate.AgentCommand(sql.FieldNEQ(FieldState, vc))
 }
 
 // StateIn applies the In predicate on the "state" field.
-func StateIn(vs ...State) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldIn(FieldState, vs...))
+func StateIn(vs ...model.CommandState) predicate.AgentCommand {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCommand(sql.FieldIn(FieldState, v...))
 }
 
 // StateNotIn applies the NotIn predicate on the "state" field.
-func StateNotIn(vs ...State) predicate.AgentCommand {
-	return predicate.AgentCommand(sql.FieldNotIn(FieldState, vs...))
+func StateNotIn(vs ...model.CommandState) predicate.AgentCommand {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.AgentCommand(sql.FieldNotIn(FieldState, v...))
 }
 
 // AttemptCountEQ applies the EQ predicate on the "attempt_count" field.

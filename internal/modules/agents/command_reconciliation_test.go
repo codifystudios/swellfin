@@ -10,7 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -97,11 +97,11 @@ func TestAgentCommandReconciliationOfflineAgents(t *testing.T) {
 		}
 	}
 
-	for id, state := range map[uuid.UUID]agentcommand.State{
-		exhausted.ID: agentcommand.StateFailed,
-		expiring.ID:  agentcommand.StateExpired,
-		fresh.ID:     agentcommand.StateQueued,
-		foreign.ID:   agentcommand.StateExpired,
+	for id, state := range map[uuid.UUID]model.CommandState{
+		exhausted.ID: model.CommandStateFailed,
+		expiring.ID:  model.CommandStateExpired,
+		fresh.ID:     model.CommandStateQueued,
+		foreign.ID:   model.CommandStateExpired,
 	} {
 		if actual := f.record(t, id).State; actual != state {
 			t.Errorf("expected %s, got %s", state, actual)
@@ -128,7 +128,7 @@ func TestAgentCommandReconciliationKeepsRetryableLease(t *testing.T) {
 	}
 
 	if result.Changed != 0 ||
-		f.record(t, leased.ID).State != agentcommand.StateLeased {
+		f.record(t, leased.ID).State != model.CommandStateLeased {
 		t.Fatalf("retryable lease was finished: %+v", result)
 	}
 }
@@ -168,7 +168,7 @@ func TestAgentCommandReconciliationConcurrent(t *testing.T) {
 		}
 	}
 
-	if state := f.record(t, command.ID).State; state != agentcommand.StateExpired {
+	if state := f.record(t, command.ID).State; state != model.CommandStateExpired {
 		t.Fatalf("expected expired command, got %s", state)
 	}
 
@@ -207,11 +207,11 @@ func TestAgentCommandReconciliationFailureIsIsolated(t *testing.T) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 
-	if state := f.record(t, failing.ID).State; state != agentcommand.StateQueued {
+	if state := f.record(t, failing.ID).State; state != model.CommandStateQueued {
 		t.Fatalf("failed reconciliation changed the command to %s", state)
 	}
 
-	if state := f.record(t, healthy.ID).State; state != agentcommand.StateExpired {
+	if state := f.record(t, healthy.ID).State; state != model.CommandStateExpired {
 		t.Fatalf("other agent was not reconciled: %s", state)
 	}
 }

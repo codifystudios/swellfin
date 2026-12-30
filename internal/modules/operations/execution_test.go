@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func createExecutionTestOperation(
@@ -115,7 +115,7 @@ func TestOperationExecutionSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if result.Status != operation.StatusSucceeded ||
+	if result.Status != model.OperationStatusSucceeded ||
 		result.AttemptCount != 1 ||
 		result.StartedAt == nil ||
 		result.FinishedAt == nil ||
@@ -403,7 +403,7 @@ func TestOperationExecutionCancellation(t *testing.T) {
 
 	_, err = f.store.Client.Operation.
 		UpdateOneID(record.ID).
-		SetStatus(operation.StatusCancelRequested).
+		SetStatus(model.OperationStatusCancelRequested).
 		SetCancelRequestedAt(time.Now().UTC()).
 		Save(f.ctx)
 	if err != nil {
@@ -433,7 +433,7 @@ func TestOperationExecutionCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if result.Status != operation.StatusCanceled ||
+	if result.Status != model.OperationStatusCanceled ||
 		result.FinishedAt == nil ||
 		result.CancelRequestedAt == nil ||
 		result.RunToken != nil {

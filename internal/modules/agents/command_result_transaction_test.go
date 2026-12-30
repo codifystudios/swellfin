@@ -7,7 +7,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -84,10 +84,10 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 			}
 
 			switch f.record(t, delivery.ID).State {
-			case agentcommand.StateSucceeded:
+			case model.CommandStateSucceeded:
 				f.requireResultAudits(t, 1, 0)
 
-			case agentcommand.StateFailed:
+			case model.CommandStateFailed:
 				f.requireResultAudits(t, 0, 1)
 
 			default:
@@ -117,7 +117,7 @@ func TestAgentCommandResultAuditRollback(t *testing.T) {
 
 	record := f.record(t, delivery.ID)
 
-	if record.State != agentcommand.StateLeased ||
+	if record.State != model.CommandStateLeased ||
 		record.FinishedAt != nil ||
 		record.ErrorCode != "" {
 		t.Fatalf("command changed despite rollback: %+v", record)

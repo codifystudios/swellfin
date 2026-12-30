@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -62,7 +63,7 @@ func (s *Service) RotateCredential(
 				Where(
 					agentcredential.AgentIDEQ(auth.Agent.ID),
 					agentcredential.StateEQ(
-						agentcredential.StatePending,
+						model.CredentialStatePending,
 					),
 				).
 				ForUpdate().
@@ -117,7 +118,7 @@ func (s *Service) RotateCredential(
 			if pending != nil {
 				err := client.AgentCredential.
 					UpdateOneID(pending.ID).
-					SetState(agentcredential.StateRevoked).
+					SetState(model.CredentialStateRevoked).
 					SetRevokedAt(auth.Now).
 					Exec(ctx)
 				if err != nil {
@@ -167,7 +168,7 @@ func (s *Service) RotateCredential(
 				Create().
 				SetID(credentialID).
 				SetAgentID(auth.Agent.ID).
-				SetState(agentcredential.StatePending).
+				SetState(model.CredentialStatePending).
 				SetCertificateDer(issued.CertificateDER).
 				SetFingerprint(issued.Fingerprint[:]).
 				SetPublicKeyFingerprint(

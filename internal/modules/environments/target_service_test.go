@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -120,10 +121,10 @@ func requireTargetAuditEvent(
 			auditevent.ResourceTypeEQ(string(audit.ResourceTarget)),
 			auditevent.WorkspaceIDEQ(workspaceID),
 			auditevent.ActorIDEQ(actorID),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeUser),
+			auditevent.ActorTypeEQ(model.ActorTypeUser),
 			auditevent.ActionEQ(string(action)),
 			auditevent.RequestIDEQ(requestID),
-			auditevent.OutcomeEQ(auditevent.OutcomeSuccess),
+			auditevent.OutcomeEQ(model.OutcomeSuccess),
 		).
 		Count(ctx)
 	if err != nil {

@@ -12,9 +12,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
@@ -33,7 +33,7 @@ func issue(
 	input CreateInput,
 ) (Created, error) {
 	name := strings.TrimSpace(input.Name)
-	role := servicetoken.Role(input.Role)
+	role := model.Role(input.Role)
 
 	days := defaultLifetimeDays
 	if input.ExpiresInDays != nil {
@@ -41,8 +41,8 @@ func issue(
 	}
 
 	if name == "" || utf8.RuneCountInString(name) > maxNameRunes ||
-		servicetoken.RoleValidator(role) != nil ||
-		(role == servicetoken.RoleOwner && caller.Valid()) ||
+		!role.Valid() ||
+		(role == model.RoleOwner && caller.Valid()) ||
 		days < 1 || days > maxLifetimeDays {
 		return Created{}, ErrInvalidInput
 	}
@@ -155,7 +155,7 @@ func recordAudit(
 ) error {
 	actorType := caller.ActorType()
 	if !caller.Valid() {
-		actorType = auditevent.ActorTypeSystem
+		actorType = model.ActorTypeSystem
 	}
 
 	err := audit.NewService(client).Record(ctx, audit.Event{
@@ -165,7 +165,7 @@ func recordAudit(
 		Action:       action,
 		ResourceType: audit.ResourceServiceToken,
 		ResourceID:   tokenID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    logging.RequestID(ctx),
 	})
 	if err != nil {

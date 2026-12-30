@@ -12,7 +12,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
@@ -87,7 +87,7 @@ func TestWorkspaceService(t *testing.T) {
 	createMembership := func(
 		userID uuid.UUID,
 		workspaceID uuid.UUID,
-		role workspacemembership.Role,
+		role model.Role,
 	) {
 		t.Helper()
 
@@ -112,19 +112,19 @@ func TestWorkspaceService(t *testing.T) {
 	createMembership(
 		alice.ID,
 		beta.ID,
-		workspacemembership.RoleMember,
+		model.RoleMember,
 	)
 
 	createMembership(
 		alice.ID,
 		alpha.ID,
-		workspacemembership.RoleOwner,
+		model.RoleOwner,
 	)
 
 	createMembership(
 		bob.ID,
 		private.ID,
-		workspacemembership.RoleOwner,
+		model.RoleOwner,
 	)
 
 	t.Run("returns only assigned workspaces", func(t *testing.T) {
@@ -230,8 +230,8 @@ func TestWorkspaceService(t *testing.T) {
 					ctx,
 					principal.User(test.userID),
 					test.workspaceID,
-					workspacemembership.RoleOwner,
-					workspacemembership.RoleAdmin,
+					model.RoleOwner,
+					model.RoleAdmin,
 				)
 
 				if test.allowed {

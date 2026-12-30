@@ -11,17 +11,18 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func validProjectEvent() Event {
 	return Event{
 		WorkspaceID:  uuid.New(),
-		ActorType:    auditevent.ActorTypeUser,
+		ActorType:    model.ActorTypeUser,
 		ActorID:      uuid.New(),
 		Action:       ActionProjectCreated,
 		ResourceType: ResourceProject,
 		ResourceID:   uuid.New(),
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 }
@@ -65,7 +66,7 @@ func TestValidateEvent(t *testing.T) {
 		{
 			name: "invalid actor type",
 			mutate: func(event *Event) {
-				event.ActorType = auditevent.ActorTypeSystem
+				event.ActorType = model.ActorTypeSystem
 			},
 		},
 		{
@@ -77,7 +78,7 @@ func TestValidateEvent(t *testing.T) {
 		{
 			name: "invalid outcome",
 			mutate: func(event *Event) {
-				event.Outcome = auditevent.OutcomeFailure
+				event.Outcome = model.OutcomeFailure
 			},
 		},
 	}

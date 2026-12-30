@@ -11,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func (s *Service) Hello(
@@ -48,7 +49,7 @@ func (s *Service) Hello(
 			}
 
 			if auth.Credential.State ==
-				agentcredential.StatePending {
+				model.CredentialStatePending {
 				activationEvents, err := activatePendingCredential(
 					ctx,
 					client,
@@ -161,7 +162,7 @@ func activatePendingCredential(
 	auth access.Authenticated,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
-	if auth.Credential.State != agentcredential.StatePending {
+	if auth.Credential.State != model.CredentialStatePending {
 		return nil, ErrInvalidCredential
 	}
 
@@ -169,7 +170,7 @@ func activatePendingCredential(
 		Query().
 		Where(
 			agentcredential.AgentIDEQ(auth.Agent.ID),
-			agentcredential.StateEQ(agentcredential.StateActive),
+			agentcredential.StateEQ(model.CredentialStateActive),
 		).
 		ForUpdate().
 		Only(ctx)
@@ -179,7 +180,7 @@ func activatePendingCredential(
 
 	err = client.AgentCredential.
 		UpdateOneID(active.ID).
-		SetState(agentcredential.StateRevoked).
+		SetState(model.CredentialStateRevoked).
 		SetRevokedAt(auth.Now).
 		Exec(ctx)
 	if err != nil {
@@ -188,7 +189,7 @@ func activatePendingCredential(
 
 	err = client.AgentCredential.
 		UpdateOneID(auth.Credential.ID).
-		SetState(agentcredential.StateActive).
+		SetState(model.CredentialStateActive).
 		SetActivatedAt(auth.Now).
 		Exec(ctx)
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestAgentCommandEnqueueConcurrent(t *testing.T) {
@@ -196,7 +197,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if expired.State != agentcommand.StateExpired ||
+	if expired.State != model.CommandStateExpired ||
 		expired.FinishedAt == nil ||
 		expired.ErrorCode != string(protocol.CommandErrorExpired) {
 		t.Fatalf("unexpected expired command: %+v", expired)
@@ -269,8 +270,8 @@ func requireOpenCommandCount(
 		Where(
 			agentcommand.AgentIDEQ(agentID),
 			agentcommand.StateIn(
-				agentcommand.StateQueued,
-				agentcommand.StateLeased,
+				model.CommandStateQueued,
+				model.CommandStateLeased,
 			),
 		).
 		Count(f.ctx)

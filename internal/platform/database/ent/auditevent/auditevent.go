@@ -8,6 +8,8 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 const (
@@ -72,48 +74,20 @@ var (
 	DefaultID func() uuid.UUID
 )
 
-// ActorType defines the type for the "actor_type" enum field.
-type ActorType string
-
-// ActorType values.
-const (
-	ActorTypeUser    ActorType = "user"
-	ActorTypeSystem  ActorType = "system"
-	ActorTypeService ActorType = "service"
-)
-
-func (at ActorType) String() string {
-	return string(at)
-}
-
 // ActorTypeValidator is a validator for the "actor_type" field enum values. It is called by the builders before save.
-func ActorTypeValidator(at ActorType) error {
+func ActorTypeValidator(at model.ActorType) error {
 	switch at {
-	case ActorTypeUser, ActorTypeSystem, ActorTypeService:
+	case "user", "system", "service":
 		return nil
 	default:
 		return fmt.Errorf("auditevent: invalid enum value for actor_type field: %q", at)
 	}
 }
 
-// Outcome defines the type for the "outcome" enum field.
-type Outcome string
-
-// Outcome values.
-const (
-	OutcomeSuccess Outcome = "success"
-	OutcomeDenied  Outcome = "denied"
-	OutcomeFailure Outcome = "failure"
-)
-
-func (o Outcome) String() string {
-	return string(o)
-}
-
 // OutcomeValidator is a validator for the "outcome" field enum values. It is called by the builders before save.
-func OutcomeValidator(o Outcome) error {
+func OutcomeValidator(o model.Outcome) error {
 	switch o {
-	case OutcomeSuccess, OutcomeDenied, OutcomeFailure:
+	case "success", "denied", "failure":
 		return nil
 	default:
 		return fmt.Errorf("auditevent: invalid enum value for outcome field: %q", o)

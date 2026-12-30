@@ -12,9 +12,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -137,7 +136,7 @@ func (s *Service) Create(
 				SetName(validated.Name).
 				SetSlug(validated.Slug).
 				SetDescription(validated.Description).
-				SetProvider(deploymenttarget.Provider(validated.Provider)).
+				SetProvider(model.Provider(validated.Provider)).
 				Save(ctx)
 			if database.IsConstraintError(err) {
 				return fmt.Errorf("%w: database constraint violated", ErrConflict)
@@ -184,10 +183,10 @@ func (s *Service) authorizeRead(
 		ctx,
 		caller,
 		workspaceID,
-		workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin,
-		workspacemembership.RoleMember,
-		workspacemembership.RoleViewer,
+		model.RoleOwner,
+		model.RoleAdmin,
+		model.RoleMember,
+		model.RoleViewer,
 	)
 }
 
@@ -209,8 +208,8 @@ func (s *Service) withMutation(
 				ctx,
 				caller,
 				workspaceID,
-				workspacemembership.RoleOwner,
-				workspacemembership.RoleAdmin,
+				model.RoleOwner,
+				model.RoleAdmin,
 			); err != nil {
 				return err
 			}
@@ -266,7 +265,7 @@ func recordAudit(
 		Action:       action,
 		ResourceType: audit.ResourceTarget,
 		ResourceID:   targetID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 	})
 	if err != nil {
 		return fmt.Errorf("audit deployment target mutation: %w", err)

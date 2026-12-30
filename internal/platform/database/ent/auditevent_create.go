@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AuditEventCreate is the builder for creating a AuditEvent entity.
@@ -37,7 +38,7 @@ func (_c *AuditEventCreate) SetNillableWorkspaceID(v *uuid.UUID) *AuditEventCrea
 }
 
 // SetActorType sets the "actor_type" field.
-func (_c *AuditEventCreate) SetActorType(v auditevent.ActorType) *AuditEventCreate {
+func (_c *AuditEventCreate) SetActorType(v model.ActorType) *AuditEventCreate {
 	_c.mutation.SetActorType(v)
 	return _c
 }
@@ -83,7 +84,7 @@ func (_c *AuditEventCreate) SetNillableResourceID(v *uuid.UUID) *AuditEventCreat
 }
 
 // SetOutcome sets the "outcome" field.
-func (_c *AuditEventCreate) SetOutcome(v auditevent.Outcome) *AuditEventCreate {
+func (_c *AuditEventCreate) SetOutcome(v model.Outcome) *AuditEventCreate {
 	_c.mutation.SetOutcome(v)
 	return _c
 }

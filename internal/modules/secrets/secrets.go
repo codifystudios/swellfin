@@ -15,7 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -365,10 +365,10 @@ func authorizeMembership(
 	}
 
 	switch role {
-	case workspacemembership.RoleOwner:
+	case model.RoleOwner:
 		return nil
 
-	case workspacemembership.RoleAdmin:
+	case model.RoleAdmin:
 		if mode == ownerWriteAccess {
 			return workspaces.ErrAccessDenied
 		}

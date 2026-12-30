@@ -6,33 +6,33 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestAgentCommandAuditValidation(t *testing.T) {
 	tests := []struct {
 		action    Action
-		actorType auditevent.ActorType
+		actorType model.ActorType
 	}{
 		{
 			ActionAgentCommandQueued,
-			auditevent.ActorTypeUser,
+			model.ActorTypeUser,
 		},
 		{
 			ActionAgentCommandSucceeded,
-			auditevent.ActorTypeSystem,
+			model.ActorTypeSystem,
 		},
 		{
 			ActionAgentCommandFailed,
-			auditevent.ActorTypeSystem,
+			model.ActorTypeSystem,
 		},
 		{
 			ActionAgentCommandExpired,
-			auditevent.ActorTypeSystem,
+			model.ActorTypeSystem,
 		},
 		{
 			ActionAgentCommandCanceled,
-			auditevent.ActorTypeUser,
+			model.ActorTypeUser,
 		},
 	}
 
@@ -44,11 +44,11 @@ func TestAgentCommandAuditValidation(t *testing.T) {
 				Action:       test.action,
 				ResourceType: ResourceAgentCommand,
 				ResourceID:   uuid.New(),
-				Outcome:      auditevent.OutcomeSuccess,
+				Outcome:      model.OutcomeSuccess,
 				RequestID:    uuid.New(),
 			}
 
-			if test.actorType == auditevent.ActorTypeUser {
+			if test.actorType == model.ActorTypeUser {
 				event.ActorID = uuid.New()
 			}
 
@@ -87,26 +87,26 @@ func TestAgentCommandAuditValidation(t *testing.T) {
 				{
 					name: "incorrect outcome",
 					mutate: func(event *Event) {
-						event.Outcome = auditevent.Outcome("failure")
+						event.Outcome = model.Outcome("failure")
 					},
 				},
 				{
 					name: "incorrect actor type",
 					mutate: func(event *Event) {
-						if event.ActorType == auditevent.ActorTypeUser {
-							event.ActorType = auditevent.ActorTypeSystem
+						if event.ActorType == model.ActorTypeUser {
+							event.ActorType = model.ActorTypeSystem
 							event.ActorID = uuid.Nil
 							return
 						}
 
-						event.ActorType = auditevent.ActorTypeUser
+						event.ActorType = model.ActorTypeUser
 						event.ActorID = uuid.New()
 					},
 				},
 				{
 					name: "inconsistent actor identity",
 					mutate: func(event *Event) {
-						if event.ActorType == auditevent.ActorTypeUser {
+						if event.ActorType == model.ActorTypeUser {
 							event.ActorID = uuid.Nil
 							return
 						}

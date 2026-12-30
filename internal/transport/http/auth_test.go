@@ -19,6 +19,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -313,7 +314,7 @@ func (f *authFixture) requireAuditEvent(
 		t.Fatal(err)
 	}
 
-	if record.ActorType != auditevent.ActorTypeUser ||
+	if record.ActorType != model.ActorTypeUser ||
 		record.ActorID == nil ||
 		*record.ActorID != f.account.ID ||
 		record.Action != string(action) ||
@@ -321,7 +322,7 @@ func (f *authFixture) requireAuditEvent(
 		record.ResourceID == nil ||
 		*record.ResourceID != f.account.ID ||
 		record.WorkspaceID != nil ||
-		record.Outcome != auditevent.OutcomeSuccess ||
+		record.Outcome != model.OutcomeSuccess ||
 		record.RequestID == nil ||
 		*record.RequestID != requestID ||
 		record.CreatedAt.IsZero() {

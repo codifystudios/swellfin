@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
@@ -37,10 +39,7 @@ func (DeploymentTarget) Fields() []ent.Field {
 			Default(""),
 
 		field.Enum("provider").
-			Values(
-				"docker",
-				"podman",
-			).
+			GoType(model.Provider("")).
 			Immutable(),
 
 		field.Time("created_at").

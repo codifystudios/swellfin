@@ -12,10 +12,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -186,10 +185,10 @@ func (s *Service) Create(
 		caller,
 		workspaceID,
 		projectID,
-		[]workspacemembership.Role{
-			workspacemembership.RoleOwner,
-			workspacemembership.RoleAdmin,
-			workspacemembership.RoleMember,
+		[]model.Role{
+			model.RoleOwner,
+			model.RoleAdmin,
+			model.RoleMember,
 		},
 		func(txClient *ent.Client) error {
 			validated, err := validateCreateInput(input)
@@ -268,10 +267,10 @@ func (s *Service) authorizeRead(
 		ctx,
 		caller,
 		workspaceID,
-		workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin,
-		workspacemembership.RoleMember,
-		workspacemembership.RoleViewer,
+		model.RoleOwner,
+		model.RoleAdmin,
+		model.RoleMember,
+		model.RoleViewer,
 	)
 	if err != nil {
 		return err
@@ -293,7 +292,7 @@ func (s *Service) withMutation(
 	caller principal.Principal,
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
-	roles []workspacemembership.Role,
+	roles []model.Role,
 	fn func(*ent.Client) error,
 ) error {
 	if !caller.Valid() ||
@@ -423,7 +422,7 @@ func recordAudit(
 		Action:       action,
 		ResourceType: audit.ResourceEnvironment,
 		ResourceID:   environmentID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 	})
 	if err != nil {
 		return fmt.Errorf(

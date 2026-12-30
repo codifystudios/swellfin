@@ -22,6 +22,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -597,7 +598,7 @@ func createMaintenanceCLIFixture(
 			_, err = tx.WorkspaceMembership.Create().
 				SetUserID(ownerID).
 				SetWorkspaceID(workspaceID).
-				SetRole(workspacemembership.RoleOwner).
+				SetRole(model.RoleOwner).
 				Save(ctx)
 
 			return err
@@ -702,7 +703,7 @@ func requireMaintenanceCLIAudits(
 			auditevent.ResourceTypeEQ(
 				string(audit.ResourceSecretVersion),
 			),
-			auditevent.ActorTypeEQ(auditevent.ActorTypeSystem),
+			auditevent.ActorTypeEQ(model.ActorTypeSystem),
 			auditevent.ActorIDIsNil(),
 		).
 		Count(ctx)

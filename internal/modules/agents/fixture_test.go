@@ -21,6 +21,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 	"github.com/codify-studios/swellfin/tests/faultdb"
@@ -159,37 +160,37 @@ func newAgentFixture(t *testing.T) agentFixture {
 			memberships := []struct {
 				userID      uuid.UUID
 				workspaceID uuid.UUID
-				role        workspacemembership.Role
+				role        model.Role
 			}{
 				{
 					f.ownerID,
 					f.workspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 				{
 					f.adminID,
 					f.workspaceID,
-					workspacemembership.RoleAdmin,
+					model.RoleAdmin,
 				},
 				{
 					f.memberID,
 					f.workspaceID,
-					workspacemembership.RoleMember,
+					model.RoleMember,
 				},
 				{
 					f.viewerID,
 					f.workspaceID,
-					workspacemembership.RoleViewer,
+					model.RoleViewer,
 				},
 				{
 					f.outsiderID,
 					f.foreignWorkspaceID,
-					workspacemembership.RoleOwner,
+					model.RoleOwner,
 				},
 				{
 					f.ownerID,
 					f.foreignWorkspaceID,
-					workspacemembership.RoleAdmin,
+					model.RoleAdmin,
 				},
 			}
 
@@ -208,23 +209,23 @@ func newAgentFixture(t *testing.T) agentFixture {
 			targets := []struct {
 				id          uuid.UUID
 				workspaceID uuid.UUID
-				provider    deploymenttarget.Provider
+				provider    model.Provider
 				archived    bool
 			}{
 				{
 					id:          f.targetID,
 					workspaceID: f.workspaceID,
-					provider:    deploymenttarget.ProviderDocker,
+					provider:    model.ProviderDocker,
 				},
 				{
 					id:          f.foreignTargetID,
 					workspaceID: f.foreignWorkspaceID,
-					provider:    deploymenttarget.ProviderPodman,
+					provider:    model.ProviderPodman,
 				},
 				{
 					id:          f.archivedTargetID,
 					workspaceID: f.workspaceID,
-					provider:    deploymenttarget.ProviderDocker,
+					provider:    model.ProviderDocker,
 					archived:    true,
 				},
 			}

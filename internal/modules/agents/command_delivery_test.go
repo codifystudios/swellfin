@@ -11,7 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func enqueueTestAgentCommand(
@@ -78,7 +78,7 @@ func requireLeasedTestCommand(
 		t.Fatal(err)
 	}
 
-	if record.State != agentcommand.StateLeased ||
+	if record.State != model.CommandStateLeased ||
 		record.AttemptCount != attempt ||
 		record.DeliveryID == nil ||
 		*record.DeliveryID != command.DeliveryID ||
@@ -266,7 +266,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if record.State != agentcommand.StateQueued ||
+	if record.State != model.CommandStateQueued ||
 		record.AttemptCount != 0 ||
 		record.DeliveryID != nil {
 		t.Fatal("second command was delivered concurrently")
@@ -313,7 +313,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if exhausted.State != agentcommand.StateFailed ||
+	if exhausted.State != model.CommandStateFailed ||
 		exhausted.AttemptCount != 2 ||
 		exhausted.ErrorCode != commands.CommandErrorDeliveryExhausted ||
 		exhausted.FinishedAt == nil ||
@@ -392,7 +392,7 @@ func TestAgentCommandDeliveryExpiration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if record.State != agentcommand.StateExpired ||
+	if record.State != model.CommandStateExpired ||
 		record.AttemptCount != 1 ||
 		record.FinishedAt == nil ||
 		!record.FinishedAt.Equal(now) ||
@@ -475,7 +475,7 @@ func TestAgentCommandDeliveryIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if record.State != agentcommand.StateQueued ||
+	if record.State != model.CommandStateQueued ||
 		record.AttemptCount != 0 ||
 		record.DeliveryID != nil {
 		t.Fatal("foreign command state changed")

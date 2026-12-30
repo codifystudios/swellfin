@@ -17,6 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -231,7 +232,7 @@ func (s *Service) Enroll(
 				SetIssuerFingerprint(
 					issued.IssuerFingerprint[:],
 				).
-				SetState(agentcredential.StateActive).
+				SetState(model.CredentialStateActive).
 				SetNotBefore(issued.NotBefore).
 				SetExpiresAt(issued.ExpiresAt).
 				SetCreatedAt(now).

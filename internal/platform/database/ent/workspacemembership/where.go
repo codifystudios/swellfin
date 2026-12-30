@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -118,23 +119,33 @@ func WorkspaceIDNotIn(vs ...uuid.UUID) predicate.WorkspaceMembership {
 }
 
 // RoleEQ applies the EQ predicate on the "role" field.
-func RoleEQ(v Role) predicate.WorkspaceMembership {
-	return predicate.WorkspaceMembership(sql.FieldEQ(FieldRole, v))
+func RoleEQ(v model.Role) predicate.WorkspaceMembership {
+	vc := v
+	return predicate.WorkspaceMembership(sql.FieldEQ(FieldRole, vc))
 }
 
 // RoleNEQ applies the NEQ predicate on the "role" field.
-func RoleNEQ(v Role) predicate.WorkspaceMembership {
-	return predicate.WorkspaceMembership(sql.FieldNEQ(FieldRole, v))
+func RoleNEQ(v model.Role) predicate.WorkspaceMembership {
+	vc := v
+	return predicate.WorkspaceMembership(sql.FieldNEQ(FieldRole, vc))
 }
 
 // RoleIn applies the In predicate on the "role" field.
-func RoleIn(vs ...Role) predicate.WorkspaceMembership {
-	return predicate.WorkspaceMembership(sql.FieldIn(FieldRole, vs...))
+func RoleIn(vs ...model.Role) predicate.WorkspaceMembership {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.WorkspaceMembership(sql.FieldIn(FieldRole, v...))
 }
 
 // RoleNotIn applies the NotIn predicate on the "role" field.
-func RoleNotIn(vs ...Role) predicate.WorkspaceMembership {
-	return predicate.WorkspaceMembership(sql.FieldNotIn(FieldRole, vs...))
+func RoleNotIn(vs ...model.Role) predicate.WorkspaceMembership {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.WorkspaceMembership(sql.FieldNotIn(FieldRole, v...))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

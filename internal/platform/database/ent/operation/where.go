@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // ID filters vertices based on their ID field.
@@ -333,23 +334,33 @@ func IdempotencyKeyContainsFold(v string) predicate.Operation {
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.
-func StatusEQ(v Status) predicate.Operation {
-	return predicate.Operation(sql.FieldEQ(FieldStatus, v))
+func StatusEQ(v model.OperationStatus) predicate.Operation {
+	vc := v
+	return predicate.Operation(sql.FieldEQ(FieldStatus, vc))
 }
 
 // StatusNEQ applies the NEQ predicate on the "status" field.
-func StatusNEQ(v Status) predicate.Operation {
-	return predicate.Operation(sql.FieldNEQ(FieldStatus, v))
+func StatusNEQ(v model.OperationStatus) predicate.Operation {
+	vc := v
+	return predicate.Operation(sql.FieldNEQ(FieldStatus, vc))
 }
 
 // StatusIn applies the In predicate on the "status" field.
-func StatusIn(vs ...Status) predicate.Operation {
-	return predicate.Operation(sql.FieldIn(FieldStatus, vs...))
+func StatusIn(vs ...model.OperationStatus) predicate.Operation {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.Operation(sql.FieldIn(FieldStatus, v...))
 }
 
 // StatusNotIn applies the NotIn predicate on the "status" field.
-func StatusNotIn(vs ...Status) predicate.Operation {
-	return predicate.Operation(sql.FieldNotIn(FieldStatus, vs...))
+func StatusNotIn(vs ...model.OperationStatus) predicate.Operation {
+	v := make([]any, len(vs))
+	for i := range v {
+		v[i] = vs[i]
+	}
+	return predicate.Operation(sql.FieldNotIn(FieldStatus, v...))
 }
 
 // RiverJobIDEQ applies the EQ predicate on the "river_job_id" field.

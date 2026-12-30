@@ -18,6 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -172,14 +173,14 @@ func newOperationFixture(t *testing.T) operationFixture {
 			memberships := []struct {
 				userID      uuid.UUID
 				workspaceID uuid.UUID
-				role        workspacemembership.Role
+				role        model.Role
 			}{
-				{f.ownerID, f.workspaceID, workspacemembership.RoleOwner},
-				{f.adminID, f.workspaceID, workspacemembership.RoleAdmin},
-				{f.memberID, f.workspaceID, workspacemembership.RoleMember},
-				{f.viewerID, f.workspaceID, workspacemembership.RoleViewer},
-				{f.outsiderID, f.foreignWorkspaceID, workspacemembership.RoleOwner},
-				{f.ownerID, f.foreignWorkspaceID, workspacemembership.RoleAdmin},
+				{f.ownerID, f.workspaceID, model.RoleOwner},
+				{f.adminID, f.workspaceID, model.RoleAdmin},
+				{f.memberID, f.workspaceID, model.RoleMember},
+				{f.viewerID, f.workspaceID, model.RoleViewer},
+				{f.outsiderID, f.foreignWorkspaceID, model.RoleOwner},
+				{f.ownerID, f.foreignWorkspaceID, model.RoleAdmin},
 			}
 
 			for _, membership := range memberships {

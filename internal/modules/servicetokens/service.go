@@ -9,7 +9,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -106,7 +106,7 @@ func (s *Service) asOwner(
 			return err
 		}
 
-		if role != workspacemembership.RoleOwner {
+		if role != model.RoleOwner {
 			return workspaces.ErrAccessDenied
 		}
 

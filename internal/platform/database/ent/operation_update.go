@@ -15,6 +15,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // OperationUpdate is the builder for updating Operation entities.
@@ -31,13 +32,13 @@ func (_u *OperationUpdate) Where(ps ...predicate.Operation) *OperationUpdate {
 }
 
 // SetStatus sets the "status" field.
-func (_u *OperationUpdate) SetStatus(v operation.Status) *OperationUpdate {
+func (_u *OperationUpdate) SetStatus(v model.OperationStatus) *OperationUpdate {
 	_u.mutation.SetStatus(v)
 	return _u
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *OperationUpdate) SetNillableStatus(v *operation.Status) *OperationUpdate {
+func (_u *OperationUpdate) SetNillableStatus(v *model.OperationStatus) *OperationUpdate {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
@@ -336,13 +337,13 @@ type OperationUpdateOne struct {
 }
 
 // SetStatus sets the "status" field.
-func (_u *OperationUpdateOne) SetStatus(v operation.Status) *OperationUpdateOne {
+func (_u *OperationUpdateOne) SetStatus(v model.OperationStatus) *OperationUpdateOne {
 	_u.mutation.SetStatus(v)
 	return _u
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *OperationUpdateOne) SetNillableStatus(v *operation.Status) *OperationUpdateOne {
+func (_u *OperationUpdateOne) SetNillableStatus(v *model.OperationStatus) *OperationUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
 	}

@@ -17,8 +17,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/session"
 )
 
@@ -414,12 +413,12 @@ func (h *AuthHandler) recordAuthEvent(
 	return h.audit.Record(
 		auditCtx,
 		audit.Event{
-			ActorType:    auditevent.ActorTypeUser,
+			ActorType:    model.ActorTypeUser,
 			ActorID:      userID,
 			Action:       action,
 			ResourceType: audit.ResourceUser,
 			ResourceID:   userID,
-			Outcome:      auditevent.OutcomeSuccess,
+			Outcome:      model.OutcomeSuccess,
 		},
 	)
 }
@@ -439,7 +438,7 @@ func (h *AuthHandler) discardSession(ctx context.Context) {
 	}
 }
 
-func writeUser(w http.ResponseWriter, account *ent.User) {
+func writeUser(w http.ResponseWriter, account auth.Account) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 

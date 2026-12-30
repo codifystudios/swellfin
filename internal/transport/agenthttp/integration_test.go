@@ -23,8 +23,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -138,7 +138,7 @@ func newAgentHTTPFixture(t *testing.T) agentHTTPFixture {
 				Create().
 				SetUserID(f.ownerID).
 				SetWorkspaceID(f.workspaceID).
-				SetRole(workspacemembership.RoleOwner).
+				SetRole(model.RoleOwner).
 				Exec(ctx)
 			if err != nil {
 				return err
@@ -150,7 +150,7 @@ func newAgentHTTPFixture(t *testing.T) agentHTTPFixture {
 				SetWorkspaceID(f.workspaceID).
 				SetName("Agent HTTP Test Target").
 				SetSlug("target-" + f.targetID.String()).
-				SetProvider(deploymenttarget.ProviderDocker).
+				SetProvider(model.ProviderDocker).
 				Exec(ctx)
 		},
 	)

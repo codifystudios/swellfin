@@ -17,6 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // DeploymentTargetCreate is the builder for creating a DeploymentTarget entity.
@@ -59,7 +60,7 @@ func (_c *DeploymentTargetCreate) SetNillableDescription(v *string) *DeploymentT
 }
 
 // SetProvider sets the "provider" field.
-func (_c *DeploymentTargetCreate) SetProvider(v deploymenttarget.Provider) *DeploymentTargetCreate {
+func (_c *DeploymentTargetCreate) SetProvider(v model.Provider) *DeploymentTargetCreate {
 	_c.mutation.SetProvider(v)
 	return _c
 }

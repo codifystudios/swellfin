@@ -14,9 +14,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
@@ -104,7 +103,7 @@ func Setup(
 	_, err = tx.WorkspaceMembership.Create().
 		SetUserID(account.ID).
 		SetWorkspaceID(workspace.ID).
-		SetRole(workspacemembership.RoleOwner).
+		SetRole(model.RoleOwner).
 		Save(ctx)
 	if err != nil {
 		return err
@@ -114,11 +113,11 @@ func Setup(
 
 	err = auditService.Record(ctx, audit.Event{
 		WorkspaceID:  workspace.ID,
-		ActorType:    auditevent.ActorTypeSystem,
+		ActorType:    model.ActorTypeSystem,
 		Action:       audit.ActionSetupCompleted,
 		ResourceType: audit.ResourceUser,
 		ResourceID:   account.ID,
-		Outcome:      auditevent.OutcomeSuccess,
+		Outcome:      model.OutcomeSuccess,
 	})
 	if err != nil {
 		return fmt.Errorf(

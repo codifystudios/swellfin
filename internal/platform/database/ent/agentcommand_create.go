@@ -14,6 +14,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 // AgentCommandCreate is the builder for creating a AgentCommand entity.
@@ -36,19 +37,19 @@ func (_c *AgentCommandCreate) SetRequestedBy(v uuid.UUID) *AgentCommandCreate {
 }
 
 // SetKind sets the "kind" field.
-func (_c *AgentCommandCreate) SetKind(v agentcommand.Kind) *AgentCommandCreate {
+func (_c *AgentCommandCreate) SetKind(v model.CommandKind) *AgentCommandCreate {
 	_c.mutation.SetKind(v)
 	return _c
 }
 
 // SetState sets the "state" field.
-func (_c *AgentCommandCreate) SetState(v agentcommand.State) *AgentCommandCreate {
+func (_c *AgentCommandCreate) SetState(v model.CommandState) *AgentCommandCreate {
 	_c.mutation.SetState(v)
 	return _c
 }
 
 // SetNillableState sets the "state" field if the given value is not nil.
-func (_c *AgentCommandCreate) SetNillableState(v *agentcommand.State) *AgentCommandCreate {
+func (_c *AgentCommandCreate) SetNillableState(v *model.CommandState) *AgentCommandCreate {
 	if v != nil {
 		_c.SetState(*v)
 	}
