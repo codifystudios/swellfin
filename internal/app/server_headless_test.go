@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"net/http"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
 )
 
 func createServerTestToken(t *testing.T, databaseURL string, workspaceID uuid.UUID) string {
@@ -105,5 +109,65 @@ func TestRunServerHeadless(t *testing.T) {
 		}
 	case <-time.After(40 * time.Second):
 		t.Fatal("server did not stop")
+	}
+}
+
+func TestRunServerHeadlessTLS(t *testing.T) {
+	cfg := serverTestConfig(t)
+	cfg.ValkeyURL, cfg.Headless = "", true
+
+	dir := t.TempDir()
+	if err := apitls.Create(dir, []string{"127.0.0.1"}, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	cfg.TLSCertFile, cfg.TLSKeyFile = dir+"/"+apitls.CertFile, dir+"/"+apitls.KeyFile
+
+	authority, err := os.ReadFile(dir + "/" + apitls.CAFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(authority)
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
+		RootCAs:    roots,
+		MinVersion: tls.VersionTLS13,
+	}}}
+	defer client.CloseIdleConnections()
+
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+
+	result := make(chan error, 1)
+	go func() { result <- RunServer(ctx, cfg) }()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+cfg.HTTPAddress+"/readyz", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		response, err := client.Do(request)
+		if err == nil {
+			_ = response.Body.Close()
+			if response.StatusCode == http.StatusOK && response.TLS.CurveID == tls.X25519MLKEM768 {
+				break
+			}
+		}
+
+		select {
+		case err := <-result:
+			t.Fatalf("server stopped: %v", err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("not ready over TLS: %v", err)
+		}
+	}
+
+	stop()
+	if err := <-result; err != nil {
+		t.Fatalf("shutdown: %v", err)
 	}
 }

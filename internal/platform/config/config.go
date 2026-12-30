@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 
@@ -21,8 +22,11 @@ type Config struct {
 	SessionCookieSecure bool
 	// Headless serves the HTTP API with service tokens only, without Valkey.
 	Headless bool
-	Logging  LoggingConfig
-	Secrets  SecretsConfig
+	// TLSCertFile and TLSKeyFile make the headless server speak TLS.
+	TLSCertFile string
+	TLSKeyFile  string
+	Logging     LoggingConfig
+	Secrets     SecretsConfig
 }
 
 func loadEnvironment() error {
@@ -61,6 +65,8 @@ func Load() (Config, error) {
 		SessionCookieSecure: true,
 		Logging:             loggingFromEnv(),
 		Secrets:             secretsFromEnv(os.Getenv),
+		TLSCertFile:         os.Getenv("SWELLFIN_TLS_CERT_FILE"),
+		TLSKeyFile:          os.Getenv("SWELLFIN_TLS_KEY_FILE"),
 	}
 
 	if cfg.HTTPAddress == "" {
@@ -80,6 +86,10 @@ func Load() (Config, error) {
 		}
 
 		cfg.Headless = !dashboard
+	}
+
+	if err := cfg.validateTransport(); err != nil {
+		return Config{}, err
 	}
 
 	if !cfg.Headless && cfg.ValkeyURL == "" {
@@ -103,4 +113,32 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// validateTransport keeps tokens off the network in plain text.
+func (c Config) validateTransport() error {
+	withTLS := c.TLSCertFile != "" || c.TLSKeyFile != ""
+
+	switch {
+	case withTLS && (c.TLSCertFile == "" || c.TLSKeyFile == ""):
+		return errors.New("SWELLFIN_TLS_CERT_FILE and SWELLFIN_TLS_KEY_FILE belong together")
+	case withTLS && !c.Headless:
+		// Browsers do not know ML-DSA certificates yet.
+		return errors.New("SWELLFIN_TLS_CERT_FILE needs SWELLFIN_DASHBOARD=false")
+	case c.Headless && !withTLS && !loopback(c.HTTPAddress):
+		return errors.New("without TLS a headless server listens on a loopback address only")
+	default:
+		return nil
+	}
+}
+
+func loopback(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+
+	ip := net.ParseIP(host)
+
+	return host == "localhost" || (ip != nil && ip.IsLoopback())
 }

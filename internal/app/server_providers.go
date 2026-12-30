@@ -25,6 +25,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
+	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/internal/platform/session"
 	httptransport "github.com/codify-studios/swellfin/internal/transport/http"
@@ -154,7 +155,7 @@ func newHTTPServer(
 	frontend dashboard,
 	api apiHandler,
 	served serveErrors,
-) *http.Server {
+) (*http.Server, error) {
 	ready := func(ctx context.Context) error {
 		if err := store.Ping(ctx); err != nil {
 			return err
@@ -172,6 +173,15 @@ func newHTTPServer(
 		Handler:           httptransport.NewRouter(ready, frontend.socket, frontend.login, api),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
+	}
+
+	if cfg.TLSCertFile != "" {
+		tlsConfig, err := apitls.Config(cfg.TLSCertFile, cfg.TLSKeyFile)
+		if err != nil {
+			return nil, err
+		}
+
+		server.TLSConfig = tlsConfig
 	}
 
 	lifecycle.Append(fx.Hook{
@@ -195,6 +205,11 @@ func newHTTPServer(
 			)
 
 			go func() {
+				if server.TLSConfig != nil {
+					served <- server.ServeTLS(listener, "", "")
+					return
+				}
+
 				served <- server.Serve(listener)
 			}()
 
@@ -213,5 +228,5 @@ func newHTTPServer(
 		},
 	})
 
-	return server
+	return server, nil
 }
