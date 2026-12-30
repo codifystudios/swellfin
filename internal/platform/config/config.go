@@ -19,8 +19,10 @@ type Config struct {
 	DatabaseURL         string
 	ValkeyURL           string
 	SessionCookieSecure bool
-	Logging             LoggingConfig
-	Secrets             SecretsConfig
+	// Headless serves the HTTP API with service tokens only, without Valkey.
+	Headless bool
+	Logging  LoggingConfig
+	Secrets  SecretsConfig
 }
 
 func loadEnvironment() error {
@@ -71,7 +73,16 @@ func Load() (Config, error) {
 		)
 	}
 
-	if cfg.ValkeyURL == "" {
+	if value, exists := os.LookupEnv("SWELLFIN_DASHBOARD"); exists {
+		dashboard, err := strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid SWELLFIN_DASHBOARD: %w", err)
+		}
+
+		cfg.Headless = !dashboard
+	}
+
+	if !cfg.Headless && cfg.ValkeyURL == "" {
 		return Config{}, errors.New(
 			"SWELLFIN_VALKEY_URL is required",
 		)

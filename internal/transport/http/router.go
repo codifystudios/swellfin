@@ -54,7 +54,9 @@ func NewRouter(
 	})
 
 	// Authentication
-	router.Mount("/api/auth", authHandler)
+	if authHandler != nil {
+		router.Mount("/api/auth", authHandler)
+	}
 
 	// HTTP API and its OpenAPI document
 	if apiHandler != nil {
@@ -64,7 +66,9 @@ func NewRouter(
 	}
 
 	// Centrifuge
-	router.Method(http.MethodGet, "/ws", websocket)
+	if websocket != nil {
+		router.Method(http.MethodGet, "/ws", websocket)
+	}
 
 	return router
 }

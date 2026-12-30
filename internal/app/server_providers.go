@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/alexedwards/scs/v2"
 	"go.uber.org/fx"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
@@ -24,6 +23,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/internal/platform/session"
@@ -47,10 +47,17 @@ func serverOptions(
 	resources serverResources,
 	served serveErrors,
 ) fx.Option {
+	// Without the dashboard its parts stay empty.
+	frontend := fx.Supply(dashboard{})
+	if !cfg.Headless {
+		frontend = fx.Options(fx.Supply(resources.cache), fx.Provide(newDashboard))
+	}
+
 	return fx.Options(
 		// RunServer returns startup errors; Fx logs would only add noise.
 		fx.NopLogger,
-		fx.Supply(cfg, resources.store, resources.cache, resources.encryption, served),
+		fx.Supply(cfg, resources.store, resources.encryption, served),
+		frontend,
 		audit.Module(),
 		auth.Module(),
 		workspaces.Module(),
@@ -61,10 +68,7 @@ func serverOptions(
 		secrets.Module(),
 		fx.Provide(
 			newEntClient,
-			newSessionManager,
-			newRPCRouter,
 			newAPI,
-			newRealtime,
 			newHTTPServer,
 		),
 		fx.Invoke(func(*http.Server) {}),
@@ -75,29 +79,40 @@ func newEntClient(store *database.Store) *ent.Client {
 	return store.Client
 }
 
-func newSessionManager(cfg config.Config, store *cache.Store) *scs.SessionManager {
-	manager := session.New(store.Client, cfg.SessionCookieSecure)
-
-	slog.Info(
-		"session manager initialized",
-		"secure_cookie", cfg.SessionCookieSecure,
-	)
-
-	return manager
+// publisher sends realtime events to open dashboards.
+type publisher interface {
+	realtime.WorkspacePublisher
+	realtime.SecretPublisher
 }
 
-// newRPCRouter passes the secret service explicitly: Fx treats the variadic
-// options of rpc.NewRouter as optional and would silently drop them.
-func newRPCRouter(
+// dashboard holds what only the web app needs: login, sessions, RPC and
+// realtime events. All of it depends on Valkey.
+type dashboard struct {
+	session func(ctx context.Context, token string) (principal.Principal, error)
+	events  publisher
+	socket  http.Handler
+	login   http.Handler
+	ping    func(context.Context) error
+}
+
+func newDashboard(
+	lifecycle fx.Lifecycle,
+	cfg config.Config,
+	cacheStore *cache.Store,
 	authService *auth.Service,
-	sessions *scs.SessionManager,
+	auditService *audit.Service,
 	workspaceService *workspaces.Service,
 	projectService *projects.Service,
 	environmentService *environments.Service,
 	targetService *targets.Service,
 	secretService *secrets.Service,
-) *rpc.Router {
-	return rpc.NewRouter(
+) (dashboard, error) {
+	sessions := session.New(cacheStore.Client, cfg.SessionCookieSecure)
+	slog.Info("session manager initialized", "secure_cookie", cfg.SessionCookieSecure)
+
+	// The secret service is an option of the router: Fx would treat it as
+	// optional and silently drop it.
+	router := rpc.NewRouter(
 		authService,
 		sessions,
 		workspaceService,
@@ -106,16 +121,10 @@ func newRPCRouter(
 		targetService,
 		rpc.WithSecretService(secretService),
 	)
-}
 
-func newRealtime(
-	lifecycle fx.Lifecycle,
-	cfg config.Config,
-	router *rpc.Router,
-) (*realtime.Service, error) {
 	service, err := realtime.Start(cfg.ValkeyURL, router.Register)
 	if err != nil {
-		return nil, fmt.Errorf("centrifuge startup failed: %w", err)
+		return dashboard{}, fmt.Errorf("centrifuge startup failed: %w", err)
 	}
 
 	lifecycle.Append(fx.StopHook(func() {
@@ -129,19 +138,20 @@ func newRealtime(
 
 	slog.Info("centrifuge started")
 
-	return service, nil
+	return dashboard{
+		session: sessionAuthenticator(authService, sessions),
+		events:  service.Publisher(),
+		socket:  router.Authenticate(service.Handler()),
+		login:   httptransport.NewAuthHandler(authService, sessions, auditService),
+		ping:    cacheStore.Ping,
+	}, nil
 }
 
 func newHTTPServer(
 	lifecycle fx.Lifecycle,
 	cfg config.Config,
 	store *database.Store,
-	cacheStore *cache.Store,
-	authService *auth.Service,
-	sessions *scs.SessionManager,
-	auditService *audit.Service,
-	router *rpc.Router,
-	realtimeService *realtime.Service,
+	frontend dashboard,
 	api apiHandler,
 	served serveErrors,
 ) *http.Server {
@@ -150,17 +160,16 @@ func newHTTPServer(
 			return err
 		}
 
-		return cacheStore.Ping(ctx)
+		if frontend.ping == nil {
+			return nil
+		}
+
+		return frontend.ping(ctx)
 	}
 
 	server := &http.Server{
-		Addr: cfg.HTTPAddress,
-		Handler: httptransport.NewRouter(
-			ready,
-			router.Authenticate(realtimeService.Handler()),
-			httptransport.NewAuthHandler(authService, sessions, auditService),
-			api,
-		),
+		Addr:              cfg.HTTPAddress,
+		Handler:           httptransport.NewRouter(ready, frontend.socket, frontend.login, api),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

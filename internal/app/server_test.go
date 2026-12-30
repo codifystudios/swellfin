@@ -32,13 +32,15 @@ import (
 const serverTestPassword = "integration-test-password"
 
 func TestServerGraph(t *testing.T) {
-	err := fx.ValidateApp(serverOptions(
-		config.Config{},
-		serverResources{},
-		make(serveErrors, 1),
-	))
-	if err != nil {
-		t.Fatal(err)
+	for _, headless := range []bool{false, true} {
+		err := fx.ValidateApp(serverOptions(
+			config.Config{Headless: headless},
+			serverResources{},
+			make(serveErrors, 1),
+		))
+		if err != nil {
+			t.Fatalf("headless %t: %v", headless, err)
+		}
 	}
 }
 
