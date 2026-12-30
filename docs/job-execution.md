@@ -25,7 +25,6 @@ flowchart TD
 ```
 
 PostgreSQL is the authoritative store for operation state and queued jobs.
-Valkey remains responsible for sessions and realtime infrastructure.
 
 ## Development
 
@@ -73,7 +72,7 @@ The resulting executable is `bin/swellfin-worker`.
 
 Worker concurrency must be between 1 and 16.
 
-The worker does not require Valkey or HTTP session configuration for the
+The worker does not require HTTP session configuration for the
 currently implemented operation types.
 
 ## Database migrations

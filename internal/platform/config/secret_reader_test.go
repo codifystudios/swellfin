@@ -148,13 +148,11 @@ func TestSecretsHistoricalReaderValidation(t *testing.T) {
 	}
 }
 
-func TestLoadSecretMaintenanceWithoutValkey(t *testing.T) {
+func TestLoadSecretMaintenance(t *testing.T) {
 	t.Setenv(
 		"SWELLFIN_DATABASE_URL",
 		"postgres://example.invalid/swellfin_test",
 	)
-
-	t.Setenv("SWELLFIN_VALKEY_URL", "")
 
 	t.Setenv("SWELLFIN_SECRETS_PROVIDER", "local")
 

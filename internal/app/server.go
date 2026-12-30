@@ -11,7 +11,6 @@ import (
 	"go.uber.org/dig"
 	"go.uber.org/fx"
 
-	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 )
@@ -35,22 +34,6 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 	defer store.Close()
 
 	slog.Info("postgres connected")
-
-	// Valkey carries the sessions and realtime events of the dashboard.
-	var cacheStore *cache.Store
-
-	if !cfg.Headless {
-		cacheCtx, cacheCancel := context.WithTimeout(ctx, 10*time.Second)
-		cacheStore, err = cache.Open(cacheCtx, cfg.ValkeyURL)
-		cacheCancel()
-
-		if err != nil {
-			return fmt.Errorf("valkey connection failed: %w", err)
-		}
-		defer cacheStore.Close()
-
-		slog.Info("valkey connected")
-	}
 
 	// Secret encryption infrastructure
 	encryptionCtx, encryptionCancel := context.WithTimeout(
@@ -80,7 +63,6 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		cfg,
 		serverResources{
 			store:      store,
-			cache:      cacheStore,
 			encryption: secretEncryption,
 		},
 		served,

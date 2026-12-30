@@ -44,9 +44,8 @@ func serverTestConfig(t *testing.T) config.Config {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
-	valkeyURL := os.Getenv("SWELLFIN_TEST_VALKEY_URL")
-	if databaseURL == "" || valkeyURL == "" {
-		t.Skip("SWELLFIN_TEST_DATABASE_URL and SWELLFIN_TEST_VALKEY_URL are not set")
+	if databaseURL == "" {
+		t.Skip("SWELLFIN_TEST_DATABASE_URL is not set")
 	}
 
 	parsed, err := url.Parse(databaseURL)
@@ -61,7 +60,6 @@ func serverTestConfig(t *testing.T) config.Config {
 
 	return config.Config{
 		DatabaseURL: databaseURL,
-		ValkeyURL:   valkeyURL,
 		HTTPAddress: freeAddress(t),
 		Secrets: config.SecretsConfig{
 			Provider:    "local",

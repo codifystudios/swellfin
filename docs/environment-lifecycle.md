@@ -309,7 +309,7 @@ concurrent archival versus binding and distributed assignment events. Secret
 dependency integration tests verify rejection of environment deletion while
 active or disabled secrets remain and preservation of scope boundaries.
 
-Use the isolated PostgreSQL and Valkey test environment described
+Use the isolated PostgreSQL test environment described
 in [Local Development](development.md).
 
 Environment service tests:

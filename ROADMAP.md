@@ -8,7 +8,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 
 ## Foundation — implemented
 
-- Go backend, PostgreSQL, Ent, Atlas migrations and Valkey.
+- Go backend, PostgreSQL, Ent and Atlas migrations.
 - HTTP authentication, session management and workspace memberships with role-based access control.
 - Project creation, listing, details, editing, archival, restoration and safe permanent deletion.
 - Project-scoped environment management, including the environment lifecycle.

@@ -49,8 +49,6 @@ func TestRunServerHeadless(t *testing.T) {
 	cfg := serverTestConfig(t)
 	_, workspaceID := createServerTestUser(t, cfg.DatabaseURL)
 	token := createServerTestToken(t, cfg.DatabaseURL, workspaceID)
-	// Nothing may try to reach Valkey.
-	cfg.ValkeyURL = ""
 	cfg.Headless = true
 
 	ctx, stop := context.WithCancel(t.Context())
@@ -114,7 +112,7 @@ func TestRunServerHeadless(t *testing.T) {
 
 func TestRunServerHeadlessTLS(t *testing.T) {
 	cfg := serverTestConfig(t)
-	cfg.ValkeyURL, cfg.Headless = "", true
+	cfg.Headless = true
 
 	dir := t.TempDir()
 	if err := apitls.Create(dir, []string{"127.0.0.1"}, time.Hour); err != nil {

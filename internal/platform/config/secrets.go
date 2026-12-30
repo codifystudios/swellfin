@@ -219,7 +219,7 @@ func (cfg SecretProviderConfig) validate(
 // LoadSecretMaintenance loads only configuration required for
 // administrative secret operations.
 //
-// Database-only maintenance commands do not require Valkey or a
+// Database-only maintenance commands do not require a
 // running HTTP server. Provider validation is performed separately
 // when cryptographic operations are requested.
 func LoadSecretMaintenance() (SecretMaintenanceConfig, error) {

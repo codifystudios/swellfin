@@ -431,7 +431,7 @@ Integration coverage includes:
 - Absence of publications for rejected or unchanged mutations.
 - Preservation of committed state when publication fails.
 
-Tests require dedicated PostgreSQL and Valkey test infrastructure.
+Tests require dedicated PostgreSQL test infrastructure.
 
 Configure the isolated integration-test environment described in
 [Local Development](development.md).

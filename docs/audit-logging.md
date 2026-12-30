@@ -275,7 +275,8 @@ An audit storage failure must not prevent a successfully
 destroyed session from being logged out. The failure is
 reported through structured operational logging.
 
-PostgreSQL and Valkey do not share an atomic transaction.
+The session is written when the response is committed, outside the
+audit transaction.
 Authentication auditing therefore uses compensating cleanup
 rather than distributed transactions.
 

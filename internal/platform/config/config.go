@@ -18,9 +18,8 @@ type LoggingConfig struct {
 type Config struct {
 	HTTPAddress         string
 	DatabaseURL         string
-	ValkeyURL           string
 	SessionCookieSecure bool
-	// Headless serves the HTTP API with service tokens only, without Valkey.
+	// Headless serves the HTTP API with service tokens only, and without sessions.
 	Headless bool
 	// TLSCertFile and TLSKeyFile make the headless server speak TLS.
 	TLSCertFile string
@@ -61,7 +60,6 @@ func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddress:         os.Getenv("SWELLFIN_HTTP_ADDR"),
 		DatabaseURL:         os.Getenv("SWELLFIN_DATABASE_URL"),
-		ValkeyURL:           os.Getenv("SWELLFIN_VALKEY_URL"),
 		SessionCookieSecure: true,
 		Logging:             loggingFromEnv(),
 		Secrets:             secretsFromEnv(os.Getenv),
@@ -90,12 +88,6 @@ func Load() (Config, error) {
 
 	if err := cfg.validateTransport(); err != nil {
 		return Config{}, err
-	}
-
-	if !cfg.Headless && cfg.ValkeyURL == "" {
-		return Config{}, errors.New(
-			"SWELLFIN_VALKEY_URL is required",
-		)
 	}
 
 	if value, exists := os.LookupEnv(

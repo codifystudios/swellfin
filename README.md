@@ -49,7 +49,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | --- | --- |
 | Backend | Go |
 | Database | PostgreSQL, Ent, Atlas |
-| Cache and sessions | Valkey |
+| Sessions | PostgreSQL |
 | Durable jobs | River OSS, PostgreSQL |
 | API and live updates | Huma (OpenAPI), Server-Sent Events |
 | Secret encryption | AES-256-GCM envelope encryption; local keyring or OpenBao Transit |
@@ -64,7 +64,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 
 The web application uses the HTTP API for every operation and follows changes over Server-Sent Events.
 
-The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data and audit events, while Valkey stores sessions.
+The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data, audit events and sessions; no other service is needed.
 
 Asynchronous operations are persisted in PostgreSQL and enqueued transactionally through River. A separate Go worker executes jobs, handles retries and cancellation, and reconciles operation state. See [Durable Job Execution](docs/job-execution.md).
 
@@ -95,7 +95,7 @@ scripts/         Development and maintenance scripts
 
 ## Local development
 
-Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, Node.js, pnpm, Moon, Atlas and Docker Compose before starting. PostgreSQL and Valkey are provided by the local Compose configuration.
+Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, Node.js, pnpm, Moon, Atlas and Docker Compose before starting. PostgreSQL is provided by the local Compose configuration.
 
 ### Quick start
 
@@ -182,7 +182,7 @@ All automated unit and integration tests are written in Go.
 
 The frontend is checked through formatting, linting, TypeScript compilation and production builds.
 
-Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. The real OpenBao TLS integration test can be run with `bash scripts/test-openbao.sh` (Docker or Podman, OpenSSL, curl and Go required); it uses an isolated disposable instance. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
+Integration tests requiring PostgreSQL can be skipped if their environment variables are not configured. The real OpenBao TLS integration test can be run with `bash scripts/test-openbao.sh` (Docker or Podman, OpenSSL, curl and Go required); it uses an isolated disposable instance. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
 
 ## Roadmap
 

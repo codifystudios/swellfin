@@ -19,7 +19,6 @@ require (
 	github.com/riverqueue/river/riverdriver/riverdatabasesql v0.51.3
 	github.com/riverqueue/river/rivertype v0.51.3
 	github.com/spf13/cobra v1.10.2
-	github.com/valkey-io/valkey-go v1.0.81
 	go.uber.org/dig v1.19.0
 	go.uber.org/fx v1.24.0
 	golang.org/x/term v0.49.0

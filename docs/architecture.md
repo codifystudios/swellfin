@@ -27,8 +27,7 @@ untrusted multi-tenant production guarantee follows from this design.
 ```mermaid
 flowchart TD
   UI[React web application] --> CP["Go control plane / HTTP API and event stream"]
-  CP --> DB[("PostgreSQL: state, audit, River jobs")]
-  CP --> VK[("Valkey: sessions")]
+  CP --> DB[("PostgreSQL: state, audit, sessions, River jobs")]
   DB --> W[Go worker]
   W --> G[Git provider]
   W --> BK[Isolated standalone BuildKit workers]
@@ -156,8 +155,7 @@ The initial internal `noop` operation verifies execution, bounded retries, cance
 Jobs must tolerate retries and uncertain remote responses using stable
 operation IDs, idempotency, bounded timeouts and reconciliation.
 Serialize incompatible resource operations and make cancellation explicit.
-Do not promise exactly-once execution. Valkey remains the session and
-realtime broker, not the durable queue.
+Do not promise exactly-once execution.
 
 Workers provide separate liveness and readiness endpoints, bounded concurrency and graceful shutdown. Interrupted jobs can resume without consuming their retry budget. See [Durable Job Execution](job-execution.md) for implementation details and current limitations.
 

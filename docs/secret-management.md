@@ -450,7 +450,7 @@ versioning, exact scope and role checks, deletion dependencies, transaction
 rollback, concurrent mutations, metadata-only responses, redaction and who
 receives secret events.
 
-Run the backend tests with dedicated PostgreSQL and Valkey test URLs as
+Run the backend tests with a dedicated PostgreSQL test URL as
 described in [Local Development](development.md):
 
 ```bash
