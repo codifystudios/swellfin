@@ -18,7 +18,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
@@ -35,9 +34,10 @@ import (
 // constructor must not leave them open.
 type serverResources struct {
 	store      *database.Store
-	cache      *cache.Store
 	encryption *encryption.Service
 }
+
+const sessionCleanupInterval = 10 * time.Minute
 
 // serveErrors carries the result of the HTTP server's serve loop.
 type serveErrors chan error
@@ -50,7 +50,7 @@ func serverOptions(
 	// Without the dashboard its parts stay empty.
 	frontend := fx.Supply(dashboard{})
 	if !cfg.Headless {
-		frontend = fx.Options(fx.Supply(resources.cache), fx.Provide(newDashboard))
+		frontend = fx.Provide(newDashboard)
 	}
 
 	return fx.Options(
@@ -86,7 +86,7 @@ type publisher interface {
 }
 
 // dashboard holds what only the web app needs: login, sessions and
-// live events. Sessions depend on Valkey.
+// live events.
 type dashboard struct {
 	session func(ctx context.Context, token string) (principal.Principal, error)
 	events  publisher
@@ -94,20 +94,21 @@ type dashboard struct {
 	// endStreams lets the server shut down while dashboards follow events.
 	endStreams func()
 	login      http.Handler
-	ping       func(context.Context) error
 }
 
 func newDashboard(
 	lifecycle fx.Lifecycle,
 	cfg config.Config,
-	cacheStore *cache.Store,
 	store *database.Store,
 	authService *auth.Service,
 	auditService *audit.Service,
 	workspaceService *workspaces.Service,
 ) (dashboard, error) {
-	sessions := session.New(cacheStore.Client, cfg.SessionCookieSecure)
+	sessionStore := session.NewPostgresStore(store.SQLDB())
+	sessions := session.New(sessionStore, cfg.SessionCookieSecure)
 	slog.Info("session manager initialized", "secure_cookie", cfg.SessionCookieSecure)
+
+	runSessionCleanup(lifecycle, sessionStore)
 
 	hub := realtime.NewHub()
 
@@ -140,8 +141,36 @@ func newDashboard(
 		),
 		endStreams: hub.Close,
 		login:      httptransport.NewAuthHandler(authService, sessions, auditService),
-		ping:       cacheStore.Ping,
 	}, nil
+}
+
+// runSessionCleanup removes expired sessions while the server runs. Several
+// servers doing so at once does no harm.
+func runSessionCleanup(lifecycle fx.Lifecycle, store *session.PostgresStore) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	lifecycle.Append(fx.Hook{
+		OnStart: func(context.Context) error {
+			go func() {
+				defer close(done)
+
+				store.RunCleanup(ctx, sessionCleanupInterval)
+			}()
+
+			return nil
+		},
+		OnStop: func(stopCtx context.Context) error {
+			cancel()
+
+			select {
+			case <-done:
+				return nil
+			case <-stopCtx.Done():
+				return stopCtx.Err()
+			}
+		},
+	})
 }
 
 func newHTTPServer(
@@ -152,21 +181,9 @@ func newHTTPServer(
 	api apiHandler,
 	served serveErrors,
 ) (*http.Server, error) {
-	ready := func(ctx context.Context) error {
-		if err := store.Ping(ctx); err != nil {
-			return err
-		}
-
-		if frontend.ping == nil {
-			return nil
-		}
-
-		return frontend.ping(ctx)
-	}
-
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           httptransport.NewRouter(ready, frontend.stream, frontend.login, api),
+		Handler:           httptransport.NewRouter(store.Ping, frontend.stream, frontend.login, api),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

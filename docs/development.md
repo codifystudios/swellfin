@@ -13,7 +13,7 @@ The repository's [`.prototools`](../.prototools) file is the source of truth for
 | pnpm | 12.30.1 |
 | Moon | 2.6.6 |
 
-The CI workflow also uses Atlas v1.4.0 and golangci-lint v2.16.0. Install Atlas, golangci-lint and Docker with a Compose version supporting `up --wait`. PostgreSQL and Valkey are provided by the repository's Compose configuration; no standalone host installations of these services are required.
+The CI workflow also uses Atlas v1.4.0 and golangci-lint v2.16.0. Install Atlas, golangci-lint and Docker with a Compose version supporting `up --wait`. PostgreSQL is provided by the repository's Compose configuration; no standalone host installation is required.
 
 If using proto, install the configured toolchain from the repository root with `proto install`. An equivalent local version manager is fine if it supplies the same versions.
 
@@ -44,7 +44,6 @@ Review `.env` before using it. The example uses these local addresses and ports:
 | Go server | `127.0.0.1:8080` |
 | Worker health endpoints | `127.0.0.1:8081` |
 | PostgreSQL | `127.0.0.1:55432` |
-| Valkey | `127.0.0.1:56379` |
 | Vite development server | Address printed by Vite (normally `localhost:5173`) |
 
 The relevant configuration includes:
@@ -53,7 +52,6 @@ The relevant configuration includes:
 - `SWELLFIN_WORKER_HEALTH_ADDR` for worker health and readiness endpoints.
 - `SWELLFIN_WORKER_CONCURRENCY` for concurrent worker operations, defaulting to four.
 - `SWELLFIN_POSTGRES_USER`, `SWELLFIN_POSTGRES_PASSWORD`, `SWELLFIN_POSTGRES_DB`, `SWELLFIN_POSTGRES_PORT` and `SWELLFIN_DATABASE_URL` for PostgreSQL.
-- `SWELLFIN_VALKEY_PASSWORD`, `SWELLFIN_VALKEY_PORT` and `SWELLFIN_VALKEY_URL` for Valkey.
 - `SWELLFIN_SESSION_COOKIE_SECURE` for session cookie security.
 
 Keep database URLs containing shell special characters such as `&` quoted in `.env`, as shown in `.env.example`. The example credentials are for local development only. Never commit your real `.env` file.
@@ -62,7 +60,7 @@ For local development over plain HTTP, explicitly set `SWELLFIN_SESSION_COOKIE_S
 
 Configure the encryption provider and initialize a local keyring if required. See [Secret Management](secret-management.md) for configuration and keyring initialization.
 
-## Start PostgreSQL and Valkey
+## Start PostgreSQL
 
 ```bash
 docker compose --env-file .env \
@@ -70,7 +68,9 @@ docker compose --env-file .env \
   up -d --wait --wait-timeout 120
 ```
 
-The Compose file starts PostgreSQL 19 and Valkey 9, binds the ports to the loopback interface and persists development data in named volumes.
+The Compose file starts PostgreSQL 19, binds its port to the loopback interface and persists development data in a named volume.
+
+Checkouts that ran Valkey before sessions moved to PostgreSQL: apply the database migrations before starting the new server, and log in again. `up -d --remove-orphans` removes the old Valkey container; its volume can then be deleted with `docker volume rm swellfin-dev_valkey_data`.
 
 Check health and status:
 
@@ -193,7 +193,7 @@ moon run backend:check-size
 moon run backend:test
 ```
 
-The backend test task is equivalent to `go test ./...`. Tests requiring PostgreSQL or Valkey may be skipped if their test environment variables are absent. A successful unit-only test run does not demonstrate that integrations have passed.
+The backend test task is equivalent to `go test ./...`. Tests requiring PostgreSQL may be skipped if their test environment variables are absent. A successful unit-only test run does not demonstrate that integrations have passed.
 
 Run the combined web quality checks:
 
@@ -205,11 +205,11 @@ This checks formatting, runs Oxlint with warnings treated as failures, and perfo
 
 ## Isolated integration tests
 
-The integration suites use `SWELLFIN_TEST_DATABASE_URL` and `SWELLFIN_TEST_VALKEY_URL`. Never point these variables at development or production data.
+The integration suites use `SWELLFIN_TEST_DATABASE_URL`. Never point this variable at development or production data.
 
-The following subshell reuses the Compose configuration with a separate project name, separate ports and a fresh `swellfin_test` database. It applies the Atlas and River migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
+The following subshell reuses the Compose configuration with a separate project name, a separate port and a fresh `swellfin_test` database. It applies the Atlas and River migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
 
-Run it from the repository root with Bash or Zsh. The example ports `55433` and `56380` must be available. Do not run multiple copies on the same ports at the same time.
+Run it from the repository root with Bash or Zsh. The example port `55433` must be available. Do not run multiple copies on the same port at the same time.
 
 ```bash
 (
@@ -222,12 +222,6 @@ Run it from the repository root with Bash or Zsh. The example ports `55433` and 
 
   export SWELLFIN_TEST_DATABASE_URL='postgres://swellfin:swellfin_test_postgres@127.0.0.1:55433/swellfin_test?sslmode=disable&search_path=public'
   export SWELLFIN_DATABASE_URL="$SWELLFIN_TEST_DATABASE_URL"
-
-  export SWELLFIN_VALKEY_PORT=56380
-  export SWELLFIN_VALKEY_PASSWORD=swellfin_test_valkey
-
-  export SWELLFIN_TEST_VALKEY_URL='redis://default:swellfin_test_valkey@127.0.0.1:56380/0'
-  export SWELLFIN_VALKEY_URL="$SWELLFIN_TEST_VALKEY_URL"
 
   compose=(docker compose --project-name "swellfin-test-$$" -f deploy/compose/compose.dev.yml)
 

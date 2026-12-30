@@ -160,7 +160,6 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 	}
 
 	t.Setenv("SWELLFIN_DATABASE_URL", databaseURL)
-	t.Setenv("SWELLFIN_VALKEY_URL", "")
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(),

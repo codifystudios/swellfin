@@ -5,18 +5,14 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/valkey-io/valkey-go"
 )
 
 const UserIDKey = "user_id"
 
-func New(
-	client valkey.Client,
-	secureCookie bool,
-) *scs.SessionManager {
+func New(store scs.Store, secureCookie bool) *scs.SessionManager {
 	manager := scs.New()
 
-	manager.Store = NewValkeyStore(client)
+	manager.Store = store
 
 	manager.Lifetime = 24 * time.Hour
 	manager.IdleTimeout = 2 * time.Hour

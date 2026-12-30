@@ -183,7 +183,7 @@ slug reservation, lifecycle transitions, assignment constraints,
 idempotence, audit rollback, concurrent binding versus archival,
 request validation, session revocation and event delivery between servers.
 
-Configure the isolated PostgreSQL and Valkey test services as described
+Configure the isolated PostgreSQL test service as described
 in [Local Development](development.md), then run:
 
 ```bash

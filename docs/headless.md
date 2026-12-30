@@ -1,7 +1,7 @@
 # Headless Installation
 
 Headless swellfin serves the HTTP API with [service tokens](service-tokens.md),
-without the web app, Valkey or login. Use it as a service next to another one,
+without the web app or login. Use it as a service next to another one,
 for example Tidefly.
 
 ## Requirements

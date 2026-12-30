@@ -27,5 +27,5 @@ lines 533 internal/transport/agenthttp/codec_test.go
 lines 728 internal/transport/agenthttp/handler_test.go
 lines 741 internal/transport/agenthttp/integration_test.go
 lines 509 internal/transport/agenthttp/tls_test.go
-lines 721 internal/transport/cli/secret_maintenance_test.go
+lines 720 internal/transport/cli/secret_maintenance_test.go
 lines 766 internal/transport/http/auth_test.go
