@@ -7,13 +7,15 @@ import (
 	"fmt"
 	"strings"
 
+	"gorm.io/gorm"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 )
 
@@ -40,29 +42,29 @@ func (s *Service) SetupHeadless(ctx context.Context, name, slug string, input Cr
 	)
 
 	err := s.store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		users, err := client.User.Query().Exist(ctx)
-		if err != nil {
+		var users, existing int64
+		if err := orm.Model(&model.User{}).Count(&users).Error; err != nil {
 			return err
 		}
 
-		exists, err := client.Workspace.Query().Exist(ctx)
-		if err != nil {
+		if err := orm.Model(&model.Workspace{}).Count(&existing).Error; err != nil {
 			return err
 		}
 
-		if users || exists {
+		if users > 0 || existing > 0 {
 			return ErrInitialized
 		}
 
-		record, err := client.Workspace.Create().SetName(name).SetSlug(slug).Save(ctx)
-		if err != nil {
+		record := model.Workspace{ID: uuid.New(), Name: name, Slug: slug}
+		if err := orm.Create(&record).Error; err != nil {
 			return fmt.Errorf("create workspace: %w", err)
 		}
 
 		workspaceID = record.ID
-		result, err = issue(ctx, tx.Session, principal.Principal{}, record.ID, input)
+		issued, err := issue(ctx, tx.Session, principal.Principal{}, record.ID, input)
+		result = issued
 
 		return err
 	})
@@ -102,9 +104,7 @@ func (s *Service) OperatorList(ctx context.Context, slug string) ([]Summary, err
 	var result []Summary
 
 	err := s.inWorkspace(ctx, slug, func(tx database.Tx, id uuid.UUID) (err error) {
-		client := tx.Ent
-
-		result, err = list(ctx, client, id)
+		result, err = list(ctx, tx.Session, id)
 
 		return err
 	})
@@ -139,10 +139,10 @@ func (s *Service) OperatorRevoke(ctx context.Context, slug string, tokenID uuid.
 
 func (s *Service) inWorkspace(ctx context.Context, slug string, fn func(database.Tx, uuid.UUID) error) error {
 	return s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		var record model.Workspace
 
-		id, err := client.Workspace.Query().Where(workspace.SlugEQ(slug)).OnlyID(ctx)
-		if ent.IsNotFound(err) {
+		err := tx.ORM.WithContext(ctx).Where("slug = ?", slug).Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrUnknownWorkspace
 		}
 
@@ -150,6 +150,6 @@ func (s *Service) inWorkspace(ctx context.Context, slug string, fn func(database
 			return fmt.Errorf("query workspace: %w", err)
 		}
 
-		return fn(tx, id)
+		return fn(tx, record.ID)
 	})
 }

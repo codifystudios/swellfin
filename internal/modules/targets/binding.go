@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 )
 
 // LockForBinding validates and locks the target in the caller's existing
@@ -19,7 +19,7 @@ import (
 // point.
 func LockForBinding(
 	ctx context.Context,
-	txClient *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
 ) error {
@@ -27,7 +27,7 @@ func LockForBinding(
 		return ErrInvalidInput
 	}
 
-	record, err := findTarget(ctx, txClient, workspaceID, targetID, true)
+	record, err := findTarget(ctx, db.ORM.WithContext(ctx), workspaceID, targetID, true)
 	if err != nil {
 		return err
 	}

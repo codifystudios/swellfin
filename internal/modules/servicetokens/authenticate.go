@@ -2,11 +2,14 @@ package servicetokens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
+	"gorm.io/gorm"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
+
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
@@ -19,14 +22,12 @@ func (s *Service) Authenticate(ctx context.Context, value string) (principal.Pri
 		return principal.Principal{}, ErrNotFound
 	}
 
-	record, err := s.store.Client.ServiceToken.Query().
-		Where(
-			servicetoken.TokenHashEQ(digest[:]),
-			servicetoken.RevokedAtIsNil(),
-			servicetoken.ExpiresAtGT(time.Now()),
-		).
-		Only(ctx)
-	if ent.IsNotFound(err) {
+	var record model.ServiceToken
+
+	err := s.store.Session().ORM.WithContext(ctx).
+		Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ?", digest[:], time.Now()).
+		Take(&record).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return principal.Principal{}, ErrNotFound
 	}
 

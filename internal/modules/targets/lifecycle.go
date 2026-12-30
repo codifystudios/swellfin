@@ -7,15 +7,13 @@ import (
 	"log/slog"
 	"time"
 
+	"gorm.io/gorm/clause"
+
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -67,11 +65,11 @@ func (s *Service) setArchived(
 		caller,
 		workspaceID,
 		func(tx database.Tx) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			record, err := findTarget(
 				ctx,
-				txClient,
+				orm,
 				workspaceID,
 				targetID,
 				true,
@@ -99,13 +97,11 @@ func (s *Service) setArchived(
 
 			// Agent enrollment, authentication and revocation
 			// acquire the same deployment target row lock.
-			enrolled, err := txClient.Agent.
-				Query().
-				Where(
-					agent.TargetIDEQ(targetID),
-					agent.RevokedAtIsNil(),
-				).
-				Exist(ctx)
+			var agents int64
+
+			err = orm.Model(&model.Agent{}).
+				Where("target_id = ? AND revoked_at IS NULL", targetID).
+				Count(&agents).Error
 			if err != nil {
 				return fmt.Errorf(
 					"check deployment target agents: %w",
@@ -113,7 +109,7 @@ func (s *Service) setArchived(
 				)
 			}
 
-			if enrolled {
+			if agents > 0 {
 				return fmt.Errorf(
 					"%w: target has a non-revoked agent",
 					ErrConflict,
@@ -122,16 +118,17 @@ func (s *Service) setArchived(
 
 			now := time.Now().UTC().Truncate(time.Microsecond)
 
-			mutation := txClient.DeploymentTarget.UpdateOne(record)
+			var archivedAt *time.Time
 
 			if archived {
 				// BindTarget acquires the same target row lock before writing
 				// its environment reference. Do not lock environment rows here:
 				// bindings already hold their project/environment locks.
-				referenced, err := txClient.Environment.
-					Query().
-					Where(environment.DeploymentTargetIDEQ(targetID)).
-					Exist(ctx)
+				var references int64
+
+				err := orm.Model(&model.Environment{}).
+					Where("deployment_target_id = ?", targetID).
+					Count(&references).Error
 				if err != nil {
 					return fmt.Errorf(
 						"check deployment target references: %w",
@@ -139,16 +136,14 @@ func (s *Service) setArchived(
 					)
 				}
 
-				if referenced {
+				if references > 0 {
 					return fmt.Errorf(
 						"%w: target is assigned to one or more environments",
 						ErrConflict,
 					)
 				}
 
-				mutation.SetArchivedAt(now)
-			} else {
-				mutation.ClearArchivedAt()
+				archivedAt = &now
 			}
 
 			revokedTokenIDs, err = revokeTargetEnrollmentTokens(
@@ -163,24 +158,27 @@ func (s *Service) setArchived(
 				return err
 			}
 
-			updated, err := mutation.Save(ctx)
+			// RETURNING reads the times back as the database stores them.
+			update := orm.Model(&record).
+				Clauses(clause.Returning{}).
+				Updates(map[string]any{"archived_at": archivedAt})
 
-			if database.IsConstraintError(err) {
+			if database.IsConstraintError(update.Error) {
 				return fmt.Errorf(
 					"%w: database constraint violated",
 					ErrConflict,
 				)
 			}
 
-			if ent.IsNotFound(err) {
-				return ErrNotFound
-			}
-
-			if err != nil {
+			if update.Error != nil {
 				return fmt.Errorf(
 					"update deployment target lifecycle: %w",
-					err,
+					update.Error,
 				)
+			}
+
+			if update.RowsAffected == 0 {
+				return ErrNotFound
 			}
 
 			if err := recordAudit(
@@ -195,7 +193,7 @@ func (s *Service) setArchived(
 			}
 
 			result = LifecycleResult{
-				Target:  toSummary(updated),
+				Target:  toSummary(record),
 				Changed: true,
 			}
 
@@ -262,17 +260,13 @@ func revokeTargetEnrollmentTokens(
 	targetID uuid.UUID,
 	now time.Time,
 ) ([]uuid.UUID, error) {
-	client := db.Ent
+	orm := db.ORM.WithContext(ctx)
 
-	tokens, err := client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDEQ(targetID),
-			agentenrollmenttoken.ConsumedAtIsNil(),
-			agentenrollmenttoken.RevokedAtIsNil(),
-		).
-		ForUpdate().
-		All(ctx)
+	var tokens []model.AgentEnrollmentToken
+
+	err := orm.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("target_id = ? AND consumed_at IS NULL AND revoked_at IS NULL", targetID).
+		Find(&tokens).Error
 	if err != nil {
 		return nil, errors.New(
 			"query target enrollment tokens",
@@ -282,11 +276,8 @@ func revokeTargetEnrollmentTokens(
 	revoked := make([]uuid.UUID, 0, len(tokens))
 
 	for _, token := range tokens {
-		err := client.AgentEnrollmentToken.
-			UpdateOneID(token.ID).
-			SetRevokedAt(now).
-			Exec(ctx)
-		if err != nil {
+		update := orm.Model(&token).Updates(map[string]any{"revoked_at": now})
+		if update.Error != nil || update.RowsAffected == 0 {
 			return nil, errors.New(
 				"revoke target enrollment token",
 			)

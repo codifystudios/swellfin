@@ -27,9 +27,7 @@ func (s *Service) List(ctx context.Context, caller principal.Principal, workspac
 	var result []Summary
 
 	err := s.asOwner(ctx, caller, workspaceID, func(tx database.Tx) (err error) {
-		client := tx.Ent
-
-		result, err = list(ctx, client, workspaceID)
+		result, err = list(ctx, tx.Session, workspaceID)
 
 		return err
 	})

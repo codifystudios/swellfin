@@ -18,6 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -228,6 +229,11 @@ func TestOwnerTokenFromTheCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := created.Token.Reveal()
+
+	if stored, err := env.Client.ServiceToken.Query().Where(servicetoken.NameEQ("operator"), servicetoken.WorkspaceIDEQ(env.WorkspaceID)).
+		Only(t.Context()); err != nil || stored.CreatedBy != nil {
+		t.Fatalf("creator of an operator token: %v, %v", stored.CreatedBy, err)
+	}
 
 	// What is reserved for owners, apart from managing tokens.
 	project := env.Base() + "/projects/" +

@@ -147,3 +147,23 @@ func TestTokensStayInTheirWorkspace(t *testing.T) {
 		t.Fatalf("foreign list: %+v", listed)
 	}
 }
+
+// A revocation answers with the token as it is stored.
+func TestRevocationReturnsTheStoredToken(t *testing.T) {
+	env := newEnv(t)
+	created := create(t, env, newToken)
+
+	revoked := apitest.Decode[servicetokens.Summary](t,
+		env.Call(t, env.OwnerID, http.MethodDelete, collection(env)+"/"+created.ServiceToken.ID, "", http.StatusOK, ""))
+
+	listed := apitest.Decode[servicetokens.ListResponse](t,
+		env.Call(t, env.OwnerID, http.MethodGet, collection(env), "", http.StatusOK, ""))
+	if len(listed.ServiceTokens) != 1 {
+		t.Fatalf("listed %d tokens", len(listed.ServiceTokens))
+	}
+
+	stored := listed.ServiceTokens[0]
+	if revoked.RevokedAt == nil || stored.RevokedAt == nil || !revoked.RevokedAt.Equal(*stored.RevokedAt) {
+		t.Errorf("revoked at %v, stored %v", revoked.RevokedAt, stored.RevokedAt)
+	}
+}
