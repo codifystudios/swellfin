@@ -60,7 +60,7 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | --- | --- | --- |
 | Wiring | Uber Fx in server and worker, by hand in the CLI | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | API | Huma and OpenAPI under `/api/v1`, document at `/api/openapi.json`; login under `/api/auth` | — |
-| Database | Ent, Atlas migrations | go-jet on pgx, plain SQL migrations ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Database | Ent, Atlas migrations | GORM, plain SQL migrations with goose ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 
