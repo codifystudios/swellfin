@@ -3,13 +3,15 @@ package commands
 import (
 	"context"
 	"crypto/tls"
+	"errors"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -36,22 +38,19 @@ func (s *Service) SubmitCommandResult(
 			tx database.Tx,
 			auth access.Authenticated,
 		) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := access.RequireSession(auth, request.Session); err != nil {
 				return err
 			}
 
-			record, err := txClient.AgentCommand.
-				Query().
-				Where(
-					agentcommand.IDEQ(request.CommandID),
-					agentcommand.AgentIDEQ(auth.Agent.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+			var record model.AgentCommand
 
-			if ent.IsNotFound(err) {
+			err := orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("id = ? AND agent_id = ?", request.CommandID, auth.Agent.ID).
+				Take(&record).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return access.ErrCommandNotFound
 			}
 
@@ -94,14 +93,14 @@ func (s *Service) SubmitCommandResult(
 				return access.ErrCommandConflict
 			}
 
-			if err := txClient.AgentCommand.
-				UpdateOne(record).
-				SetState(state).
-				SetErrorCode(string(request.ErrorCode)).
-				SetFinishedAt(auth.Now).
-				SetUpdatedAt(auth.Now).
-				Exec(ctx); err != nil {
-				return access.ErrUnavailable
+			_, err = updateCommand(orm, record.ID, map[string]any{
+				"state":       state,
+				"error_code":  string(request.ErrorCode),
+				"finished_at": auth.Now,
+				"updated_at":  auth.Now,
+			})
+			if err != nil {
+				return err
 			}
 
 			event := access.SystemAuditEvent(

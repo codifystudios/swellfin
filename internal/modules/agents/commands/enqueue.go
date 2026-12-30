@@ -2,17 +2,17 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -47,18 +47,15 @@ func (s *Service) EnqueueCommand(
 			tx database.Tx,
 			target *model.DeploymentTarget,
 		) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := txClient.Agent.
-				Query().
-				Where(
-					agent.IDEQ(agentID),
-					agent.TargetIDEQ(target.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+			var record model.Agent
 
-			if ent.IsNotFound(err) {
+			err := orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("id = ? AND target_id = ?", agentID, target.ID).
+				Take(&record).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return access.ErrAgentNotFound
 			}
 
@@ -86,16 +83,11 @@ func (s *Service) EnqueueCommand(
 
 			events = append(events, reconciled...)
 
-			count, err := txClient.AgentCommand.
-				Query().
-				Where(
-					agentcommand.AgentIDEQ(record.ID),
-					agentcommand.StateIn(
-						model.CommandStateQueued,
-						model.CommandStateLeased,
-					),
-				).
-				Count(ctx)
+			var count int64
+
+			err = orm.Model(&model.AgentCommand{}).
+				Where("agent_id = ? AND state IN ?", record.ID, openStates()).
+				Count(&count).Error
 			if err != nil {
 				return access.ErrUnavailable
 			}
@@ -104,22 +96,18 @@ func (s *Service) EnqueueCommand(
 				return access.ErrCommandQueueFull
 			}
 
-			command, err := txClient.AgentCommand.
-				Create().
-				SetAgentID(record.ID).
-				SetRequestedBy(userID).
-				SetKind(model.CommandKind(validated.Kind)).
-				SetState(model.CommandStateQueued).
-				SetAttemptCount(0).
-				SetMaxAttempts(validated.MaxAttempts).
-				SetCreatedAt(now).
-				SetUpdatedAt(now).
-				SetExpiresAt(
-					now.Add(validated.TTL).
-						Truncate(time.Microsecond),
-				).
-				Save(ctx)
-			if err != nil {
+			command := &model.AgentCommand{
+				ID:          uuid.New(),
+				AgentID:     record.ID,
+				RequestedBy: userID,
+				Kind:        model.CommandKind(validated.Kind),
+				State:       model.CommandStateQueued,
+				MaxAttempts: validated.MaxAttempts,
+				CreatedAt:   now,
+				UpdatedAt:   now,
+				ExpiresAt:   now.Add(validated.TTL).Truncate(time.Microsecond),
+			}
+			if err := orm.Create(command).Error; err != nil {
 				return access.ErrUnavailable
 			}
 
@@ -160,7 +148,7 @@ func (s *Service) EnqueueCommand(
 
 func summarizeCommand(
 	target *model.DeploymentTarget,
-	record *ent.AgentCommand,
+	record *model.AgentCommand,
 ) CommandSummary {
 	return CommandSummary{
 		ID: record.ID,
@@ -183,4 +171,25 @@ func summarizeCommand(
 		LeaseExpiresAt: record.LeaseExpiresAt,
 		FinishedAt:     record.FinishedAt,
 	}
+}
+
+// openStates are the states of commands that can still change.
+func openStates() []model.CommandState {
+	return []model.CommandState{model.CommandStateQueued, model.CommandStateLeased}
+}
+
+// updateCommand changes the columns of a locked command and returns it as
+// stored.
+func updateCommand(orm *gorm.DB, commandID uuid.UUID, columns map[string]any) (*model.AgentCommand, error) {
+	var updated model.AgentCommand
+
+	update := orm.Model(&updated).
+		Clauses(clause.Returning{}).
+		Where("id = ?", commandID).
+		Updates(columns)
+	if update.Error != nil || update.RowsAffected != 1 {
+		return nil, access.ErrUnavailable
+	}
+
+	return &updated, nil
 }

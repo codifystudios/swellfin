@@ -3,16 +3,17 @@ package commands
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -96,7 +97,7 @@ func (s *Service) PollOnce(
 			tx database.Tx,
 			auth access.Authenticated,
 		) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
 			if err := access.RequireSession(
 				auth,
@@ -119,14 +120,12 @@ func (s *Service) PollOnce(
 
 			events = append(events, reconciled...)
 
-			leased, err := txClient.AgentCommand.
-				Query().
-				Where(
-					agentcommand.AgentIDEQ(auth.Agent.ID),
-					agentcommand.StateEQ(model.CommandStateLeased),
-				).
-				ForUpdate().
-				Only(ctx)
+			var leased model.AgentCommand
+
+			err = orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("agent_id = ? AND state = ?", auth.Agent.ID, model.CommandStateLeased).
+				Take(&leased).Error
 
 			switch {
 			case err == nil:
@@ -142,7 +141,7 @@ func (s *Service) PollOnce(
 						return nil
 					}
 
-					command, err := deliveryCommand(leased)
+					command, err := deliveryCommand(&leased)
 					if err != nil {
 						return err
 					}
@@ -154,11 +153,10 @@ func (s *Service) PollOnce(
 
 				// Retry an expired lease before taking another command.
 				command, err := leaseAgentCommand(
-					ctx,
-					txClient,
+					orm,
 					auth,
 					session.SessionID,
-					leased,
+					&leased,
 				)
 				if err != nil {
 					return err
@@ -168,25 +166,19 @@ func (s *Service) PollOnce(
 
 				return nil
 
-			case !ent.IsNotFound(err):
+			case !errors.Is(err, gorm.ErrRecordNotFound):
 				return access.ErrUnavailable
 			}
 
-			queued, err := txClient.AgentCommand.
-				Query().
-				Where(
-					agentcommand.AgentIDEQ(auth.Agent.ID),
-					agentcommand.StateEQ(model.CommandStateQueued),
-					agentcommand.CreatedAtLTE(auth.Now),
-				).
-				Order(
-					agentcommand.ByCreatedAt(),
-					agentcommand.ByID(),
-				).
-				ForUpdate().
-				First(ctx)
+			var queued model.AgentCommand
 
-			if ent.IsNotFound(err) {
+			err = orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("agent_id = ? AND state = ? AND created_at <= ?",
+					auth.Agent.ID, model.CommandStateQueued, auth.Now).
+				Order("created_at, id").
+				Take(&queued).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}
 
@@ -195,11 +187,10 @@ func (s *Service) PollOnce(
 			}
 
 			command, err := leaseAgentCommand(
-				ctx,
-				txClient,
+				orm,
 				auth,
 				session.SessionID,
-				queued,
+				&queued,
 			)
 			if err != nil {
 				return err
@@ -222,11 +213,10 @@ func (s *Service) PollOnce(
 }
 
 func leaseAgentCommand(
-	ctx context.Context,
-	client *ent.Client,
+	orm *gorm.DB,
 	auth access.Authenticated,
 	sessionID uuid.UUID,
-	record *ent.AgentCommand,
+	record *model.AgentCommand,
 ) (*protocol.Command, error) {
 	if record == nil ||
 		record.AgentID != auth.Agent.ID ||
@@ -261,24 +251,23 @@ func leaseAgentCommand(
 		leaseExpiresAt = record.ExpiresAt
 	}
 
-	updated, err := client.AgentCommand.
-		UpdateOne(record).
-		SetState(model.CommandStateLeased).
-		SetAttemptCount(record.AttemptCount + 1).
-		SetDeliveryID(uuid.New()).
-		SetDeliverySessionID(sessionID).
-		SetLeaseExpiresAt(leaseExpiresAt).
-		SetUpdatedAt(auth.Now).
-		Save(ctx)
+	updated, err := updateCommand(orm, record.ID, map[string]any{
+		"state":               model.CommandStateLeased,
+		"attempt_count":       record.AttemptCount + 1,
+		"delivery_id":         uuid.New(),
+		"delivery_session_id": sessionID,
+		"lease_expires_at":    leaseExpiresAt,
+		"updated_at":          auth.Now,
+	})
 	if err != nil {
-		return nil, access.ErrUnavailable
+		return nil, err
 	}
 
 	return deliveryCommand(updated)
 }
 
 func deliveryCommand(
-	record *ent.AgentCommand,
+	record *model.AgentCommand,
 ) (*protocol.Command, error) {
 	if record == nil ||
 		record.State != model.CommandStateLeased ||
