@@ -94,7 +94,10 @@ func (SecretVersion) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{
 		&entsql.Annotation{
 			Checks: map[string]string{
-				"secret_version_positive": "version > 0",
+				"secret_version_algorithm_length":    "char_length(algorithm) BETWEEN 1 AND 64",
+				"secret_version_key_provider_length": "char_length(key_provider) BETWEEN 1 AND 64",
+				"secret_version_key_id_length":       "char_length(key_id) BETWEEN 1 AND 512",
+				"secret_version_positive":            "version > 0",
 
 				"secret_format_version_positive": "format_version > 0",
 

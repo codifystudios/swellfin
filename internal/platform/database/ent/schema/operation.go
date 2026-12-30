@@ -128,6 +128,9 @@ func (Operation) Indexes() []ent.Index {
 func (Operation) Annotations() []schema.Annotation {
 	return []schema.Annotation{
 		entsql.Checks(map[string]string{
+			"operation_kind_length":            "char_length(kind) BETWEEN 1 AND 80",
+			"operation_idempotency_key_length": "char_length(idempotency_key) BETWEEN 1 AND 128",
+			"operation_error_code_length":      "char_length(error_code) <= 80",
 			"operation_job_id_positive": `
 				river_job_id > 0
 			`,

@@ -3,6 +3,9 @@ package schema
 import (
 	"time"
 
+	"entgo.io/ent/dialect/entsql"
+	entschema "entgo.io/ent/schema"
+
 	"github.com/codify-studios/swellfin/internal/platform/model"
 
 	"entgo.io/ent"
@@ -72,5 +75,19 @@ func (AuditEvent) Indexes() []ent.Index {
 			"created_at",
 			"id",
 		),
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (AuditEvent) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"audit_event_actor_type_valid":     "actor_type IN ('user', 'system', 'service')",
+				"audit_event_outcome_valid":        "outcome IN ('success', 'denied', 'failure')",
+				"audit_event_action_length":        "char_length(action) BETWEEN 1 AND 120",
+				"audit_event_resource_type_length": "char_length(resource_type) BETWEEN 1 AND 64",
+			},
+		},
 	}
 }

@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	entschema "entgo.io/ent/schema"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
@@ -81,5 +83,18 @@ func (Environment) Indexes() []ent.Index {
 			Unique(),
 
 		index.Fields("deployment_target_id"),
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (Environment) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"environment_name_length":        nameLength,
+				"environment_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+				"environment_description_length": "char_length(description) <= 1000",
+			},
+		},
 	}
 }

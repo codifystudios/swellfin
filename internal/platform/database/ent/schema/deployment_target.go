@@ -3,6 +3,8 @@ package schema
 import (
 	"time"
 
+	entschema "entgo.io/ent/schema"
+
 	"github.com/codify-studios/swellfin/internal/platform/model"
 
 	"entgo.io/ent"
@@ -86,5 +88,19 @@ func (DeploymentTarget) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("workspace_id", "slug").
 			Unique(),
+	}
+}
+
+// Annotations adds the rules the database enforces.
+func (DeploymentTarget) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entsql.Annotation{
+			Checks: map[string]string{
+				"deployment_target_name_length":        nameLength,
+				"deployment_target_slug_length":        "char_length(slug) BETWEEN 1 AND 63",
+				"deployment_target_description_length": "char_length(description) <= 1000",
+				"deployment_target_provider_valid":     "provider IN ('docker', 'podman')",
+			},
+		},
 	}
 }

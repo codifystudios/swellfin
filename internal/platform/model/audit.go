@@ -1,6 +1,11 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // ActorType is who caused an audit event.
 type ActorType string
@@ -41,3 +46,20 @@ func (Outcome) Values() []string {
 func (v Outcome) Valid() bool {
 	return slices.Contains(v.Values(), string(v))
 }
+
+// AuditEvent records who did what. It is never changed.
+type AuditEvent struct {
+	ID           uuid.UUID  `gorm:"primaryKey;<-:create"`
+	WorkspaceID  *uuid.UUID `gorm:"<-:create"`
+	ActorType    ActorType  `gorm:"<-:create"`
+	ActorID      *uuid.UUID `gorm:"<-:create"`
+	Action       string     `gorm:"<-:create"`
+	ResourceType string     `gorm:"<-:create"`
+	ResourceID   *uuid.UUID `gorm:"<-:create"`
+	Outcome      Outcome    `gorm:"<-:create"`
+	RequestID    *uuid.UUID `gorm:"<-:create"`
+	CreatedAt    time.Time  `gorm:"<-:create"`
+}
+
+// TableName names the table.
+func (AuditEvent) TableName() string { return "audit_events" }
