@@ -4,19 +4,17 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
+	"errors"
 	"time"
 
-	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
@@ -27,7 +25,7 @@ func (s *Service) Enroll(
 	rawToken string,
 	request protocol.EnrollmentRequest,
 ) (protocol.EnrollmentResponse, error) {
-	if s.g() == nil || s.guard.Store == nil || s.guard.Store.Client == nil || s.guard.Authority == nil {
+	if s.g() == nil || s.guard.Store == nil || s.guard.Store.SQLDB() == nil || s.guard.Authority == nil {
 		return protocol.EnrollmentResponse{}, ErrUnavailable
 	}
 
@@ -59,25 +57,13 @@ func (s *Service) Enroll(
 
 	requestID := access.AuditRequestID(ctx)
 
-	matchTokenHash := func(selector *sql.Selector) {
-		selector.Where(
-			sql.EQ(
-				selector.C(agentenrollmenttoken.FieldTokenHash),
-				tokenHash[:],
-			),
-		)
-	}
-
 	err = s.guard.Store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
-		candidate, err := txClient.AgentEnrollmentToken.
-			Query().
-			Where(matchTokenHash).
-			WithTarget().
-			Only(ctx)
+		var candidate model.AgentEnrollmentToken
 
-		if ent.IsNotFound(err) {
+		err := orm.Where("token_hash = ?", tokenHash[:]).Take(&candidate).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInvalidEnrollmentToken
 		}
 
@@ -85,18 +71,26 @@ func (s *Service) Enroll(
 			return ErrUnavailable
 		}
 
-		if candidate.Edges.Target == nil ||
-			!usableEnrollmentToken(
-				candidate,
-				s.guard.Now().UTC(),
-			) {
+		if !usableEnrollmentToken(&candidate, s.guard.Now().UTC()) {
 			return ErrInvalidEnrollmentToken
+		}
+
+		// The workspace to lock the target in; nothing is decided on this read.
+		var owner model.DeploymentTarget
+
+		err = orm.Select("workspace_id").Where("id = ?", candidate.TargetID).Take(&owner).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrInvalidEnrollmentToken
+		}
+
+		if err != nil {
+			return ErrUnavailable
 		}
 
 		target, err := access.LockTarget(
 			ctx,
-			txClient,
-			candidate.Edges.Target.WorkspaceID,
+			tx.Session,
+			owner.WorkspaceID,
 			candidate.TargetID,
 		)
 
@@ -114,7 +108,7 @@ func (s *Service) Enroll(
 
 		if err := access.RequireAdmin(
 			ctx,
-			txClient,
+			tx.Session,
 			candidate.CreatedBy,
 			target.WorkspaceID,
 			true,
@@ -126,17 +120,13 @@ func (s *Service) Enroll(
 			return err
 		}
 
-		token, err := txClient.AgentEnrollmentToken.
-			Query().
-			Where(
-				agentenrollmenttoken.IDEQ(candidate.ID),
-				agentenrollmenttoken.TargetIDEQ(target.ID),
-				matchTokenHash,
-			).
-			ForUpdate().
-			Only(ctx)
+		var token model.AgentEnrollmentToken
 
-		if ent.IsNotFound(err) {
+		err = orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ? AND target_id = ? AND token_hash = ?", candidate.ID, target.ID, tokenHash[:]).
+			Take(&token).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInvalidEnrollmentToken
 		}
 
@@ -146,17 +136,11 @@ func (s *Service) Enroll(
 
 		now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
-		if !usableEnrollmentToken(token, now) {
+		if !usableEnrollmentToken(&token, now) {
 			return ErrInvalidEnrollmentToken
 		}
 
-		enrolled, err := txClient.Agent.
-			Query().
-			Where(
-				agent.TargetIDEQ(target.ID),
-				agent.RevokedAtIsNil(),
-			).
-			Exist(ctx)
+		enrolled, err := targetEnrolled(orm, target.ID)
 		if err != nil {
 			return ErrUnavailable
 		}
@@ -165,19 +149,7 @@ func (s *Service) Enroll(
 			return ErrInvalidEnrollmentToken
 		}
 
-		keyExists, err := txClient.AgentCredential.
-			Query().
-			Where(func(selector *sql.Selector) {
-				selector.Where(
-					sql.EQ(
-						selector.C(
-							agentcredential.FieldPublicKeyFingerprint,
-						),
-						keyFingerprint[:],
-					),
-				)
-			}).
-			Exist(ctx)
+		keyExists, err := publicKeyKnown(orm, keyFingerprint[:])
 		if err != nil {
 			return ErrUnavailable
 		}
@@ -208,45 +180,43 @@ func (s *Service) Enroll(
 			return ErrUnavailable
 		}
 
-		err = txClient.Agent.
-			Create().
-			SetID(identity.AgentID).
-			SetTargetID(target.ID).
-			SetCreatedAt(now).
-			SetUpdatedAt(now).
-			Exec(ctx)
+		err = orm.Create(&model.Agent{
+			ID:        identity.AgentID,
+			TargetID:  target.ID,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}).Error
 		if err != nil {
 			return ErrUnavailable
 		}
 
-		err = txClient.AgentCredential.
-			Create().
-			SetID(credentialID).
-			SetAgentID(identity.AgentID).
-			SetCertificateDer(issued.CertificateDER).
-			SetFingerprint(issued.Fingerprint[:]).
-			SetPublicKeyFingerprint(
-				issued.PublicKeyFingerprint[:],
-			).
-			SetIssuerFingerprint(
-				issued.IssuerFingerprint[:],
-			).
-			SetState(model.CredentialStateActive).
-			SetNotBefore(issued.NotBefore).
-			SetExpiresAt(issued.ExpiresAt).
-			SetCreatedAt(now).
-			SetActivatedAt(now).
-			Exec(ctx)
+		err = orm.Create(&model.AgentCredential{
+			ID:                   credentialID,
+			AgentID:              identity.AgentID,
+			CertificateDER:       issued.CertificateDER,
+			Fingerprint:          issued.Fingerprint[:],
+			PublicKeyFingerprint: issued.PublicKeyFingerprint[:],
+			IssuerFingerprint:    issued.IssuerFingerprint[:],
+			State:                model.CredentialStateActive,
+			NotBefore:            issued.NotBefore,
+			ExpiresAt:            issued.ExpiresAt,
+			CreatedAt:            now,
+			ActivatedAt:          &now,
+		}).Error
 		if err != nil {
 			return ErrUnavailable
 		}
 
-		err = txClient.AgentEnrollmentToken.
-			UpdateOneID(token.ID).
-			SetConsumedAt(now).
-			Exec(ctx)
-		if err != nil {
+		// The token is checked again and consumed in one statement.
+		consumed := orm.Model(&model.AgentEnrollmentToken{}).
+			Where("id = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?", token.ID, now).
+			Updates(map[string]any{"consumed_at": now})
+		if consumed.Error != nil {
 			return ErrUnavailable
+		}
+
+		if consumed.RowsAffected != 1 {
+			return ErrInvalidEnrollmentToken
 		}
 
 		events = []audit.Event{
@@ -322,7 +292,7 @@ func (s *Service) Enroll(
 }
 
 func usableEnrollmentToken(
-	token *ent.AgentEnrollmentToken,
+	token *model.AgentEnrollmentToken,
 	now time.Time,
 ) bool {
 	return token != nil &&
@@ -330,6 +300,15 @@ func usableEnrollmentToken(
 		token.RevokedAt == nil &&
 		!now.Before(token.CreatedAt) &&
 		now.Before(token.ExpiresAt)
+}
+
+// publicKeyKnown reports whether a certificate was ever issued for the key.
+func publicKeyKnown(orm *gorm.DB, fingerprint []byte) (bool, error) {
+	var count int64
+
+	err := orm.Model(&model.AgentCredential{}).Where("public_key_fingerprint = ?", fingerprint).Count(&count).Error
+
+	return count > 0, err
 }
 
 func csrPublicKeyFingerprint(

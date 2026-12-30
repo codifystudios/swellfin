@@ -3,14 +3,14 @@ package access
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
@@ -40,9 +40,9 @@ func (s *Guard) WithTargetMutation(
 	userID uuid.UUID,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
-	fn func(database.Tx, *ent.DeploymentTarget) error,
+	fn func(database.Tx, *model.DeploymentTarget) error,
 ) error {
-	if s == nil || s.Store == nil || s.Store.Client == nil || s.Authority == nil {
+	if s == nil || s.Store == nil || s.Store.SQLDB() == nil || s.Authority == nil {
 		return ErrUnavailable
 	}
 
@@ -54,11 +54,9 @@ func (s *Guard) WithTargetMutation(
 	}
 
 	err := s.Store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
-
 		if err := RequireAdmin(
 			ctx,
-			txClient,
+			tx.Session,
 			userID,
 			workspaceID,
 			false,
@@ -68,7 +66,7 @@ func (s *Guard) WithTargetMutation(
 
 		target, err := LockTarget(
 			ctx,
-			txClient,
+			tx.Session,
 			workspaceID,
 			targetID,
 		)
@@ -78,7 +76,7 @@ func (s *Guard) WithTargetMutation(
 
 		if err := RequireAdmin(
 			ctx,
-			txClient,
+			tx.Session,
 			userID,
 			workspaceID,
 			true,
@@ -100,7 +98,7 @@ func (s *Guard) WithTargetMutation(
 // RequireAdmin accepts owners and administrators of the workspace.
 func RequireAdmin(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	userID uuid.UUID,
 	workspaceID uuid.UUID,
 	lock bool,
@@ -109,20 +107,16 @@ func RequireAdmin(
 		return ErrAccessDenied
 	}
 
-	query := client.WorkspaceMembership.
-		Query().
-		Where(
-			workspacemembership.UserIDEQ(userID),
-			workspacemembership.WorkspaceIDEQ(workspaceID),
-		)
+	query := db.ORM.WithContext(ctx).Where("user_id = ? AND workspace_id = ?", userID, workspaceID)
 
 	if lock {
-		query = query.ForUpdate()
+		query = query.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
 	}
 
-	membership, err := query.Only(ctx)
+	var membership model.WorkspaceMembership
 
-	if ent.IsNotFound(err) {
+	err := query.Take(&membership).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrAccessDenied
 	}
 
@@ -143,20 +137,17 @@ func RequireAdmin(
 // LockTarget locks the target of the workspace for the transaction.
 func LockTarget(
 	ctx context.Context,
-	client *ent.Client,
+	db database.Session,
 	workspaceID uuid.UUID,
 	targetID uuid.UUID,
-) (*ent.DeploymentTarget, error) {
-	target, err := client.DeploymentTarget.
-		Query().
-		Where(
-			deploymenttarget.IDEQ(targetID),
-			deploymenttarget.WorkspaceIDEQ(workspaceID),
-		).
-		ForUpdate().
-		Only(ctx)
+) (*model.DeploymentTarget, error) {
+	var target model.DeploymentTarget
 
-	if ent.IsNotFound(err) {
+	err := db.ORM.WithContext(ctx).
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("id = ? AND workspace_id = ?", targetID, workspaceID).
+		Take(&target).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrTargetNotFound
 	}
 
@@ -164,7 +155,7 @@ func LockTarget(
 		return nil, ErrUnavailable
 	}
 
-	return target, nil
+	return &target, nil
 }
 
 // SanitizeError hides every error that is not part of the module.

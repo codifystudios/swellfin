@@ -2,16 +2,16 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
@@ -43,17 +43,11 @@ func (s *Service) CreateEnrollmentToken(
 		targetID,
 		func(
 			tx database.Tx,
-			target *ent.DeploymentTarget,
+			target *model.DeploymentTarget,
 		) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			enrolled, err := txClient.Agent.
-				Query().
-				Where(
-					agent.TargetIDEQ(target.ID),
-					agent.RevokedAtIsNil(),
-				).
-				Exist(ctx)
+			enrolled, err := targetEnrolled(orm, target.ID)
 			if err != nil {
 				return ErrUnavailable
 			}
@@ -64,27 +58,18 @@ func (s *Service) CreateEnrollmentToken(
 
 			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
-			previous, err := txClient.AgentEnrollmentToken.
-				Query().
-				Where(
-					agentenrollmenttoken.TargetIDEQ(target.ID),
-					agentenrollmenttoken.ConsumedAtIsNil(),
-					agentenrollmenttoken.RevokedAtIsNil(),
-				).
-				ForUpdate().
-				Only(ctx)
+			var previous model.AgentEnrollmentToken
 
-			if err != nil && !ent.IsNotFound(err) {
+			err = orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("target_id = ? AND consumed_at IS NULL AND revoked_at IS NULL", target.ID).
+				Take(&previous).Error
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrUnavailable
 			}
 
-			if previous != nil {
-				if _, err := revokeToken(
-					ctx,
-					txClient,
-					previous,
-					now,
-				); err != nil {
+			if err == nil {
+				if _, err := revokeToken(orm, &previous, now); err != nil {
 					return err
 				}
 
@@ -109,15 +94,15 @@ func (s *Service) CreateEnrollmentToken(
 
 			token, digest := security.GenerateEnrollmentToken()
 
-			record, err := txClient.AgentEnrollmentToken.
-				Create().
-				SetTargetID(target.ID).
-				SetCreatedBy(userID).
-				SetTokenHash(digest[:]).
-				SetCreatedAt(now).
-				SetExpiresAt(now.Add(ttl)).
-				Save(ctx)
-			if err != nil {
+			record := &model.AgentEnrollmentToken{
+				ID:        uuid.New(),
+				TargetID:  target.ID,
+				CreatedBy: userID,
+				TokenHash: digest[:],
+				CreatedAt: now,
+				ExpiresAt: now.Add(ttl),
+			}
+			if err := orm.Create(record).Error; err != nil {
 				return ErrUnavailable
 			}
 
@@ -184,20 +169,17 @@ func (s *Service) RevokeEnrollmentToken(
 		targetID,
 		func(
 			tx database.Tx,
-			target *ent.DeploymentTarget,
+			target *model.DeploymentTarget,
 		) error {
-			txClient := tx.Ent
+			orm := tx.ORM.WithContext(ctx)
 
-			record, err := txClient.AgentEnrollmentToken.
-				Query().
-				Where(
-					agentenrollmenttoken.IDEQ(tokenID),
-					agentenrollmenttoken.TargetIDEQ(target.ID),
-				).
-				ForUpdate().
-				Only(ctx)
+			record := &model.AgentEnrollmentToken{}
 
-			if ent.IsNotFound(err) {
+			err := orm.
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+				Where("id = ? AND target_id = ?", tokenID, target.ID).
+				Take(record).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrInvalidEnrollmentToken
 			}
 
@@ -220,12 +202,7 @@ func (s *Service) RevokeEnrollmentToken(
 
 			now := s.guard.Now().UTC().Truncate(time.Microsecond)
 
-			record, err = revokeToken(
-				ctx,
-				txClient,
-				record,
-				now,
-			)
+			record, err = revokeToken(orm, record, now)
 			if err != nil {
 				return err
 			}
@@ -268,11 +245,10 @@ func (s *Service) RevokeEnrollmentToken(
 }
 
 func revokeToken(
-	ctx context.Context,
-	txClient *ent.Client,
-	record *ent.AgentEnrollmentToken,
+	orm *gorm.DB,
+	record *model.AgentEnrollmentToken,
 	now time.Time,
-) (*ent.AgentEnrollmentToken, error) {
+) (*model.AgentEnrollmentToken, error) {
 	if record.ConsumedAt != nil {
 		return nil, ErrInvalidEnrollmentToken
 	}
@@ -285,20 +261,31 @@ func revokeToken(
 		return nil, ErrUnavailable
 	}
 
-	updated, err := txClient.AgentEnrollmentToken.
-		UpdateOneID(record.ID).
-		SetRevokedAt(now).
-		Save(ctx)
-	if err != nil {
+	var updated model.AgentEnrollmentToken
+
+	update := orm.Model(&updated).
+		Clauses(clause.Returning{}).
+		Where("id = ?", record.ID).
+		Updates(map[string]any{"revoked_at": now})
+	if update.Error != nil || update.RowsAffected != 1 {
 		return nil, ErrUnavailable
 	}
 
-	return updated, nil
+	return &updated, nil
+}
+
+// targetEnrolled reports whether the target has an agent that is not revoked.
+func targetEnrolled(orm *gorm.DB, targetID uuid.UUID) (bool, error) {
+	var count int64
+
+	err := orm.Model(&model.Agent{}).Where("target_id = ? AND revoked_at IS NULL", targetID).Count(&count).Error
+
+	return count > 0, err
 }
 
 func enrollmentTokenSummary(
-	target *ent.DeploymentTarget,
-	record *ent.AgentEnrollmentToken,
+	target *model.DeploymentTarget,
+	record *model.AgentEnrollmentToken,
 ) EnrollmentTokenSummary {
 	return EnrollmentTokenSummary{
 		ID:          record.ID,
@@ -314,7 +301,7 @@ func enrollmentTokenSummary(
 
 func enrollmentTokenAuditEvent(
 	action audit.Action,
-	target *ent.DeploymentTarget,
+	target *model.DeploymentTarget,
 	tokenID uuid.UUID,
 	userID uuid.UUID,
 	requestID uuid.UUID,
