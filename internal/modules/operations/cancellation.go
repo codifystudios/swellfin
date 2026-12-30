@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -39,7 +39,7 @@ func (s *Service) Cancel(
 	var result CancellationResult
 
 	err := s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		if err := requireOperator(
 			ctx,
@@ -51,17 +51,16 @@ func (s *Service) Cancel(
 			return err
 		}
 
-		record, err := client.Operation.
-			Query().
-			Where(
-				operation.IDEQ(operationID),
-				operation.WorkspaceIDEQ(workspaceID),
-			).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
+		var record model.Operation
+
+		err := orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ? AND workspace_id = ?", operationID, workspaceID).
+			Take(&record).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrNotFound
 		}
+
 		if err != nil {
 			return err
 		}
@@ -119,28 +118,23 @@ func (s *Service) Cancel(
 
 		now := time.Now().UTC()
 
-		update := client.Operation.
-			UpdateOne(record).
-			SetCancelRequestedAt(now)
+		columns := map[string]any{"cancel_requested_at": now}
 
 		switch jobState {
 		case rivertype.JobStateCancelled:
-			update.
-				SetStatus(model.OperationStatusCanceled).
-				SetFinishedAt(now).
-				SetErrorCode("").
-				ClearRunToken()
+			columns["status"] = model.OperationStatusCanceled
+			columns["finished_at"] = now
+			columns["error_code"] = ""
+			columns["run_token"] = nil
 
 		case rivertype.JobStateRunning:
-			update.SetStatus(
-				model.OperationStatusCancelRequested,
-			)
+			columns["status"] = model.OperationStatusCancelRequested
 
 		default:
 			return ErrConflict
 		}
 
-		updated, err := update.Save(ctx)
+		updated, err := updateOperation(orm, record.ID, columns)
 		if err != nil {
 			return err
 		}

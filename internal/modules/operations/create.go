@@ -2,18 +2,18 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
@@ -35,7 +35,7 @@ func (s *Service) Create(
 	var result CreateResult
 
 	err = s.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		orm := tx.ORM.WithContext(ctx)
 
 		if err := requireOperator(
 			ctx,
@@ -47,12 +47,13 @@ func (s *Service) Create(
 			return err
 		}
 
-		_, err := client.Workspace.
-			Query().
-			Where(workspace.IDEQ(workspaceID)).
-			ForUpdate().
-			Only(ctx)
-		if ent.IsNotFound(err) {
+		var owner model.Workspace
+
+		err := orm.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Select("id").Where("id = ?", workspaceID).
+			Take(&owner).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return workspaces.ErrAccessDenied
 		}
 
@@ -70,15 +71,12 @@ func (s *Service) Create(
 			return err
 		}
 
-		existing, err := client.Operation.
-			Query().
-			Where(
-				operation.WorkspaceIDEQ(workspaceID),
-				operation.KindEQ(string(input.Kind)),
-				operation.IdempotencyKeyEQ(input.IdempotencyKey),
-			).
-			Only(ctx)
+		var existing model.Operation
 
+		err = orm.
+			Where("workspace_id = ? AND kind = ? AND idempotency_key = ?",
+				workspaceID, string(input.Kind), input.IdempotencyKey).
+			Take(&existing).Error
 		if err == nil {
 			if existing.RequestedBy == nil ||
 				*existing.RequestedBy != actorID {
@@ -93,7 +91,7 @@ func (s *Service) Create(
 			return nil
 		}
 
-		if !ent.IsNotFound(err) {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 
@@ -112,20 +110,19 @@ func (s *Service) Create(
 			return ErrQueueUnavailable
 		}
 
-		record, err := client.Operation.
-			Create().
-			SetID(operationID).
-			SetWorkspaceID(workspaceID).
-			SetRequestedBy(actorID).
-			SetKind(string(input.Kind)).
-			SetIdempotencyKey(input.IdempotencyKey).
-			SetStatus(model.OperationStatusQueued).
-			SetRiverJobID(jobID).
-			SetMaxAttempts(policy.maxAttempts).
-			SetTimeoutSeconds(
-				int(policy.timeout / time.Second),
-			).
-			Save(ctx)
+		record := model.Operation{
+			ID:             operationID,
+			WorkspaceID:    workspaceID,
+			RequestedBy:    &actorID,
+			Kind:           string(input.Kind),
+			IdempotencyKey: input.IdempotencyKey,
+			Status:         model.OperationStatusQueued,
+			RiverJobID:     jobID,
+			MaxAttempts:    policy.maxAttempts,
+			TimeoutSeconds: int(policy.timeout / time.Second),
+		}
+
+		err = orm.Create(&record).Error
 		if database.IsConstraintError(err) {
 			return ErrConflict
 		}
