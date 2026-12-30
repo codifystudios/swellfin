@@ -391,6 +391,11 @@
             ]
           },
           "scope": {
+            "enum": [
+              "workspace",
+              "project",
+              "environment"
+            ],
             "type": "string"
           },
           "updatedAt": {

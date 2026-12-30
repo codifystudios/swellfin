@@ -510,7 +510,8 @@ export interface components {
             latestVersion: number;
             name: string;
             projectId: string | null;
-            scope: string;
+            /** @enum {string} */
+            scope: "workspace" | "project" | "environment";
             /** Format: date-time */
             updatedAt: string;
             workspaceId: string;

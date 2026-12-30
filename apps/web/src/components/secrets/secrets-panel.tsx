@@ -67,7 +67,7 @@ export function SecretsPanel(props: SecretsPanelProps) {
 }
 
 function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPanelProps) {
-  const { client, connection } = useRealtime();
+  const { connection } = useRealtime();
   const { revoke } = useSecretAccess();
   const queryClient = useQueryClient();
   const [action, setAction] = useState<SecretAction | null>(null);
@@ -76,7 +76,7 @@ function SecretsManager({ userId, scope, title, readOnly, canDelete }: SecretsPa
 
   const query = useQuery({
     queryKey: secretListQueryKey(userId, scope),
-    queryFn: () => listSecrets(client, scope),
+    queryFn: () => listSecrets(scope),
     enabled: connected,
     staleTime: 0,
     gcTime: 0,

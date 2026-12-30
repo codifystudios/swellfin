@@ -185,7 +185,7 @@ export function SecretActionDialog({
     setErrorMessage(null);
 
     try {
-      await writeSecret(client, scope, action, isDelete ? confirmation : name, valueBase64);
+      await writeSecret(scope, action, isDelete ? confirmation : name, valueBase64);
 
       if (mounted.current) {
         onCommitted(messages[action.kind]);
