@@ -90,7 +90,7 @@ Secrets have to hold up against a future quantum computer.
 | --- | --- |
 | Wiring | Uber Fx, one `fx.Module` per feature, checked with `fx.ValidateApp` |
 | HTTP and OpenAPI | Huma on chi |
-| Database | go-jet on pgx, migrations in plain SQL |
+| Database | GORM, versioned migrations in plain SQL, no AutoMigrate |
 | Jobs and schedules | River |
 | Cache, if one is needed | Valkey with `valkey-go` |
 | Tasks and tool versions | moon and proto |

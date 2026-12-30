@@ -53,7 +53,7 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
   - [ ] Verify authorization, last-owner protection and transactional audit rollback.
 - [x] [Add distributed broker and subscription refresh integration tests (#4)](https://github.com/codifystudios/swellfin/issues/4)
 - [x] [Adopt the shared style guide and enforce it in CI (#63)](https://github.com/codifystudios/swellfin/issues/63)
-- [ ] [Restructure packages, wire with Uber Fx and migrate to go-jet (#65)](https://github.com/codifystudios/swellfin/issues/65)
+- [ ] [Restructure packages, wire with Uber Fx and move to GORM (#65)](https://github.com/codifystudios/swellfin/issues/65)
 
 **Outcome:** contributors can build and verify changes; security-sensitive actions and distributed realtime behavior have explicit test coverage.
 
@@ -289,7 +289,7 @@ The initial release is intended to support the following workflow:
 - Persist meaningful Git and target changes and make user actions explicitly authorized. Automation is opt-in and policy-driven.
 - Isolate build execution, caches, secrets and resources. Do not equate rootless execution with complete hostile multi-tenant isolation.
 - Write all automated unit and integration tests in Go. Run formatting, linting and production builds for the web application in CI.
-- Keep database changes reproducible through versioned migrations. Atlas generates them from Ent until [#65](https://github.com/codifystudios/swellfin/issues/65) moves to go-jet and plain SQL.
+- Keep database changes reproducible through versioned migrations. Atlas generates them from Ent until [#65](https://github.com/codifystudios/swellfin/issues/65) moves to GORM and plain SQL with goose.
 - Follow the [style guide](docs/style-guide.md).
 - Verify provider compatibility, dependencies and security properties before advertising support.
 - Avoid committing delivery dates, release versions or production-readiness claims until their prerequisites and release gates are satisfied.
