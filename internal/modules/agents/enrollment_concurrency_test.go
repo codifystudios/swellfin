@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestAgentEnrollmentConcurrent(t *testing.T) {
@@ -306,37 +306,17 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 
 	var failedCredentialID uuid.UUID
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if fail && row.Action == string(audit.ActionAgentCredentialActivated) {
+			failures++
+			if row.ResourceID != uuid.Nil {
+				failedCredentialID = row.ResourceID
+			}
+			return injectedErr
+		}
 
-					if ok && event.Op() == ent.OpCreate && fail {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(
-								audit.ActionAgentCredentialActivated,
-							) {
-							failures++
-
-							if id, exists := event.ResourceID(); exists {
-								failedCredentialID = id
-							}
-
-							return nil, injectedErr
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("failing final audit event during enrollment")
 

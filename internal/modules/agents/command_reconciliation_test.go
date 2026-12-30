@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -11,8 +10,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func newTestCommandReconciler(
@@ -189,29 +188,13 @@ func TestAgentCommandReconciliationFailureIsIsolated(t *testing.T) {
 		failing, healthy = foreign, own
 	}
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if row.WorkspaceID == failing.Identity.WorkspaceID {
+			return errors.New("injected audit failure")
+		}
 
-					if ok {
-						workspaceID, exists := event.WorkspaceID()
-
-						if exists &&
-							workspaceID == failing.Identity.WorkspaceID {
-							return nil, errors.New("injected audit failure")
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	err := reconcileAllTestCommands(
 		t,

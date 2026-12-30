@@ -2,8 +2,6 @@ package environments
 
 import (
 	"context"
-	"net/url"
-	"os"
 	"testing"
 	"time"
 
@@ -21,7 +19,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
-	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
 type environmentFixture struct {
@@ -41,46 +38,6 @@ type environmentFixture struct {
 	memberID   uuid.UUID
 	viewerID   uuid.UUID
 	outsiderID uuid.UUID
-}
-
-func openEnvironmentTest(
-	t *testing.T,
-) (context.Context, *ent.Client, string) {
-	t.Helper()
-
-	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
-	if databaseURL == "" {
-		t.Skip("SWELLFIN_TEST_DATABASE_URL is not set")
-	}
-
-	parsedURL, err := url.Parse(databaseURL)
-	if err != nil || parsedURL.Path != "/swellfin_test" {
-		t.Fatal("environment tests require swellfin_test database")
-	}
-
-	ctx, cancel := context.WithTimeout(
-		context.Background(),
-		60*time.Second,
-	)
-	t.Cleanup(cancel)
-
-	store, err := database.Open(ctx, databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() {
-		store.Close()
-	})
-
-	hash, err := security.HashPassword(
-		"integration-test-password",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return ctx, store.Client, hash
 }
 
 func newEnvironmentFixture(

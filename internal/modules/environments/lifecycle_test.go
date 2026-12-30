@@ -13,10 +13,10 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestEnvironmentLifecycle(t *testing.T) {
@@ -713,7 +713,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 }
 
 func TestEnvironmentAuditRollback(t *testing.T) {
-	ctx, client, hash := openEnvironmentTest(t)
+	ctx, client, hash, faults := openFaultyEnvironmentTest(t)
 
 	f := newEnvironmentFixture(t, ctx, client, hash)
 
@@ -721,32 +721,13 @@ func TestEnvironmentAuditRollback(t *testing.T) {
 
 	var failAction audit.Action
 
-	client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	faults.FailAudit(func(row faultdb.AuditRow) error {
+		if row.WorkspaceID == f.workspaceID && row.Action == string(failAction) {
+			return expectedErr
+		}
 
-					if ok && event.Op() == ent.OpCreate {
-						workspaceID, hasWorkspace := event.WorkspaceID()
-						action, hasAction := event.Action()
-
-						if hasWorkspace &&
-							workspaceID == f.workspaceID &&
-							hasAction &&
-							action == string(failAction) {
-							return nil, expectedErr
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	failAction = audit.ActionEnvironmentCreated
 

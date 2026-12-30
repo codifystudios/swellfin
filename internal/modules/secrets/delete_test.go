@@ -1,7 +1,6 @@
 package secrets
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -9,9 +8,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestSecretDelete(t *testing.T) {
@@ -290,24 +289,13 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	failAudit := false
 
-	f.client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					if failAudit {
-						return nil, errors.New(
-							"simulated audit persistence failure",
-						)
-					}
+	f.faults.FailAudit(func(_ faultdb.AuditRow) error {
+		if failAudit {
+			return errors.New("simulated audit persistence failure")
+		}
 
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	input := DeleteInput{
 		ConfirmationName: item.Name,

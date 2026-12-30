@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"context"
 	"crypto/tls"
 	"errors"
 	"testing"
@@ -11,9 +10,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func helloTestAgent(
@@ -475,31 +474,14 @@ func TestAgentSessionActivationRollback(t *testing.T) {
 	failAudit := true
 	failures := 0
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failAudit && row.Action == string(audit.ActionAgentCredentialActivated) {
+			failures++
+			return injectedErr
+		}
 
-					if ok && event.Op() == ent.OpCreate {
-						action, exists := event.Action()
-
-						if exists &&
-							failAudit &&
-							action == string(audit.ActionAgentCredentialActivated) {
-							failures++
-							return nil, injectedErr
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("injecting credential activation audit failure")
 

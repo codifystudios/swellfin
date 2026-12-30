@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func (f commandResultFixture) revoke(t *testing.T) error {
@@ -114,29 +114,13 @@ func TestAgentCommandCancelAuditRollback(t *testing.T) {
 
 	failing := true
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failing && row.Action == string(audit.ActionAgentCommandCanceled) {
+			return errors.New("injected cancel audit failure")
+		}
 
-					if ok && failing {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(audit.ActionAgentCommandCanceled) {
-							return nil, errors.New("injected cancel audit failure")
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	if err := f.revoke(t); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)

@@ -1,16 +1,15 @@
 package agents
 
 import (
-	"context"
 	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestEnrollmentTokenConcurrentCreate(t *testing.T) {
@@ -164,32 +163,14 @@ func TestEnrollmentTokenAuditRollback(t *testing.T) {
 	failAction := audit.ActionAgentEnrollmentTokenCreated
 	failures := 0
 
-	f.store.Client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if failAction != "" && row.Action == string(failAction) {
+			failures++
+			return injectedErr
+		}
 
-					if ok && event.Op() == ent.OpCreate {
-						action, exists := event.Action()
-
-						if exists &&
-							failAction != "" &&
-							action == string(failAction) {
-							failures++
-
-							return nil, injectedErr
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("failing audit persistence during token replacement")
 

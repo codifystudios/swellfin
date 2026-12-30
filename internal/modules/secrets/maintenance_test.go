@@ -1,16 +1,15 @@
 package secrets
 
 import (
-	"context"
 	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestSecretMaintenanceBatch(t *testing.T) {
@@ -314,37 +313,16 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 	fail := true
 	attempts := 0
 
-	f.client.AuditEvent.Use(
-		func(next ent.Mutator) ent.Mutator {
-			return ent.MutateFunc(
-				func(
-					ctx context.Context,
-					mutation ent.Mutation,
-				) (ent.Value, error) {
-					event, ok := mutation.(*ent.AuditEventMutation)
+	f.faults.FailAudit(func(row faultdb.AuditRow) error {
+		if fail && row.Action == string(audit.ActionSecretKeyRewrapped) {
+			attempts++
+			if attempts == 2 {
+				return errors.New("injected batch failure")
+			}
+		}
 
-					if ok &&
-						event.Op() == ent.OpCreate &&
-						fail {
-						action, exists := event.Action()
-
-						if exists &&
-							action == string(audit.ActionSecretKeyRewrapped) {
-							attempts++
-
-							if attempts == 2 {
-								return nil, errors.New(
-									"injected batch failure",
-								)
-							}
-						}
-					}
-
-					return next.Mutate(ctx, mutation)
-				},
-			)
-		},
-	)
+		return nil
+	})
 
 	t.Log("interrupting batch after first committed version")
 

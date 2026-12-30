@@ -20,11 +20,12 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func newSetupTestClient(
 	t *testing.T,
-) (context.Context, *ent.Client) {
+) (context.Context, *ent.Client, *faultdb.Faults) {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -93,10 +94,7 @@ func newSetupTestClient(
 
 	parsedURL.RawQuery = query.Encode()
 
-	db, err := sql.Open("pgx", parsedURL.String())
-	if err != nil {
-		t.Fatal(err)
-	}
+	db, faults := faultdb.OpenDB(t, parsedURL.String())
 
 	driver := entsql.OpenDB(dialect.Postgres, db)
 
@@ -128,7 +126,7 @@ func newSetupTestClient(
 		t.Fatal(err)
 	}
 
-	return ctx, client
+	return ctx, client, faults
 }
 
 func testSetupInput() SetupInput {
@@ -190,7 +188,7 @@ func requireSetupCounts(
 
 func TestSetupAudit(t *testing.T) {
 	t.Run("initializes workspace and records audit event", func(t *testing.T) {
-		ctx, client := newSetupTestClient(t)
+		ctx, client, _ := newSetupTestClient(t)
 
 		requestID := uuid.New()
 		ctx = logging.WithRequestID(ctx, requestID)
@@ -248,7 +246,7 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("generates request ID when missing", func(t *testing.T) {
-		ctx, client := newSetupTestClient(t)
+		ctx, client, _ := newSetupTestClient(t)
 
 		if err := Setup(
 			ctx,
@@ -270,7 +268,7 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("rejects repeated initialization", func(t *testing.T) {
-		ctx, client := newSetupTestClient(t)
+		ctx, client, _ := newSetupTestClient(t)
 
 		input := testSetupInput()
 
@@ -288,20 +286,13 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("rolls back setup when audit fails", func(t *testing.T) {
-		ctx, client := newSetupTestClient(t)
+		ctx, client, faults := newSetupTestClient(t)
 
 		auditError := errors.New("audit unavailable")
 
-		client.AuditEvent.Use(
-			func(_ ent.Mutator) ent.Mutator {
-				return ent.MutateFunc(func(
-					_ context.Context,
-					_ ent.Mutation,
-				) (ent.Value, error) {
-					return nil, auditError
-				})
-			},
-		)
+		faults.FailAudit(func(_ faultdb.AuditRow) error {
+			return auditError
+		})
 
 		err := Setup(
 			ctx,
@@ -320,7 +311,7 @@ func TestSetupAudit(t *testing.T) {
 	})
 
 	t.Run("does not audit invalid setup", func(t *testing.T) {
-		ctx, client := newSetupTestClient(t)
+		ctx, client, _ := newSetupTestClient(t)
 
 		input := testSetupInput()
 		input.Email = "invalid-email"

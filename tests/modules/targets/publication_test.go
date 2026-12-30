@@ -1,7 +1,6 @@
 package targets_test
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 // probe keeps what was published, can look at the database at that moment and
@@ -46,14 +46,12 @@ func TestTargetChangesAreAtomicAndAnnouncedAfterCommit(t *testing.T) {
 	})
 
 	failAudit := false
-	env.Client.AuditEvent.Use(func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-			if failAudit {
-				return nil, errors.New("audit persistence failed")
-			}
+	env.Faults.FailAudit(func(_ faultdb.AuditRow) error {
+		if failAudit {
+			return errors.New("audit persistence failed")
+		}
 
-			return next.Mutate(ctx, mutation)
-		})
+		return nil
 	})
 
 	create := func(path, body string) string {
