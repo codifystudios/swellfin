@@ -24,6 +24,7 @@ func main() {
 	root.AddCommand(
 		cli.NewSetupCommand(),
 		cli.NewTokenCommand(),
+		cli.NewTLSCommand(),
 		cli.NewSecretsCommand(),
 		cli.NewJobsCommand(),
 		cli.NewAgentCommand(),
