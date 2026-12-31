@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
-	"github.com/codify-studios/swellfin/internal/transport/events"
+	"github.com/codify-studios/swellfin/internal/platform/realtime/events"
 )
 
 // gate is the authorization of one session, changed while a stream is open.

@@ -10,7 +10,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
-	"github.com/codify-studios/swellfin/internal/transport/events"
+	"github.com/codify-studios/swellfin/internal/platform/realtime/events"
 )
 
 // eventAccess lets every member follow a workspace, and its owners and admins

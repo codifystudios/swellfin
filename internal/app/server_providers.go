@@ -20,12 +20,13 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
+	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
+	"github.com/codify-studios/swellfin/internal/platform/realtime/events"
 	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/internal/platform/session"
-	"github.com/codify-studios/swellfin/internal/transport/events"
 	httptransport "github.com/codify-studios/swellfin/internal/transport/http"
 )
 
@@ -177,7 +178,7 @@ func newHTTPServer(
 ) (*http.Server, error) {
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           httptransport.NewRouter(store.Ping, frontend.stream, frontend.login, api),
+		Handler:           httpapi.NewRouter(store.Ping, frontend.stream, frontend.login, api),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
