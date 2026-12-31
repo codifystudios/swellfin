@@ -60,7 +60,7 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | --- | --- | --- |
 | Wiring | Uber Fx in server and worker, by hand in the CLI | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | API | Huma and OpenAPI under `/api/v1`, document at `/api/openapi.json`; login under `/api/auth` | — |
-| Database | GORM, plain SQL migrations applied by Atlas | GORM, plain SQL migrations with goose ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Database | GORM, plain SQL migrations with goose | — |
 | Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 
@@ -145,7 +145,7 @@ images. A digest is not a security review or a guarantee of reproducibility.
 
 ## 6. Durable jobs and deployment reconciliation
 
-The durable job foundation uses River OSS with PostgreSQL and a separately runnable Go worker (`cmd/worker`). Operation state and River job insertion share a single SQL transaction through the database transaction adapter. River migrations are versioned separately from Atlas application migrations.
+The durable job foundation uses River OSS with PostgreSQL and a separately runnable Go worker (`cmd/worker`). Operation state and River job insertion share a single SQL transaction through the database transaction adapter. River migrations are versioned separately from application migrations.
 Keep business state in relational tables, not solely queue entries.
 Use one actual transaction for durable mutation plus enqueue, or a tested
 transactional outbox where the ORM and queue transaction APIs differ.
@@ -265,8 +265,7 @@ redaction and backpressure. Audit events remain separate from telemetry.
 7. Kubernetes, Flux, CNB, external providers and stronger isolation as later milestones.
 
 Complete remaining membership/administration audit work (#3) before public
-release. Every schema change uses versioned SQL migrations, applied by Atlas
-until [#65](https://github.com/codifystudios/swellfin/issues/65) replaces it with goose. All
+release. Every schema change uses versioned SQL migrations, applied by goose. All
 automated application tests are in Go; frontend quality uses existing
 format/lint/build checks. Validate real providers under integration tests
 with isolated resources. Release requirements include backup/restore,

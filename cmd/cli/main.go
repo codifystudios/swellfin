@@ -28,6 +28,7 @@ func main() {
 		cli.NewHealthCommand(),
 		cli.NewSecretsCommand(),
 		cli.NewJobsCommand(),
+		cli.NewDatabaseCommand(),
 		cli.NewAgentCommand(),
 	)
 

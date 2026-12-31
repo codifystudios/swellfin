@@ -1,3 +1,4 @@
+-- +goose Up
 -- Drop index "secret_workspace_id_name" from table: "secrets"
 DROP INDEX "secret_workspace_id_name";
 -- Modify "secrets" table

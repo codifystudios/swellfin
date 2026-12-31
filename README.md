@@ -48,7 +48,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Area | Technology |
 | --- | --- |
 | Backend | Go |
-| Database | PostgreSQL, GORM, Atlas |
+| Database | PostgreSQL, GORM, goose |
 | Sessions | PostgreSQL |
 | Durable jobs | River OSS, PostgreSQL |
 | API and live updates | Huma (OpenAPI), Server-Sent Events |
@@ -95,7 +95,7 @@ scripts/         Development and maintenance scripts
 
 ## Local development
 
-Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, Node.js, pnpm, Moon, Atlas and Docker Compose before starting. PostgreSQL is provided by the local Compose configuration.
+Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, Node.js, pnpm, Moon and Docker Compose before starting. PostgreSQL is provided by the local Compose configuration.
 
 ### Quick start
 

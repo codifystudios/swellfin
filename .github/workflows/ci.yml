@@ -61,16 +61,10 @@ jobs:
         with:
           auto-install: true
 
-      - name: Setup Atlas
-        uses: ariga/setup-atlas@faac62728ba43fdb33f8a304971906342cc5b724
-        with:
-          version: "v1.4.0"
-
       - name: Display toolchain versions
         run: |
           go version
           moon --version
-          atlas version
           docker compose version
 
       - name: Download Go dependencies
@@ -107,10 +101,10 @@ jobs:
             up -d --wait --wait-timeout 120
 
       - name: Apply database migrations
-        run: atlas migrate apply --env local
+        run: go run ./cmd/cli db migrate
 
       - name: Check database migration status
-        run: atlas migrate status --env local
+        run: go run ./cmd/cli db status
 
       - name: Apply River migrations
         run: moon run backend:jobs-migrate

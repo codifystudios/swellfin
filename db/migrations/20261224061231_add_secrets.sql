@@ -1,3 +1,4 @@
+-- +goose Up
 -- Create "secrets" table
 CREATE TABLE "secrets" ("id" uuid NOT NULL, "name" character varying NOT NULL, "created_at" timestamptz NOT NULL, "updated_at" timestamptz NOT NULL, "disabled_at" timestamptz NULL, "environment_id" uuid NULL, "workspace_id" uuid NOT NULL, PRIMARY KEY ("id"), CONSTRAINT "secrets_environments_secrets" FOREIGN KEY ("environment_id") REFERENCES "environments" ("id") ON UPDATE NO ACTION ON DELETE RESTRICT, CONSTRAINT "secrets_workspaces_secrets" FOREIGN KEY ("workspace_id") REFERENCES "workspaces" ("id") ON UPDATE NO ACTION ON DELETE RESTRICT, CONSTRAINT "secret_name_format" CHECK ((name)::text ~ '^[A-Z_][A-Z0-9_]{0,127}$'::text));
 -- Create index "secret_environment_id_name" to table: "secrets"

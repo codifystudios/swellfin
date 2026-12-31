@@ -5,12 +5,12 @@ fileGroups:
     - 'cmd/**/*'
     - 'internal/**/*'
     - 'tests/**/*'
+    - 'db/**/*'
     - 'go.mod'
     - 'go.sum'
 
   migrations:
     - 'db/migrations/**/*'
-    - 'atlas.hcl'
 
 tasks:
   dev:
@@ -71,7 +71,7 @@ tasks:
       set -a
       source .env
       set +a
-      atlas migrate apply --env local
+      go run ./cmd/cli db migrate
     inputs:
       - '@group(migrations)'
     options:
@@ -82,7 +82,7 @@ tasks:
       set -a
       source .env
       set +a
-      atlas migrate status --env local
+      go run ./cmd/cli db status
     inputs:
       - '@group(migrations)'
     options:

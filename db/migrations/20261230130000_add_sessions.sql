@@ -1,3 +1,4 @@
+-- +goose Up
 -- Browser sessions of the dashboard. Only the SHA-256 hash of a token is stored.
 CREATE TABLE "sessions" (
   "token_hash" bytea NOT NULL,
