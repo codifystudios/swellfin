@@ -8,7 +8,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 
 ## Foundation — implemented
 
-- Go backend, PostgreSQL, GORM and Atlas migrations.
+- Go backend, PostgreSQL, GORM and goose migrations.
 - HTTP authentication, session management and workspace memberships with role-based access control.
 - Project creation, listing, details, editing, archival, restoration and safe permanent deletion.
 - Project-scoped environment management, including the environment lifecycle.
@@ -289,7 +289,7 @@ The initial release is intended to support the following workflow:
 - Persist meaningful Git and target changes and make user actions explicitly authorized. Automation is opt-in and policy-driven.
 - Isolate build execution, caches, secrets and resources. Do not equate rootless execution with complete hostile multi-tenant isolation.
 - Write all automated unit and integration tests in Go. Run formatting, linting and production builds for the web application in CI.
-- Keep database changes reproducible through versioned migrations. Atlas applies them until [#65](https://github.com/codifystudios/swellfin/issues/65) moves to goose.
+- Keep database changes reproducible through versioned migrations. `swellfin db migrate` applies them with goose.
 - Follow the [style guide](docs/style-guide.md).
 - Verify provider compatibility, dependencies and security properties before advertising support.
 - Avoid committing delivery dates, release versions or production-readiness claims until their prerequisites and release gates are satisfied.

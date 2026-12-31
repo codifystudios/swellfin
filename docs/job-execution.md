@@ -77,7 +77,7 @@ currently implemented operation types.
 
 ## Database migrations
 
-Application schemas are versioned SQL migrations, applied by Atlas.
+Application schemas are versioned SQL migrations, applied by `swellfin db migrate`.
 
 River maintains its own versioned database migrations in the same PostgreSQL
 database.
@@ -87,7 +87,7 @@ Apply both migration sets before starting the worker.
 Migration execution is explicit. Workers validate the River migration state
 rather than automatically modifying database schemas at startup.
 
-River migration versions are tracked separately from the Atlas migration history.
+River migration versions are tracked separately from the application migration history.
 
 ## Transactional enqueueing
 

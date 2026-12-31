@@ -1,3 +1,4 @@
+-- +goose Up
 -- Modify "agent_commands" table
 ALTER TABLE "agent_commands" ADD CONSTRAINT "agent_command_error_code_length" CHECK (char_length((error_code)::text) <= 64);
 -- Modify "agents" table

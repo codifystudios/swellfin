@@ -74,8 +74,8 @@ func TestModelsMatchTheSchema(t *testing.T) {
 	}
 
 	for _, table := range tables {
-		// Sessions are plain SQL; River and Atlas own their tables.
-		other := table == "sessions" || table == "atlas_schema_revisions" || strings.HasPrefix(table, "river_")
+		// Sessions are plain SQL; River and goose own their tables.
+		other := table == "sessions" || table == "goose_db_version" || strings.HasPrefix(table, "river_")
 		if !other && !slices.Contains(modeled, table) {
 			t.Errorf("table %s has no model", table)
 		}

@@ -13,7 +13,7 @@ The repository's [`.prototools`](../.prototools) file is the source of truth for
 | pnpm | 12.30.1 |
 | Moon | 2.6.6 |
 
-The CI workflow also uses Atlas v1.4.0 and golangci-lint v2.16.0. Install Atlas, golangci-lint and Docker with a Compose version supporting `up --wait`. PostgreSQL is provided by the repository's Compose configuration; no standalone host installation is required.
+The CI workflow also uses golangci-lint v2.16.0. Install golangci-lint and Docker with a Compose version supporting `up --wait`. PostgreSQL is provided by the repository's Compose configuration; no standalone host installation is required.
 
 If using proto, install the configured toolchain from the repository root with `proto install`. An equivalent local version manager is fine if it supplies the same versions.
 
@@ -83,7 +83,7 @@ docker compose --env-file .env \
 
 The application uses two separate versioned migration mechanisms:
 
-- Atlas applies the versioned SQL migrations of the application schema.
+- `swellfin db migrate` applies the versioned SQL migrations of the application schema with [goose](https://github.com/pressly/goose).
 - River manages its durable PostgreSQL job queue schema.
 
 Both migration sets use the configured PostgreSQL database and must be applied before starting the worker.
@@ -97,8 +97,8 @@ Run the migrations against the configured development database. The subprocess e
   . ./.env
   set +a
 
-  atlas migrate apply --env local
-  atlas migrate status --env local
+  go run ./cmd/cli db migrate
+  go run ./cmd/cli db status
 
   go run ./cmd/cli jobs migrate
 )
@@ -207,7 +207,7 @@ This checks formatting, runs Oxlint with warnings treated as failures, and perfo
 
 The integration suites use `SWELLFIN_TEST_DATABASE_URL`. Never point this variable at development or production data.
 
-The following subshell reuses the Compose configuration with a separate project name, a separate port and a fresh `swellfin_test` database. It applies the Atlas and River migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
+The following subshell reuses the Compose configuration with a separate project name, a separate port and a fresh `swellfin_test` database. It applies the application and River migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
 
 Run it from the repository root with Bash or Zsh. The example port `55433` must be available. Do not run multiple copies on the same port at the same time.
 
@@ -229,8 +229,8 @@ Run it from the repository root with Bash or Zsh. The example port `55433` must 
 
   "${compose[@]}" up -d --wait --wait-timeout 120
 
-  atlas migrate apply --env local
-  atlas migrate status --env local
+  go run ./cmd/cli db migrate
+  go run ./cmd/cli db status
 
   go run ./cmd/cli jobs migrate
 
@@ -262,20 +262,24 @@ It requires a supported container runtime, OpenSSL, curl and Go. The script star
 
 The schema is what the SQL migrations under `db/migrations/` create. GORM reads and writes it through the structs in `internal/platform/model/` and never changes it. When changing the schema:
 
-1. Create an empty migration with a descriptive name and write the SQL.
-2. Update the checksum file.
-3. Change the models to match. A column that can be NULL needs a pointer field.
-4. Review the SQL, then apply it to the development database and run the isolated integration tests. One of them compares the models with the migrated tables.
+1. Add `db/migrations/<YYYYMMDDHHMMSS>_<name>.sql` with a version later than the last one. Its first line is `-- +goose Up`, followed by the SQL. A statement that contains semicolons, such as a function, goes between `-- +goose StatementBegin` and `-- +goose StatementEnd`.
+2. Change the models to match. A column that can be NULL needs a pointer field.
+3. Review the SQL, then apply it to the development database and run the isolated integration tests. One of them compares the models with the migrated tables.
 
 ```bash
-atlas migrate new add_example_field --dir file://db/migrations
-# edit the new file under db/migrations/
-atlas migrate hash --dir file://db/migrations
+printf -- '-- +goose Up\n' > "db/migrations/$(date -u +%Y%m%d%H%M%S)_add_example_field.sql"
+# write the SQL into the new file
 moon run backend:migrate-apply
 moon run backend:migrate-status
 ```
 
-Replace `add_example_field` with a name describing the actual change. Commit the migration, the updated `atlas.sum` and the models together. Do not edit a migration that has been released.
+Replace `add_example_field` with a name describing the actual change. The migrations are built into the binary. Commit the migration and the models together. Do not edit a migration that has been released: nothing detects the change, and databases that have it will not run it again.
+
+### Databases that Atlas migrated
+
+Until [#65](https://github.com/codifystudios/swellfin/issues/65) Atlas applied the migrations. The first `swellfin db migrate` on such a database records the versions Atlas applied and then runs only the missing ones. The table of Atlas stays. Do not run Atlas against the database afterwards: its history no longer advances, so it would try to apply newer migrations again. `swellfin db status` shows beforehand what would run and changes nothing.
+
+Back the database up first. The command refuses, without changing anything, when a migration was applied only partly, when versions are missing in between or unknown, or when there are tables without a history.
 
 River migration upgrades are tied to the pinned River module version. Review upstream migration changes before updating River and apply the queue migrations explicitly:
 

@@ -6,6 +6,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY cmd ./cmd
+COPY db ./db
 COPY internal ./internal
 ENV CGO_ENABLED=0
 RUN go build -trimpath -ldflags="-s -w" -o /out/swellfin-server ./cmd/server \

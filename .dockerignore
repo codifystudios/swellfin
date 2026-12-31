@@ -3,4 +3,5 @@
 !go.mod
 !go.sum
 !cmd
+!db
 !internal

@@ -28,16 +28,9 @@ services:
       retries: 10
 
   migrate:
-    image: arigaio/atlas:1.4.0-community
-    command:
-      - migrate
-      - apply
-      - --dir
-      - file:///migrations
-      - --url
-      - "postgres://swellfin:${SWELLFIN_POSTGRES_PASSWORD:?set SWELLFIN_POSTGRES_PASSWORD}@postgres:5432/swellfin?sslmode=disable&search_path=public"
-    volumes:
-      - ../../db/migrations:/migrations:ro
+    <<: *image
+    command: ["swellfin", "db", "migrate"]
+    environment: *database
     depends_on:
       postgres:
         condition: service_healthy

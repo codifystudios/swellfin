@@ -1,3 +1,4 @@
+-- +goose Up
 -- Create "users" table
 CREATE TABLE "users" ("id" uuid NOT NULL, "email" character varying NOT NULL, "display_name" character varying NOT NULL, "password_hash" character varying NOT NULL, "is_active" boolean NOT NULL DEFAULT true, "created_at" timestamptz NOT NULL, "updated_at" timestamptz NOT NULL, PRIMARY KEY ("id"));
 -- Create index "users_email_key" to table: "users"
