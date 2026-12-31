@@ -61,7 +61,7 @@ New code follows the [style guide](style-guide.md). Today and planned differ her
 | Wiring | Uber Fx in server and worker, by hand in the CLI | one Uber Fx module per feature ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 | API | Huma and OpenAPI under `/api/v1`, document at `/api/openapi.json`; login under `/api/auth` | — |
 | Database | GORM, plain SQL migrations with goose | — |
-| Layout | `internal/transport` | handlers in the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
+| Layout | `internal/app`, `modules`, `integrations` and `platform`; `depguard` checks the import direction | — |
 | Tests | next to the code | under `tests/` ([#65](https://github.com/codifystudios/swellfin/issues/65)) |
 
 ## 3. Resource model and authorization
