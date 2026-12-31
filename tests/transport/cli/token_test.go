@@ -13,12 +13,13 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/spf13/cobra"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/transport/cli"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 // emptyInstance gives the commands a schema of their own, because setup only
@@ -64,9 +65,7 @@ func emptyInstance(t *testing.T) *database.Store {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	if err := store.Client.Schema.Create(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	dbq.Migrate(t.Context(), t, store.SQLDB())
 
 	return store
 }
@@ -92,10 +91,10 @@ func setup(t *testing.T, args ...string) (string, string, error) {
 	return run(t, cli.NewSetupCommand(), append([]string{"--headless", "--slug", "tidefly"}, args...)...)
 }
 
-func tokenCount(t *testing.T, client *ent.Client) int {
+func tokenCount(t *testing.T, client *gorm.DB) int {
 	t.Helper()
 
-	count, err := client.ServiceToken.Query().Count(t.Context())
+	count, err := dbq.Count[model.ServiceToken](client.WithContext(t.Context()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +104,7 @@ func tokenCount(t *testing.T, client *ent.Client) int {
 
 func TestHeadlessSetup(t *testing.T) {
 	store := emptyInstance(t)
-	client := store.Client
+	client := store.Session().ORM
 	file := filepath.Join(t.TempDir(), "token")
 
 	stdout, stderr, err := setup(t, "--token-name", "tidefly", "--token-role", "owner", "--token-file", file)
@@ -132,12 +131,12 @@ func TestHeadlessSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	users, err := client.User.Query().Count(t.Context())
+	users, err := dbq.Count[model.User](client.WithContext(t.Context()))
 	if err != nil || users != 0 {
 		t.Fatalf("users %d, %v", users, err)
 	}
 
-	event, err := client.AuditEvent.Query().Only(t.Context())
+	event, err := dbq.Only[model.AuditEvent](client.WithContext(t.Context()))
 	if err != nil || event.ActorType != model.ActorTypeSystem || event.ActorID != nil {
 		t.Fatalf("audit %+v, %v", event, err)
 	}
@@ -154,7 +153,7 @@ func TestHeadlessSetup(t *testing.T) {
 
 func TestHeadlessSetupKeepsExistingFiles(t *testing.T) {
 	store := emptyInstance(t)
-	client := store.Client
+	client := store.Session().ORM
 	file := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(file, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
@@ -177,7 +176,7 @@ func TestHeadlessSetupKeepsExistingFiles(t *testing.T) {
 		t.Fatalf("file: %q, %v", data, err)
 	}
 
-	workspaces, err := client.Workspace.Query().Count(t.Context())
+	workspaces, err := dbq.Count[model.Workspace](client.WithContext(t.Context()))
 	if err != nil || workspaces != 0 {
 		t.Fatalf("workspaces %d, %v", workspaces, err)
 	}

@@ -6,18 +6,12 @@ import (
 	"errors"
 	"fmt"
 
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	"gorm.io/gorm"
-
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 )
 
-// Session reads and writes through Ent or GORM, on the pool or inside one
-// transaction. Ent goes away with #65. Start every GORM query with
-// ORM.WithContext(ctx).
+// Session reads and writes through GORM, on the pool or inside one
+// transaction. Start every query with ORM.WithContext(ctx).
 type Session struct {
-	Ent *ent.Client
 	ORM *gorm.DB
 }
 
@@ -30,26 +24,7 @@ type Tx struct {
 
 // Session works on the pool, outside any transaction.
 func (s *Store) Session() Session {
-	return Session{Ent: s.Client, ORM: s.orm}
-}
-
-// txDriver lets Ent work inside a transaction it did not open.
-type txDriver struct {
-	dialect.Driver
-}
-
-// Tx joins the running transaction: Ent wraps some writes in one of its own.
-func (d *txDriver) Tx(ctx context.Context) (dialect.Tx, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	return dialect.NopTx(d), nil
-}
-
-// Close leaves the transaction to InTx.
-func (d *txDriver) Close() error {
-	return nil
+	return Session{ORM: s.orm}
 }
 
 // InTx runs fn in one transaction and commits when it returns nil. A nil opts
@@ -80,11 +55,7 @@ func (s *Store) InTx(ctx context.Context, opts *sql.TxOptions, fn func(Tx) error
 	orm := s.orm.Session(&gorm.Session{NewDB: true, Context: ctx})
 	orm.Statement.ConnPool = tx
 
-	client := ent.NewClient(ent.Driver(&txDriver{
-		Driver: entsql.NewDriver(dialect.Postgres, entsql.Conn{ExecQuerier: tx}),
-	}))
-
-	if err = fn(Tx{Session: Session{Ent: client, ORM: orm}, SQL: tx}); err != nil {
+	if err = fn(Tx{Session: Session{ORM: orm}, SQL: tx}); err != nil {
 		return err
 	}
 

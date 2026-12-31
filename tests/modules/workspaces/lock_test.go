@@ -14,29 +14,30 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 // A role lookup holds the row that grants the role until the transaction ends.
 func TestRoleLocksTheGrantingRow(t *testing.T) {
 	store := openTestDatabase(t)
-	userID, workspaceID := createMember(t, store.Client)
+	userID, workspaceID := createMember(t, store.Session().ORM)
 	tokenID := uuid.New()
 	hash := sha256.Sum256(tokenID[:])
 
-	_, err := store.Client.ServiceToken.Create().
-		SetID(tokenID).
-		SetWorkspaceID(workspaceID).
-		SetName("Lock Test").
-		SetRole(model.RoleAdmin).
-		SetTokenHash(hash[:]).
-		SetExpiresAt(time.Now().Add(time.Hour)).
-		Save(t.Context())
+	_, err := dbq.Create(t.Context(), store.Session().ORM, &model.ServiceToken{
+		ID:          tokenID,
+		WorkspaceID: workspaceID,
+		Name:        "Lock Test",
+		Role:        model.RoleAdmin,
+		TokenHash:   hash[:],
+		ExpiresAt:   time.Now().Add(time.Hour),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() {
-		if err := store.Client.ServiceToken.DeleteOneID(tokenID).Exec(context.Background()); err != nil {
+		if err := dbq.DeleteByID[model.ServiceToken](context.Background(), store.Session().ORM, tokenID); err != nil {
 			t.Errorf("cleanup: %v", err)
 		}
 	})

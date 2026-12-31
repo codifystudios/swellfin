@@ -10,8 +10,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type operationEnqueueFunc func(
@@ -364,10 +365,7 @@ func TestOperationCreateRollback(t *testing.T) {
 				t.Fatal("operation was not attempted")
 			}
 
-			exists, err := f.store.Client.Operation.
-				Query().
-				Where(operation.IDEQ(operationID)).
-				Exist(f.ctx)
+			exists, err := dbq.Exist[model.Operation](f.store.Session().ORM.WithContext(f.ctx).Where("id = ?", operationID))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -10,9 +10,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestEnvironmentService(t *testing.T) {
@@ -149,15 +149,7 @@ func TestEnvironmentService(t *testing.T) {
 			}
 		}
 
-		count, err := client.AuditEvent.
-			Query().
-			Where(
-				auditevent.WorkspaceIDEQ(f.workspaceID),
-				auditevent.ResourceTypeEQ(
-					string(audit.ResourceEnvironment),
-				),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("workspace_id = ? AND resource_type = ?", f.workspaceID, string(audit.ResourceEnvironment)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -702,17 +694,7 @@ func TestEnvironmentService(t *testing.T) {
 			"production",
 		)
 
-		_, err := client.WorkspaceMembership.
-			Delete().
-			Where(
-				workspacemembership.WorkspaceIDEQ(
-					f.workspaceID,
-				),
-				workspacemembership.UserIDEQ(
-					f.memberID,
-				),
-			).
-			Exec(ctx)
+		_, err := dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ? AND user_id = ?", f.workspaceID, f.memberID))
 		if err != nil {
 			t.Fatal(err)
 		}

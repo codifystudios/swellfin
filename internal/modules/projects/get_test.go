@@ -12,10 +12,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestProjectGet(t *testing.T) {
@@ -158,10 +158,7 @@ func TestProjectGet(t *testing.T) {
 	})
 
 	t.Run("matches authoritative project timestamps", func(t *testing.T) {
-		record, err := store.Client.Project.Get(
-			ctx,
-			primaryID,
-		)
+		record, err := dbq.Get[model.Project](ctx, store.Session().ORM, primaryID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,13 +282,7 @@ func TestProjectGet(t *testing.T) {
 	})
 
 	t.Run("rejects access after membership revocation", func(t *testing.T) {
-		count, err := store.Client.WorkspaceMembership.
-			Delete().
-			Where(
-				workspacemembership.UserIDEQ(fixture.viewerID),
-				workspacemembership.WorkspaceIDEQ(fixture.workspaceID),
-			).
-			Exec(ctx)
+		count, err := dbq.Delete[model.WorkspaceMembership](store.Session().ORM.WithContext(ctx).Where("user_id = ? AND workspace_id = ?", fixture.viewerID, fixture.workspaceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -321,10 +312,7 @@ func TestProjectGet(t *testing.T) {
 			primaryID,
 			secondaryID,
 		} {
-			events, err := store.Client.AuditEvent.
-				Query().
-				Where(auditevent.ResourceIDEQ(projectID)).
-				All(ctx)
+			events, err := dbq.All[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ?", projectID))
 			if err != nil {
 				t.Fatal(err)
 			}

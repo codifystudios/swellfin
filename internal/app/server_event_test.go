@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -73,10 +72,9 @@ func requireEventRoles(t *testing.T, databaseURL, address, cookie string, worksp
 	setRole := func(role model.Role) {
 		t.Helper()
 
-		if err := store.Client.WorkspaceMembership.Update().
-			Where(workspacemembership.WorkspaceIDEQ(workspaceID)).
-			SetRole(role).
-			Exec(t.Context()); err != nil {
+		if err := store.Session().ORM.WithContext(t.Context()).Model(&model.WorkspaceMembership{}).
+			Where("workspace_id = ?", workspaceID).
+			Updates(map[string]any{"role": role}).Error; err != nil {
 			t.Fatal(err)
 		}
 	}

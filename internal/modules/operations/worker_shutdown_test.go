@@ -12,6 +12,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestOperationWorkerGracefulShutdown(t *testing.T) {
@@ -153,10 +155,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 		0,
 	)
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,10 +233,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 		t.Fatal("replacement worker did not execute operation")
 	}
 
-	current, err = f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err = dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

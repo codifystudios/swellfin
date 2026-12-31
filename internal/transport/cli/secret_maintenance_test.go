@@ -11,20 +11,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestSecretMaintenanceCLIValidation(t *testing.T) {
@@ -177,7 +172,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 		store.Close()
 	})
 
-	client := store.Client
+	client := store.Session().ORM
 
 	workspaceID, ownerID := createMaintenanceCLIFixture(
 		t,
@@ -273,11 +268,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	original, err := client.SecretVersion.
-		Query().
-		Where(secretversion.SecretIDEQ(secretID)).
-		Order(secretversion.ByVersion()).
-		All(ctx)
+	original, err := dbq.All[model.SecretVersion](client.WithContext(ctx).Where("secret_id = ?", secretID).Order("version"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,11 +339,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 		t.Fatal("unexpected dry run output")
 	}
 
-	afterDryRun, err := client.SecretVersion.
-		Query().
-		Where(secretversion.SecretIDEQ(secretID)).
-		Order(secretversion.ByVersion()).
-		All(ctx)
+	afterDryRun, err := dbq.All[model.SecretVersion](client.WithContext(ctx).Where("secret_id = ?", secretID).Order("version"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,11 +453,7 @@ func TestSecretMaintenanceCLIIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	migrated, err := client.SecretVersion.
-		Query().
-		Where(secretversion.SecretIDEQ(secretID)).
-		Order(secretversion.ByVersion()).
-		All(ctx)
+	migrated, err := dbq.All[model.SecretVersion](client.WithContext(ctx).Where("secret_id = ?", secretID).Order("version"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +536,7 @@ func createMaintenanceCLIFixture(
 ) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 
-	client := store.Client
+	client := store.Session().ORM
 
 	workspaceID := uuid.New()
 	ownerID := uuid.New()
@@ -575,31 +558,33 @@ func createMaintenanceCLIFixture(
 	}
 
 	err = store.InTx(ctx, nil, func(shared database.Tx) error {
-		tx := shared.Ent
-		_, err := tx.User.Create().
-			SetID(ownerID).
-			SetEmail(ownerID.String() + "@example.com").
-			SetDisplayName("CLI Integration Test").
-			SetPasswordHash(hash).
-			Save(ctx)
+		client := shared.ORM
+		_, err := dbq.Create(ctx, client, &model.User{
+			ID:           ownerID,
+			Email:        ownerID.String() + "@example.com",
+			DisplayName:  "CLI Integration Test",
+			PasswordHash: hash,
+			IsActive:     true,
+		})
 		if err != nil {
 			return err
 		}
 
-		_, err = tx.Workspace.Create().
-			SetID(workspaceID).
-			SetName("CLI Integration Test").
-			SetSlug("test-" + workspaceID.String()).
-			Save(ctx)
+		_, err = dbq.Create(ctx, client, &model.Workspace{
+			ID:   workspaceID,
+			Name: "CLI Integration Test",
+			Slug: "test-" + workspaceID.String(),
+		})
 		if err != nil {
 			return err
 		}
 
-		_, err = tx.WorkspaceMembership.Create().
-			SetUserID(ownerID).
-			SetWorkspaceID(workspaceID).
-			SetRole(model.RoleOwner).
-			Save(ctx)
+		_, err = dbq.Create(ctx, client, &model.WorkspaceMembership{
+			UserID:      ownerID,
+			WorkspaceID: workspaceID,
+			Role:        model.RoleOwner,
+			ID:          uuid.New(),
+		})
 
 		return err
 	},
@@ -613,7 +598,7 @@ func createMaintenanceCLIFixture(
 
 func cleanupMaintenanceCLIFixture(
 	t *testing.T,
-	client *ent.Client,
+	client *gorm.DB,
 	workspaceID uuid.UUID,
 	ownerID uuid.UUID,
 ) {
@@ -631,45 +616,39 @@ func cleanupMaintenanceCLIFixture(
 	}{
 		{
 			name: "audit events",
-			run: client.AuditEvent.Delete().
-				Where(auditevent.WorkspaceIDEQ(workspaceID)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+			},
 		},
 		{
 			name: "secret versions",
-			run: client.SecretVersion.Delete().
-				Where(
-					secretversion.HasSecretWith(
-						secret.WorkspaceIDEQ(workspaceID),
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.SecretVersion](client.WithContext(ctx).Where("secret_id IN (SELECT id FROM secrets WHERE workspace_id = ?)", workspaceID))
+			},
 		},
 		{
 			name: "secrets",
-			run: client.Secret.Delete().
-				Where(secret.WorkspaceIDEQ(workspaceID)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Secret](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+			},
 		},
 		{
 			name: "memberships",
-			run: client.WorkspaceMembership.Delete().
-				Where(
-					workspacemembership.WorkspaceIDEQ(workspaceID),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+			},
 		},
 		{
 			name: "workspace",
-			run: client.Workspace.Delete().
-				Where(workspace.IDEQ(workspaceID)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](client.WithContext(ctx).Where("id = ?", workspaceID))
+			},
 		},
 		{
 			name: "user",
-			run: client.User.Delete().
-				Where(user.IDEQ(ownerID)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](client.WithContext(ctx).Where("id = ?", ownerID))
+			},
 		},
 	}
 
@@ -687,26 +666,13 @@ func cleanupMaintenanceCLIFixture(
 func requireMaintenanceCLIAudits(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	workspaceID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(workspaceID),
-			auditevent.ActionEQ(
-				string(audit.ActionSecretKeyRewrapped),
-			),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecretVersion),
-			),
-			auditevent.ActorTypeEQ(model.ActorTypeSystem),
-			auditevent.ActorIDIsNil(),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("workspace_id = ? AND action = ? AND resource_type = ? AND actor_type = ? AND actor_id IS NULL", workspaceID, string(audit.ActionSecretKeyRewrapped), string(audit.ResourceSecretVersion), model.ActorTypeSystem))
 	if err != nil {
 		t.Fatal(err)
 	}

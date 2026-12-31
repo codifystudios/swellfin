@@ -10,9 +10,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -175,10 +174,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 		t.Fatal("unexpected replacement command")
 	}
 
-	previous, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		first.ID,
-	)
+	previous, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, first.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,12 +215,7 @@ func requireOriginalCommandUnchanged(
 ) {
 	t.Helper()
 
-	records, err := f.store.Client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(original.Identity.AgentID),
-		).
-		All(f.ctx)
+	records, err := dbq.All[model.AgentCommand](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ?", original.Identity.AgentID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,16 +251,7 @@ func requireCommandAuditCount(
 ) {
 	t.Helper()
 
-	count, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionEQ(string(action)),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceAgentCommand),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action = ? AND resource_type = ?", f.workspaceID, string(action), string(audit.ResourceAgentCommand)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -81,12 +81,7 @@ func TestEnrollmentTokenConcurrentCreate(t *testing.T) {
 
 	t.Log("verifying exactly one unrevoked token remains")
 
-	records, err := f.store.Client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDEQ(f.targetID),
-		).
-		All(f.ctx)
+	records, err := dbq.All[model.AgentEnrollmentToken](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ?", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +268,7 @@ func TestEnrollmentTokenAuditRollback(t *testing.T) {
 		t.Fatal("replacement reused original token")
 	}
 
-	previous, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, first.Metadata.ID)
+	previous, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, first.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,12 +299,7 @@ func requireOriginalTokenUnchanged(
 ) {
 	t.Helper()
 
-	records, err := f.store.Client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDEQ(f.targetID),
-		).
-		All(f.ctx)
+	records, err := dbq.All[model.AgentEnrollmentToken](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ?", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,16 +328,7 @@ func requireTokenAuditCount(
 ) {
 	t.Helper()
 
-	count, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionEQ(string(action)),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceAgentEnrollmentToken),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action = ? AND resource_type = ?", f.workspaceID, string(action), string(audit.ResourceAgentEnrollmentToken)))
 	if err != nil {
 		t.Fatal(err)
 	}

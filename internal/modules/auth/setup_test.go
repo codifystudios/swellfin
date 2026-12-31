@@ -12,12 +12,13 @@ import (
 
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -100,7 +101,7 @@ func newSetupTestClient(
 		}
 	})
 
-	client, db := store.Client, store.SQLDB()
+	db := store.SQLDB()
 
 	// Verify isolation before creating or modifying any tables.
 	var currentSchema string
@@ -116,9 +117,7 @@ func newSetupTestClient(
 		t.Fatal("test database schema isolation failed")
 	}
 
-	if err := client.Schema.Create(ctx); err != nil {
-		t.Fatal(err)
-	}
+	dbq.Migrate(ctx, t, db)
 
 	return ctx, store, faults
 }
@@ -136,7 +135,7 @@ func testSetupInput() SetupInput {
 func requireSetupCounts(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	expected int,
 ) {
 	t.Helper()
@@ -146,20 +145,28 @@ func requireSetupCounts(
 		count func(context.Context) (int, error)
 	}{
 		{
-			name:  "users",
-			count: client.User.Query().Count,
+			name: "users",
+			count: func(ctx context.Context) (int, error) {
+				return dbq.Count[model.User](client.WithContext(ctx))
+			},
 		},
 		{
-			name:  "workspaces",
-			count: client.Workspace.Query().Count,
+			name: "workspaces",
+			count: func(ctx context.Context) (int, error) {
+				return dbq.Count[model.Workspace](client.WithContext(ctx))
+			},
 		},
 		{
-			name:  "memberships",
-			count: client.WorkspaceMembership.Query().Count,
+			name: "memberships",
+			count: func(ctx context.Context) (int, error) {
+				return dbq.Count[model.WorkspaceMembership](client.WithContext(ctx))
+			},
 		},
 		{
-			name:  "audit events",
-			count: client.AuditEvent.Query().Count,
+			name: "audit events",
+			count: func(ctx context.Context) (int, error) {
+				return dbq.Count[model.AuditEvent](client.WithContext(ctx))
+			},
 		},
 	}
 
@@ -183,7 +190,7 @@ func requireSetupCounts(
 func TestSetupAudit(t *testing.T) {
 	t.Run("initializes workspace and records audit event", func(t *testing.T) {
 		ctx, store, _ := newSetupTestClient(t)
-		client := store.Client
+		client := store.Session().ORM
 
 		requestID := uuid.New()
 		ctx = logging.WithRequestID(ctx, requestID)
@@ -196,19 +203,17 @@ func TestSetupAudit(t *testing.T) {
 
 		requireSetupCounts(t, ctx, client, 1)
 
-		account, err := client.User.Query().Only(ctx)
+		account, err := dbq.Only[model.User](client.WithContext(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		workspace, err := client.Workspace.Query().Only(ctx)
+		workspace, err := dbq.Only[model.Workspace](client.WithContext(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		membership, err := client.WorkspaceMembership.
-			Query().
-			Only(ctx)
+		membership, err := dbq.Only[model.WorkspaceMembership](client.WithContext(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,7 +224,7 @@ func TestSetupAudit(t *testing.T) {
 			t.Fatal("invalid initial workspace membership")
 		}
 
-		record, err := client.AuditEvent.Query().Only(ctx)
+		record, err := dbq.Only[model.AuditEvent](client.WithContext(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -242,7 +247,7 @@ func TestSetupAudit(t *testing.T) {
 
 	t.Run("generates request ID when missing", func(t *testing.T) {
 		ctx, store, _ := newSetupTestClient(t)
-		client := store.Client
+		client := store.Session().ORM
 
 		if err := Setup(
 			ctx,
@@ -252,7 +257,7 @@ func TestSetupAudit(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		record, err := client.AuditEvent.Query().Only(ctx)
+		record, err := dbq.Only[model.AuditEvent](client.WithContext(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -265,7 +270,7 @@ func TestSetupAudit(t *testing.T) {
 
 	t.Run("rejects repeated initialization", func(t *testing.T) {
 		ctx, store, _ := newSetupTestClient(t)
-		client := store.Client
+		client := store.Session().ORM
 
 		input := testSetupInput()
 
@@ -284,7 +289,7 @@ func TestSetupAudit(t *testing.T) {
 
 	t.Run("rolls back setup when audit fails", func(t *testing.T) {
 		ctx, store, faults := newSetupTestClient(t)
-		client := store.Client
+		client := store.Session().ORM
 
 		auditError := errors.New("audit unavailable")
 
@@ -310,7 +315,7 @@ func TestSetupAudit(t *testing.T) {
 
 	t.Run("does not audit invalid setup", func(t *testing.T) {
 		ctx, store, _ := newSetupTestClient(t)
-		client := store.Client
+		client := store.Session().ORM
 
 		input := testSetupInput()
 		input.Email = "invalid-email"

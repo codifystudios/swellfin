@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,20 +14,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type agentHTTPFixture struct {
@@ -110,47 +106,45 @@ func newAgentHTTPFixture(t *testing.T) agentHTTPFixture {
 	}
 
 	err = store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		client := tx.ORM
 
-		err := client.User.
-			Create().
-			SetID(f.ownerID).
-			SetEmail(f.ownerID.String() + "@example.com").
-			SetDisplayName("Agent HTTP Integration Test").
-			SetPasswordHash(hash).
-			Exec(ctx)
+		err := dbq.Insert(ctx, client, &model.User{
+			ID:           f.ownerID,
+			Email:        f.ownerID.String() + "@example.com",
+			DisplayName:  "Agent HTTP Integration Test",
+			PasswordHash: hash,
+			IsActive:     true,
+		})
 		if err != nil {
 			return err
 		}
 
-		err = client.Workspace.
-			Create().
-			SetID(f.workspaceID).
-			SetName("Agent HTTP Integration Test").
-			SetSlug("test-" + f.workspaceID.String()).
-			Exec(ctx)
+		err = dbq.Insert(ctx, client, &model.Workspace{
+			ID:   f.workspaceID,
+			Name: "Agent HTTP Integration Test",
+			Slug: "test-" + f.workspaceID.String(),
+		})
 		if err != nil {
 			return err
 		}
 
-		err = client.WorkspaceMembership.
-			Create().
-			SetUserID(f.ownerID).
-			SetWorkspaceID(f.workspaceID).
-			SetRole(model.RoleOwner).
-			Exec(ctx)
+		err = dbq.Insert(ctx, client, &model.WorkspaceMembership{
+			UserID:      f.ownerID,
+			WorkspaceID: f.workspaceID,
+			Role:        model.RoleOwner,
+			ID:          uuid.New(),
+		})
 		if err != nil {
 			return err
 		}
 
-		return client.DeploymentTarget.
-			Create().
-			SetID(f.targetID).
-			SetWorkspaceID(f.workspaceID).
-			SetName("Agent HTTP Test Target").
-			SetSlug("target-" + f.targetID.String()).
-			SetProvider(model.ProviderDocker).
-			Exec(ctx)
+		return dbq.Insert(ctx, client, &model.DeploymentTarget{
+			ID:          f.targetID,
+			WorkspaceID: f.workspaceID,
+			Name:        "Agent HTTP Test Target",
+			Slug:        "target-" + f.targetID.String(),
+			Provider:    model.ProviderDocker,
+		})
 	},
 	)
 	if err != nil {
@@ -172,7 +166,7 @@ func cleanupAgentHTTPFixture(
 	)
 	defer cancel()
 
-	client := f.store.Client
+	client := f.store.Session().ORM
 
 	steps := []struct {
 		name string
@@ -181,14 +175,8 @@ func cleanupAgentHTTPFixture(
 		{
 			"commands",
 			func() error {
-				_, err := client.AgentCommand.
-					Delete().
-					Where(
-						agentcommand.HasAgentWith(
-							agent.TargetIDEQ(f.targetID),
-						),
-					).
-					Exec(ctx)
+				_, err := dbq.Delete[model.AgentCommand](client.WithContext(ctx).
+					Where("agent_id IN (SELECT id FROM agents WHERE target_id = ?)", f.targetID))
 
 				return err
 			},
@@ -196,14 +184,8 @@ func cleanupAgentHTTPFixture(
 		{
 			"credentials",
 			func() error {
-				_, err := client.AgentCredential.
-					Delete().
-					Where(
-						agentcredential.HasAgentWith(
-							agent.TargetIDEQ(f.targetID),
-						),
-					).
-					Exec(ctx)
+				_, err := dbq.Delete[model.AgentCredential](client.WithContext(ctx).
+					Where("agent_id IN (SELECT id FROM agents WHERE target_id = ?)", f.targetID))
 
 				return err
 			},
@@ -211,10 +193,7 @@ func cleanupAgentHTTPFixture(
 		{
 			"agents",
 			func() error {
-				_, err := client.Agent.
-					Delete().
-					Where(agent.TargetIDEQ(f.targetID)).
-					Exec(ctx)
+				_, err := dbq.Delete[model.Agent](client.WithContext(ctx).Where("target_id = ?", f.targetID))
 
 				return err
 			},
@@ -222,12 +201,7 @@ func cleanupAgentHTTPFixture(
 		{
 			"enrollment tokens",
 			func() error {
-				_, err := client.AgentEnrollmentToken.
-					Delete().
-					Where(
-						agentenrollmenttoken.TargetIDEQ(f.targetID),
-					).
-					Exec(ctx)
+				_, err := dbq.Delete[model.AgentEnrollmentToken](client.WithContext(ctx).Where("target_id = ?", f.targetID))
 
 				return err
 			},
@@ -235,20 +209,13 @@ func cleanupAgentHTTPFixture(
 		{
 			"target",
 			func() error {
-				return client.DeploymentTarget.
-					DeleteOneID(f.targetID).
-					Exec(ctx)
+				return dbq.DeleteByID[model.DeploymentTarget](ctx, client, f.targetID)
 			},
 		},
 		{
 			"audit events",
 			func() error {
-				_, err := client.AuditEvent.
-					Delete().
-					Where(
-						auditevent.WorkspaceIDEQ(f.workspaceID),
-					).
-					Exec(ctx)
+				_, err := dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id = ?", f.workspaceID))
 
 				return err
 			},
@@ -256,14 +223,7 @@ func cleanupAgentHTTPFixture(
 		{
 			"memberships",
 			func() error {
-				_, err := client.WorkspaceMembership.
-					Delete().
-					Where(
-						workspacemembership.WorkspaceIDEQ(
-							f.workspaceID,
-						),
-					).
-					Exec(ctx)
+				_, err := dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ?", f.workspaceID))
 
 				return err
 			},
@@ -271,17 +231,13 @@ func cleanupAgentHTTPFixture(
 		{
 			"workspace",
 			func() error {
-				return client.Workspace.
-					DeleteOneID(f.workspaceID).
-					Exec(ctx)
+				return dbq.DeleteByID[model.Workspace](ctx, client, f.workspaceID)
 			},
 		},
 		{
 			"owner",
 			func() error {
-				return client.User.
-					DeleteOneID(f.ownerID).
-					Exec(ctx)
+				return dbq.DeleteByID[model.User](ctx, client, f.ownerID)
 			},
 		},
 	}
@@ -289,7 +245,7 @@ func cleanupAgentHTTPFixture(
 	for _, step := range steps {
 		err := step.run()
 
-		if err != nil && !ent.IsNotFound(err) {
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			t.Errorf(
 				"cleanup %s: %v",
 				step.name,

@@ -11,9 +11,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -41,19 +41,18 @@ func createPendingTestCredential(
 		t.Fatal(err)
 	}
 
-	err = f.store.Client.AgentCredential.
-		Create().
-		SetID(credentialID).
-		SetAgentID(identity.AgentID).
-		SetState(model.CredentialStatePending).
-		SetCertificateDer(issued.CertificateDER).
-		SetFingerprint(issued.Fingerprint[:]).
-		SetPublicKeyFingerprint(issued.PublicKeyFingerprint[:]).
-		SetIssuerFingerprint(issued.IssuerFingerprint[:]).
-		SetNotBefore(issued.NotBefore).
-		SetExpiresAt(issued.ExpiresAt).
-		SetCreatedAt(now).
-		Exec(f.ctx)
+	err = dbq.Insert(f.ctx, f.store.Session().ORM, &model.AgentCredential{
+		ID:                   credentialID,
+		AgentID:              identity.AgentID,
+		State:                model.CredentialStatePending,
+		CertificateDER:       issued.CertificateDER,
+		Fingerprint:          issued.Fingerprint[:],
+		PublicKeyFingerprint: issued.PublicKeyFingerprint[:],
+		IssuerFingerprint:    issued.IssuerFingerprint[:],
+		NotBefore:            issued.NotBefore,
+		ExpiresAt:            issued.ExpiresAt,
+		CreatedAt:            now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,10 +208,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		t.Fatal("agent session was not cleared")
 	}
 
-	record, err := f.store.Client.Agent.Get(
-		f.ctx,
-		response.Identity.AgentID,
-	)
+	record, err := dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, response.Identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +228,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		response.Credential.ID,
 		pendingID,
 	} {
-		credential, err := f.store.Client.AgentCredential.Get(
-			f.ctx,
-			id,
-		)
+		credential, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -258,15 +251,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		ErrAgentRevoked,
 	)
 
-	events, err := f.store.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionIn(
-				string(audit.ActionAgentRevoked),
-				string(audit.ActionAgentCredentialRevoked),
-			),
-		).
-		All(f.ctx)
+	events, err := dbq.All[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action IN ?", f.workspaceID, []any{string(audit.ActionAgentRevoked), string(audit.ActionAgentCredentialRevoked)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,15 +325,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		t.Fatal("repeated revocation changed the timestamp")
 	}
 
-	count, err := f.store.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionIn(
-				string(audit.ActionAgentRevoked),
-				string(audit.ActionAgentCredentialRevoked),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action IN ?", f.workspaceID, []any{string(audit.ActionAgentRevoked), string(audit.ActionAgentCredentialRevoked)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,10 +334,7 @@ func TestAgentRevocationIntegration(t *testing.T) {
 		t.Fatal("repeated revocation created new audit events")
 	}
 
-	token, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		replacement.Metadata.ID,
-	)
+	token, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, replacement.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,10 +447,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal("failed revocation returned an agent")
 	}
 
-	record, err := f.store.Client.Agent.Get(
-		f.ctx,
-		response.Identity.AgentID,
-	)
+	record, err := dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, response.Identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,10 +458,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal("agent revocation was not rolled back")
 	}
 
-	active, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		response.Credential.ID,
-	)
+	active, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, response.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,10 +468,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal("active credential revocation was not rolled back")
 	}
 
-	pending, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		pendingID,
-	)
+	pending, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, pendingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -513,15 +478,7 @@ func TestAgentRevocationAuditRollback(t *testing.T) {
 		t.Fatal("pending credential revocation was not rolled back")
 	}
 
-	count, err := f.store.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionIn(
-				string(audit.ActionAgentRevoked),
-				string(audit.ActionAgentCredentialRevoked),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action IN ?", f.workspaceID, []any{string(audit.ActionAgentRevoked), string(audit.ActionAgentCredentialRevoked)}))
 	if err != nil {
 		t.Fatal(err)
 	}

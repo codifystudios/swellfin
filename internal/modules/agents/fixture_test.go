@@ -11,18 +11,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -119,7 +111,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 	}
 
 	err = store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		client := tx.ORM
 
 		for _, id := range []uuid.UUID{
 			f.ownerID,
@@ -128,13 +120,13 @@ func newAgentFixture(t *testing.T) agentFixture {
 			f.viewerID,
 			f.outsiderID,
 		} {
-			_, err := client.User.
-				Create().
-				SetID(id).
-				SetEmail(id.String() + "@example.com").
-				SetDisplayName("Agent Integration Test").
-				SetPasswordHash(hash).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.User{
+				ID:           id,
+				Email:        id.String() + "@example.com",
+				DisplayName:  "Agent Integration Test",
+				PasswordHash: hash,
+				IsActive:     true,
+			})
 			if err != nil {
 				return err
 			}
@@ -144,12 +136,11 @@ func newAgentFixture(t *testing.T) agentFixture {
 			f.workspaceID,
 			f.foreignWorkspaceID,
 		} {
-			_, err := client.Workspace.
-				Create().
-				SetID(id).
-				SetName("Agent Integration Test").
-				SetSlug("test-" + id.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.Workspace{
+				ID:   id,
+				Name: "Agent Integration Test",
+				Slug: "test-" + id.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -193,12 +184,12 @@ func newAgentFixture(t *testing.T) agentFixture {
 		}
 
 		for _, membership := range memberships {
-			_, err := client.WorkspaceMembership.
-				Create().
-				SetUserID(membership.userID).
-				SetWorkspaceID(membership.workspaceID).
-				SetRole(membership.role).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.WorkspaceMembership{
+				UserID:      membership.userID,
+				WorkspaceID: membership.workspaceID,
+				Role:        membership.role,
+				ID:          uuid.New(),
+			})
 			if err != nil {
 				return err
 			}
@@ -229,19 +220,19 @@ func newAgentFixture(t *testing.T) agentFixture {
 		}
 
 		for _, target := range targets {
-			builder := client.DeploymentTarget.
-				Create().
-				SetID(target.id).
-				SetWorkspaceID(target.workspaceID).
-				SetName("Agent Integration Target").
-				SetSlug("test-" + target.id.String()).
-				SetProvider(target.provider)
-
-			if target.archived {
-				builder.SetArchivedAt(time.Now().UTC())
+			row := &model.DeploymentTarget{
+				ID:          target.id,
+				WorkspaceID: target.workspaceID,
+				Name:        "Agent Integration Target",
+				Slug:        "test-" + target.id.String(),
+				Provider:    target.provider,
 			}
 
-			if _, err := builder.Save(ctx); err != nil {
+			if target.archived {
+				row.ArchivedAt = new(time.Now().UTC())
+			}
+
+			if err := dbq.Insert(ctx, client, row); err != nil {
 				return err
 			}
 		}
@@ -268,7 +259,7 @@ func cleanupAgentFixture(
 	)
 	defer cancel()
 
-	client := f.store.Client
+	client := f.store.Session().ORM
 
 	workspaceIDs := []uuid.UUID{
 		f.workspaceID,
@@ -283,92 +274,63 @@ func cleanupAgentFixture(
 		f.outsiderID,
 	}
 
-	targetScope := deploymenttarget.WorkspaceIDIn(
-		workspaceIDs...,
-	)
-
-	agentScope := agent.HasTargetWith(targetScope)
-
 	operations := []struct {
 		name string
 		run  func(context.Context) (int, error)
 	}{
 		{
 			name: "agent commands",
-			run: client.AgentCommand.
-				Delete().
-				Where(
-					agentcommand.HasAgentWith(agentScope),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AgentCommand](client.WithContext(ctx).Where("agent_id IN (SELECT id FROM agents WHERE target_id IN (SELECT id FROM deployment_targets WHERE workspace_id IN ?))", workspaceIDs))
+			},
 		},
 		{
 			name: "agent credentials",
-			run: client.AgentCredential.
-				Delete().
-				Where(
-					agentcredential.HasAgentWith(agentScope),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AgentCredential](client.WithContext(ctx).Where("agent_id IN (SELECT id FROM agents WHERE target_id IN (SELECT id FROM deployment_targets WHERE workspace_id IN ?))", workspaceIDs))
+			},
 		},
 		{
 			name: "agents",
-			run: client.Agent.
-				Delete().
-				Where(agentScope).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Agent](client.WithContext(ctx).Where("target_id IN (SELECT id FROM deployment_targets WHERE workspace_id IN ?)", workspaceIDs))
+			},
 		},
 		{
 			name: "enrollment tokens",
-			run: client.AgentEnrollmentToken.
-				Delete().
-				Where(
-					agentenrollmenttoken.HasTargetWith(
-						targetScope,
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AgentEnrollmentToken](client.WithContext(ctx).Where("target_id IN (SELECT id FROM deployment_targets WHERE workspace_id IN ?)", workspaceIDs))
+			},
 		},
 		{
 			name: "deployment targets",
-			run: client.DeploymentTarget.
-				Delete().
-				Where(targetScope).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.DeploymentTarget](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "audit events",
-			run: client.AuditEvent.
-				Delete().
-				Where(
-					auditevent.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "memberships",
-			run: client.WorkspaceMembership.
-				Delete().
-				Where(
-					workspacemembership.WorkspaceIDIn(
-						workspaceIDs...,
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "workspaces",
-			run: client.Workspace.
-				Delete().
-				Where(workspace.IDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](client.WithContext(ctx).Where("id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "users",
-			run: client.User.
-				Delete().
-				Where(user.IDIn(userIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](client.WithContext(ctx).Where("id IN ?", userIDs))
+			},
 		},
 	}
 
@@ -397,15 +359,14 @@ func setTestAgentSession(
 	sessionID := uuid.New()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	err := f.store.Client.Agent.
-		UpdateOneID(agentID).
-		SetSessionID(sessionID).
-		SetProtocolVersion(int(protocol.CurrentVersion)).
-		SetAgentVersion("test").
-		SetSessionStartedAt(now).
-		SetLastSeenAt(now).
-		SetUpdatedAt(now).
-		Exec(f.ctx)
+	err := dbq.Set[model.Agent](f.ctx, f.store.Session().ORM, agentID, map[string]any{
+		"session_id":         sessionID,
+		"protocol_version":   int(protocol.CurrentVersion),
+		"agent_version":      "test",
+		"session_started_at": now,
+		"last_seen_at":       now,
+		"updated_at":         now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,7 +48,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Area | Technology |
 | --- | --- |
 | Backend | Go |
-| Database | PostgreSQL, Ent, Atlas |
+| Database | PostgreSQL, GORM, Atlas |
 | Sessions | PostgreSQL |
 | Durable jobs | River OSS, PostgreSQL |
 | API and live updates | Huma (OpenAPI), Server-Sent Events |

@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
@@ -37,7 +37,7 @@ func TestWorkspaceService(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 
 	session := rollback.Session(ctx, t, store)
-	client := session.Ent
+	client := session.ORM
 	service := NewService(session)
 
 	suffix := uuid.NewString()
@@ -47,14 +47,16 @@ func TestWorkspaceService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	createUser := func(name string) *ent.User {
+	createUser := func(name string) *model.User {
 		t.Helper()
 
-		user, err := client.User.Create().
-			SetEmail(name + "-" + suffix + "@example.com").
-			SetDisplayName(name).
-			SetPasswordHash(hash).
-			Save(ctx)
+		user, err := dbq.Create(ctx, client, &model.User{
+			Email:        name + "-" + suffix + "@example.com",
+			DisplayName:  name,
+			PasswordHash: hash,
+			ID:           uuid.New(),
+			IsActive:     true,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,13 +64,14 @@ func TestWorkspaceService(t *testing.T) {
 		return user
 	}
 
-	createWorkspace := func(name string) *ent.Workspace {
+	createWorkspace := func(name string) *model.Workspace {
 		t.Helper()
 
-		workspace, err := client.Workspace.Create().
-			SetName(name).
-			SetSlug(name + "-" + suffix).
-			Save(ctx)
+		workspace, err := dbq.Create(ctx, client, &model.Workspace{
+			Name: name,
+			Slug: name + "-" + suffix,
+			ID:   uuid.New(),
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,11 +86,12 @@ func TestWorkspaceService(t *testing.T) {
 	) {
 		t.Helper()
 
-		_, err := client.WorkspaceMembership.Create().
-			SetUserID(userID).
-			SetWorkspaceID(workspaceID).
-			SetRole(role).
-			Save(ctx)
+		_, err := dbq.Create(ctx, client, &model.WorkspaceMembership{
+			UserID:      userID,
+			WorkspaceID: workspaceID,
+			Role:        role,
+			ID:          uuid.New(),
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

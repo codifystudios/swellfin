@@ -13,28 +13,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 type secretFixture struct {
 	faults  *faultdb.Faults
 	ctx     context.Context
-	client  *ent.Client
+	client  *gorm.DB
 	store   *database.Store
 	service *Service
 
@@ -90,7 +83,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 		faults:   faults,
 		ctx:      ctx,
 		store:    store,
-		client:   store.Client,
+		client:   store.Session().ORM,
 		service:  NewService(store, cryptoService),
 		provider: provider,
 		crypto:   cryptoService,
@@ -142,7 +135,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 	}
 
 	err = f.store.InTx(ctx, nil, func(shared database.Tx) error {
-		tx := shared.Ent
+		client := shared.ORM
 		for _, id := range []uuid.UUID{
 			f.ownerID,
 			f.adminID,
@@ -150,12 +143,13 @@ func newSecretFixture(t *testing.T) secretFixture {
 			f.viewerID,
 			f.outsiderID,
 		} {
-			_, err := tx.User.Create().
-				SetID(id).
-				SetEmail(id.String() + "@example.com").
-				SetDisplayName("Secret Integration Test").
-				SetPasswordHash(hash).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.User{
+				ID:           id,
+				Email:        id.String() + "@example.com",
+				DisplayName:  "Secret Integration Test",
+				PasswordHash: hash,
+				IsActive:     true,
+			})
 			if err != nil {
 				return err
 			}
@@ -165,11 +159,11 @@ func newSecretFixture(t *testing.T) secretFixture {
 			workspaceID,
 			foreignWorkspaceID,
 		} {
-			_, err := tx.Workspace.Create().
-				SetID(id).
-				SetName("Secret Integration Test").
-				SetSlug("test-" + id.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.Workspace{
+				ID:   id,
+				Name: "Secret Integration Test",
+				Slug: "test-" + id.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -213,12 +207,12 @@ func newSecretFixture(t *testing.T) secretFixture {
 		}
 
 		for _, membership := range memberships {
-			_, err := tx.WorkspaceMembership.
-				Create().
-				SetUserID(membership.userID).
-				SetWorkspaceID(membership.workspaceID).
-				SetRole(membership.role).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.WorkspaceMembership{
+				UserID:      membership.userID,
+				WorkspaceID: membership.workspaceID,
+				Role:        membership.role,
+				ID:          uuid.New(),
+			})
 			if err != nil {
 				return err
 			}
@@ -229,12 +223,12 @@ func newSecretFixture(t *testing.T) secretFixture {
 			f.otherProject,
 			f.foreign,
 		} {
-			_, err := tx.Project.Create().
-				SetID(scope.ProjectID).
-				SetWorkspaceID(scope.WorkspaceID).
-				SetName("Secret Integration Test").
-				SetSlug("test-" + scope.ProjectID.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.Project{
+				ID:          scope.ProjectID,
+				WorkspaceID: scope.WorkspaceID,
+				Name:        "Secret Integration Test",
+				Slug:        "test-" + scope.ProjectID.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -246,12 +240,12 @@ func newSecretFixture(t *testing.T) secretFixture {
 			f.otherProject,
 			f.foreign,
 		} {
-			_, err := tx.Environment.Create().
-				SetID(scope.EnvironmentID).
-				SetProjectID(scope.ProjectID).
-				SetName("Secret Integration Test").
-				SetSlug("test-" + scope.EnvironmentID.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.Environment{
+				ID:        scope.EnvironmentID,
+				ProjectID: scope.ProjectID,
+				Name:      "Secret Integration Test",
+				Slug:      "test-" + scope.EnvironmentID.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -340,67 +334,51 @@ func cleanupSecretFixture(
 	}{
 		{
 			name: "audit events",
-			run: f.client.AuditEvent.Delete().
-				Where(
-					auditevent.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AuditEvent](f.client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "secret versions",
-			run: f.client.SecretVersion.Delete().
-				Where(
-					secretversion.HasSecretWith(
-						secret.WorkspaceIDIn(workspaceIDs...),
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.SecretVersion](f.client.WithContext(ctx).Where("secret_id IN (SELECT id FROM secrets WHERE workspace_id IN ?)", workspaceIDs))
+			},
 		},
 		{
 			name: "secrets",
-			run: f.client.Secret.Delete().
-				Where(
-					secret.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Secret](f.client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "environments",
-			run: f.client.Environment.Delete().
-				Where(
-					environment.HasProjectWith(
-						project.WorkspaceIDIn(workspaceIDs...),
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Environment](f.client.WithContext(ctx).Where("project_id IN (SELECT id FROM projects WHERE workspace_id IN ?)", workspaceIDs))
+			},
 		},
 		{
 			name: "projects",
-			run: f.client.Project.Delete().
-				Where(
-					project.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Project](f.client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "memberships",
-			run: f.client.WorkspaceMembership.Delete().
-				Where(
-					workspacemembership.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](f.client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "workspaces",
-			run: f.client.Workspace.Delete().
-				Where(workspace.IDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](f.client.WithContext(ctx).Where("id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "users",
-			run: f.client.User.Delete().
-				Where(user.IDIn(userIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](f.client.WithContext(ctx).Where("id IN ?", userIDs))
+			},
 		},
 	}
 
@@ -496,14 +474,10 @@ func getStoredVersions(
 	t *testing.T,
 	f secretFixture,
 	id uuid.UUID,
-) []*ent.SecretVersion {
+) []*model.SecretVersion {
 	t.Helper()
 
-	versions, err := f.client.SecretVersion.
-		Query().
-		Where(secretversion.SecretIDEQ(id)).
-		Order(secretversion.ByVersion()).
-		All(f.ctx)
+	versions, err := dbq.All[model.SecretVersion](f.client.WithContext(f.ctx).Where("secret_id = ?", id).Order("version"))
 
 	requireSecretError(t, err, nil)
 
@@ -511,7 +485,7 @@ func getStoredVersions(
 }
 
 func storedEnvelope(
-	record *ent.SecretVersion,
+	record *model.SecretVersion,
 ) encryption.Envelope {
 	return encryption.Envelope{
 		FormatVersion: record.FormatVersion,
@@ -532,7 +506,7 @@ func requireVersionValue(
 	t *testing.T,
 	f secretFixture,
 	scope Scope,
-	record *ent.SecretVersion,
+	record *model.SecretVersion,
 	expected []byte,
 ) {
 	t.Helper()
@@ -565,15 +539,7 @@ func requireSecretAuditCount(
 ) {
 	t.Helper()
 
-	count, err := f.client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(id),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecret),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("resource_id = ? AND resource_type = ?", id, string(audit.ResourceSecret)))
 
 	requireSecretError(t, err, nil)
 
@@ -597,21 +563,7 @@ func requireSecretAuditEvent(
 ) {
 	t.Helper()
 
-	count, err := f.client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(scope.WorkspaceID),
-			auditevent.ResourceIDEQ(id),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecret),
-			),
-			auditevent.ActorIDEQ(actorID),
-			auditevent.ActorTypeEQ(model.ActorTypeUser),
-			auditevent.RequestIDEQ(requestID),
-			auditevent.ActionEQ(string(action)),
-			auditevent.OutcomeEQ(model.OutcomeSuccess),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND resource_type = ? AND actor_id = ? AND actor_type = ? AND request_id = ? AND action = ? AND outcome = ?", scope.WorkspaceID, id, string(audit.ResourceSecret), actorID, model.ActorTypeUser, requestID, string(action), model.OutcomeSuccess))
 
 	requireSecretError(t, err, nil)
 

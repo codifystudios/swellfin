@@ -83,7 +83,7 @@ docker compose --env-file .env \
 
 The application uses two separate versioned migration mechanisms:
 
-- Atlas manages the application schema generated from Ent.
+- Atlas applies the versioned SQL migrations of the application schema.
 - River manages its durable PostgreSQL job queue schema.
 
 Both migration sets use the configured PostgreSQL database and must be applied before starting the worker.
@@ -260,22 +260,22 @@ It requires a supported container runtime, OpenSSL, curl and Go. The script star
 
 ## Database schema changes
 
-Ent schemas live under `internal/platform/database/ent/schema/`. When changing a schema:
+The schema is what the SQL migrations under `db/migrations/` create. GORM reads and writes it through the structs in `internal/platform/model/` and never changes it. When changing the schema:
 
-1. Edit the schema definitions, not the generated Ent client directly.
-2. Regenerate Ent code.
-3. Generate an Atlas migration with a descriptive name.
-4. Review the migration SQL and generated code before applying the migration.
-5. Apply migrations to the development database and validate with the isolated integration tests.
+1. Create an empty migration with a descriptive name and write the SQL.
+2. Update the checksum file.
+3. Change the models to match. A column that can be NULL needs a pointer field.
+4. Review the SQL, then apply it to the development database and run the isolated integration tests. One of them compares the models with the migrated tables.
 
 ```bash
-moon run backend:generate
-moon run backend:migrate-diff -- add_example_field
+atlas migrate new add_example_field --dir file://db/migrations
+# edit the new file under db/migrations/
+atlas migrate hash --dir file://db/migrations
 moon run backend:migrate-apply
 moon run backend:migrate-status
 ```
 
-Replace `add_example_field` with a name describing the actual change. Commit the schema, generated code, migration and updated migration checksum together.
+Replace `add_example_field` with a name describing the actual change. Commit the migration, the updated `atlas.sum` and the models together. Do not edit a migration that has been released.
 
 River migration upgrades are tied to the pinned River module version. Review upstream migration changes before updating River and apply the queue migrations explicitly:
 
@@ -283,7 +283,7 @@ River migration upgrades are tied to the pinned River module version. Review ups
 moon run backend:jobs-migrate
 ```
 
-Do not manually modify River's generated queue schema through Ent or Atlas.
+Do not manually modify River's generated queue schema through application migrations.
 
 ## Dependency checks
 

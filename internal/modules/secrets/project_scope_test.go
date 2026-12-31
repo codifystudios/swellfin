@@ -9,9 +9,10 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestProjectSecretScope(t *testing.T) {
@@ -141,13 +142,13 @@ func TestProjectSecretScope(t *testing.T) {
 
 	t.Log("rejecting ambiguous persisted scopes")
 
-	_, err = f.client.Secret.
-		Create().
-		SetWorkspaceID(scope.WorkspaceID).
-		SetProjectID(scope.ProjectID).
-		SetEnvironmentID(f.environment.EnvironmentID).
-		SetName("AMBIGUOUS_SCOPE").
-		Save(f.ctx)
+	_, err = dbq.Create(f.ctx, f.client, &model.Secret{
+		WorkspaceID:   scope.WorkspaceID,
+		ProjectID:     new(scope.ProjectID),
+		EnvironmentID: new(f.environment.EnvironmentID),
+		Name:          "AMBIGUOUS_SCOPE",
+		ID:            uuid.New(),
+	})
 
 	if !database.IsConstraintError(err) {
 		t.Fatal("database accepted ambiguous secret scope")
@@ -260,13 +261,12 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 		ProjectID:   projectID,
 	}
 
-	_, err := f.client.Project.
-		Create().
-		SetID(projectID).
-		SetWorkspaceID(scope.WorkspaceID).
-		SetName("Secret Dependency Test").
-		SetSlug(slug).
-		Save(f.ctx)
+	_, err := dbq.Create(f.ctx, f.client, &model.Project{
+		ID:          projectID,
+		WorkspaceID: scope.WorkspaceID,
+		Name:        "Secret Dependency Test",
+		Slug:        slug,
+	})
 	requireSecretError(t, err, nil)
 
 	service := projects.NewService(
@@ -413,10 +413,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 	)
 	requireSecretError(t, err, nil)
 
-	exists, err := f.client.Project.
-		Query().
-		Where(project.IDEQ(projectID)).
-		Exist(f.ctx)
+	exists, err := dbq.Exist[model.Project](f.client.WithContext(f.ctx).Where("id = ?", projectID))
 	requireSecretError(t, err, nil)
 
 	if exists {

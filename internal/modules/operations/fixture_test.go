@@ -12,13 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type trackingEnqueuer struct {
@@ -134,7 +131,7 @@ func newOperationFixture(t *testing.T) operationFixture {
 	}
 
 	err = store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
+		client := tx.ORM
 
 		for _, id := range []uuid.UUID{
 			f.ownerID,
@@ -143,12 +140,13 @@ func newOperationFixture(t *testing.T) operationFixture {
 			f.viewerID,
 			f.outsiderID,
 		} {
-			_, err := client.User.Create().
-				SetID(id).
-				SetEmail(id.String() + "@example.com").
-				SetDisplayName("Operation Integration Test").
-				SetPasswordHash(hash).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.User{
+				ID:           id,
+				Email:        id.String() + "@example.com",
+				DisplayName:  "Operation Integration Test",
+				PasswordHash: hash,
+				IsActive:     true,
+			})
 			if err != nil {
 				return err
 			}
@@ -158,11 +156,11 @@ func newOperationFixture(t *testing.T) operationFixture {
 			f.workspaceID,
 			f.foreignWorkspaceID,
 		} {
-			_, err := client.Workspace.Create().
-				SetID(id).
-				SetName("Operation Integration Test").
-				SetSlug("test-" + id.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.Workspace{
+				ID:   id,
+				Name: "Operation Integration Test",
+				Slug: "test-" + id.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -182,12 +180,12 @@ func newOperationFixture(t *testing.T) operationFixture {
 		}
 
 		for _, membership := range memberships {
-			_, err := client.WorkspaceMembership.
-				Create().
-				SetUserID(membership.userID).
-				SetWorkspaceID(membership.workspaceID).
-				SetRole(membership.role).
-				Save(ctx)
+			_, err := dbq.Create(ctx, client, &model.WorkspaceMembership{
+				UserID:      membership.userID,
+				WorkspaceID: membership.workspaceID,
+				Role:        membership.role,
+				ID:          uuid.New(),
+			})
 			if err != nil {
 				return err
 			}
@@ -229,7 +227,7 @@ func cleanupOperationFixture(
 		}
 	}
 
-	client := f.store.Client
+	client := f.store.Session().ORM
 
 	workspaceIDs := []uuid.UUID{
 		f.workspaceID,
@@ -250,29 +248,27 @@ func cleanupOperationFixture(
 	}{
 		{
 			name: "operations",
-			run: client.Operation.Delete().
-				Where(operation.WorkspaceIDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Operation](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "memberships",
-			run: client.WorkspaceMembership.Delete().
-				Where(
-					workspacemembership.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "workspaces",
-			run: client.Workspace.Delete().
-				Where(workspace.IDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](client.WithContext(ctx).Where("id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "users",
-			run: client.User.Delete().
-				Where(user.IDIn(userIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](client.WithContext(ctx).Where("id IN ?", userIDs))
+			},
 		},
 	}
 

@@ -10,9 +10,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestAgentCommandEnqueueConcurrent(t *testing.T) {
@@ -189,10 +188,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		t.Fatal("replacement reused expired command ID")
 	}
 
-	expired, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		expiring.ID,
-	)
+	expired, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, expiring.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,18 +208,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 
 	t.Log("verifying audit entries for committed commands only")
 
-	count, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceAgentCommand),
-			),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentCommandQueued),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_type = ? AND action = ?", f.workspaceID, string(audit.ResourceAgentCommand), string(audit.ActionAgentCommandQueued)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,16 +223,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 		)
 	}
 
-	count, err = f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceIDEQ(expiring.ID),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentCommandExpired),
-			),
-		).
-		Count(f.ctx)
+	count, err = dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND action = ?", f.workspaceID, expiring.ID, string(audit.ActionAgentCommandExpired)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,16 +241,7 @@ func requireOpenCommandCount(
 ) {
 	t.Helper()
 
-	count, err := f.store.Client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(agentID),
-			agentcommand.StateIn(
-				model.CommandStateQueued,
-				model.CommandStateLeased,
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCommand](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ? AND state IN ?", agentID, []any{model.CommandStateQueued, model.CommandStateLeased}))
 	if err != nil {
 		t.Fatal(err)
 	}

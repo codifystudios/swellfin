@@ -11,8 +11,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type commandResultFixture struct {
@@ -128,10 +128,10 @@ func (f commandResultFixture) submit(
 func (f commandResultFixture) record(
 	t *testing.T,
 	commandID uuid.UUID,
-) *ent.AgentCommand {
+) *model.AgentCommand {
 	t.Helper()
 
-	record, err := f.store.Client.AgentCommand.Get(f.ctx, commandID)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, commandID)
 	if err != nil {
 		t.Fatal(err)
 	}

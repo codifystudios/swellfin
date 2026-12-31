@@ -13,9 +13,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -216,11 +216,7 @@ func TestProjectService(t *testing.T) {
 			t.Error("unauthorized project was created")
 		}
 
-		count, err := store.Client.AuditEvent.Query().
-			Where(
-				auditevent.WorkspaceIDEQ(fixture.workspaceID),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("workspace_id = ?", fixture.workspaceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -337,11 +333,7 @@ func TestProjectService(t *testing.T) {
 			t.Fatalf("expected conflict, got %v", err)
 		}
 
-		count, err := store.Client.AuditEvent.Query().
-			Where(
-				auditevent.WorkspaceIDEQ(fixture.workspaceID),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("workspace_id = ?", fixture.workspaceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -413,9 +405,7 @@ func TestProjectService(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		event, err := store.Client.AuditEvent.Query().
-			Where(auditevent.ResourceIDEQ(projectID)).
-			Only(ctx)
+		event, err := dbq.Only[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ?", projectID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -480,11 +470,7 @@ func TestProjectService(t *testing.T) {
 			t.Error("project persisted despite audit failure")
 		}
 
-		count, err := store.Client.AuditEvent.Query().
-			Where(
-				auditevent.WorkspaceIDEQ(fixture.workspaceID),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("workspace_id = ?", fixture.workspaceID))
 		if err != nil {
 			t.Fatal(err)
 		}

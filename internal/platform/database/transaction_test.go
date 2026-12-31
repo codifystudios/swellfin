@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func openTransactionTest(t *testing.T) (context.Context, *Store) {
@@ -40,13 +41,16 @@ func openTransactionTest(t *testing.T) (context.Context, *Store) {
 	return ctx, store
 }
 
-// writeThreeWays creates one workspace each through Ent, GORM and SQL, and
+// writeThreeWays creates one workspace each through dbq, GORM and SQL, and
 // checks that each of them sees the rows of the others.
 func writeThreeWays(ctx context.Context, t *testing.T, store *Store, tx Tx, ids [3]uuid.UUID) {
 	t.Helper()
 
-	if _, err := tx.Ent.Workspace.Create().
-		SetID(ids[0]).SetName("Ent").SetSlug("tx-" + ids[0].String()).Save(ctx); err != nil {
+	if _, err := dbq.Create(ctx, tx.ORM, &model.Workspace{
+		ID:   ids[0],
+		Name: "Helper",
+		Slug: "tx-" + ids[0].String(),
+	}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,16 +81,16 @@ func writeThreeWays(ctx context.Context, t *testing.T, store *Store, tx Tx, ids 
 		t.Fatal(err)
 	}
 
-	byEnt := 0
+	byID := 0
 
 	for _, id := range ids {
-		if _, err := tx.Ent.Workspace.Get(ctx, id); err == nil {
-			byEnt++
+		if _, err := dbq.Get[model.Workspace](ctx, tx.ORM, id); err == nil {
+			byID++
 		}
 	}
 
-	if bySQL != 3 || byORM != 3 || byEnt != 3 {
-		t.Fatalf("inside the transaction: SQL %d, GORM %d, Ent %d", bySQL, byORM, byEnt)
+	if bySQL != 3 || byORM != 3 || byID != 3 {
+		t.Fatalf("inside the transaction: SQL %d, GORM %d, by ID %d", bySQL, byORM, byID)
 	}
 
 	// The pool is another connection, also for GORM.
@@ -119,7 +123,7 @@ func TestInTx(t *testing.T) {
 			ids := [3]uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
 			t.Cleanup(func() {
 				for _, id := range ids {
-					if err := store.Client.Workspace.DeleteOneID(id).Exec(context.Background()); err != nil && !ent.IsNotFound(err) {
+					if err := dbq.DeleteByID[model.Workspace](context.Background(), store.Session().ORM, id); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 						t.Errorf("cleanup failed: %v", err)
 					}
 				}

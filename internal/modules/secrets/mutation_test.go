@@ -11,11 +11,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -179,9 +178,7 @@ func TestSecretServiceLifecycle(t *testing.T) {
 
 	t.Log("preventing implicit deletion through environment")
 
-	err = f.client.Environment.
-		DeleteOneID(f.environment.EnvironmentID).
-		Exec(f.ctx)
+	err = dbq.DeleteByID[model.Environment](f.ctx, f.client, f.environment.EnvironmentID)
 
 	if !database.IsConstraintError(err) {
 		t.Fatal("environment with secrets must not be deleted")
@@ -204,28 +201,25 @@ func TestSecretServiceArchivedScopes(t *testing.T) {
 
 	t.Log("rejecting mutations in archived environment")
 
-	_, err := f.client.Environment.
-		UpdateOneID(f.environment.EnvironmentID).
-		SetArchivedAt(time.Now().UTC()).
-		Save(f.ctx)
+	_, err := dbq.Update[model.Environment](f.ctx, f.client, f.environment.EnvironmentID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 
 	requireSecretError(t, err, nil)
 
 	requireArchivedSecretOperations(t, f, id)
 
-	_, err = f.client.Environment.
-		UpdateOneID(f.environment.EnvironmentID).
-		ClearArchivedAt().
-		Save(f.ctx)
+	_, err = dbq.Update[model.Environment](f.ctx, f.client, f.environment.EnvironmentID, map[string]any{
+		"archived_at": nil,
+	})
 
 	requireSecretError(t, err, nil)
 
 	t.Log("rejecting mutations in archived project")
 
-	_, err = f.client.Project.
-		UpdateOneID(f.environment.ProjectID).
-		SetArchivedAt(time.Now().UTC()).
-		Save(f.ctx)
+	_, err = dbq.Update[model.Project](f.ctx, f.client, f.environment.ProjectID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 
 	requireSecretError(t, err, nil)
 
@@ -535,35 +529,16 @@ func requireSecretWorkspaceCounts(
 
 	workspaceID := f.workspace.WorkspaceID
 
-	secretCount, err := f.client.Secret.
-		Query().
-		Where(
-			secret.WorkspaceIDEQ(workspaceID),
-		).
-		Count(f.ctx)
+	secretCount, err := dbq.Count[model.Secret](f.client.WithContext(f.ctx).Where("workspace_id = ?", workspaceID))
 
 	requireSecretError(t, err, nil)
 
-	versionCount, err := f.client.SecretVersion.
-		Query().
-		Where(
-			secretversion.HasSecretWith(
-				secret.WorkspaceIDEQ(workspaceID),
-			),
-		).
-		Count(f.ctx)
+	versionCount, err := dbq.Count[model.SecretVersion](f.client.WithContext(f.ctx).
+		Where("secret_id IN (SELECT id FROM secrets WHERE workspace_id = ?)", workspaceID))
 
 	requireSecretError(t, err, nil)
 
-	auditCount, err := f.client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(workspaceID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecret),
-			),
-		).
-		Count(f.ctx)
+	auditCount, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("workspace_id = ? AND resource_type = ?", workspaceID, string(audit.ResourceSecret)))
 
 	requireSecretError(t, err, nil)
 

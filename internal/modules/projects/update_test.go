@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -145,16 +145,7 @@ func TestProjectUpdate(t *testing.T) {
 					updated,
 				)
 
-				event, err := store.Client.AuditEvent.
-					Query().
-					Where(
-						auditevent.ResourceIDEQ(projectID),
-						auditevent.ActionEQ(
-							string(audit.ActionProjectUpdated),
-						),
-						auditevent.RequestIDEQ(requestID),
-					).
-					Only(ctx)
+				event, err := dbq.Only[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ? AND action = ? AND request_id = ?", projectID, string(audit.ActionProjectUpdated), requestID))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -180,7 +171,7 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			3,
 		)
@@ -231,7 +222,7 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -398,7 +389,7 @@ func TestProjectUpdate(t *testing.T) {
 			requireProjectUpdateAuditCount(
 				t,
 				ctx,
-				store.Client,
+				store.Session().ORM,
 				id,
 				0,
 			)
@@ -521,7 +512,7 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -596,7 +587,7 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -625,7 +616,7 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -700,20 +691,12 @@ func TestProjectUpdate(t *testing.T) {
 		requireProjectUpdateAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
 
-		count, err := store.Client.AuditEvent.
-			Query().
-			Where(
-				auditevent.ResourceIDEQ(projectID),
-				auditevent.ActionEQ(
-					string(audit.ActionProjectCreated),
-				),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(audit.ActionProjectCreated)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -794,21 +777,13 @@ func requireUnchangedProject(
 func requireProjectUpdateAuditCount(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	projectID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(projectID),
-			auditevent.ActionEQ(
-				string(audit.ActionProjectUpdated),
-			),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(audit.ActionProjectUpdated)))
 	if err != nil {
 		t.Fatal(err)
 	}

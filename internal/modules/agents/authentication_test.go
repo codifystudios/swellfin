@@ -17,6 +17,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func testAgentTLSConnection(
@@ -301,11 +302,10 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 
 	t.Log("rejecting pending credentials for regular operations")
 
-	err := f.store.Client.AgentCredential.
-		UpdateOneID(response.Credential.ID).
-		SetState(model.CredentialStatePending).
-		ClearActivatedAt().
-		Exec(f.ctx)
+	err := dbq.Set[model.AgentCredential](f.ctx, f.store.Session().ORM, response.Credential.ID, map[string]any{
+		"state":        model.CredentialStatePending,
+		"activated_at": nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,11 +344,10 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	err = f.store.Client.AgentCredential.
-		UpdateOneID(response.Credential.ID).
-		SetState(model.CredentialStateRevoked).
-		SetRevokedAt(now).
-		Exec(f.ctx)
+	err = dbq.Set[model.AgentCredential](f.ctx, f.store.Session().ORM, response.Credential.ID, map[string]any{
+		"state":      model.CredentialStateRevoked,
+		"revoked_at": now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,10 +368,9 @@ func TestAgentAuthenticationRevokedAgent(t *testing.T) {
 
 	response, connection := createAuthenticatedTestAgent(t, f)
 
-	err := f.store.Client.Agent.
-		UpdateOneID(response.Identity.AgentID).
-		SetRevokedAt(time.Now().UTC()).
-		Exec(f.ctx)
+	err := dbq.Set[model.Agent](f.ctx, f.store.Session().ORM, response.Identity.AgentID, map[string]any{
+		"revoked_at": time.Now().UTC(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,10 +389,9 @@ func TestAgentAuthenticationArchivedTarget(t *testing.T) {
 
 	_, connection := createAuthenticatedTestAgent(t, f)
 
-	err := f.store.Client.DeploymentTarget.
-		UpdateOneID(f.targetID).
-		SetArchivedAt(time.Now().UTC()).
-		Exec(f.ctx)
+	err := dbq.Set[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

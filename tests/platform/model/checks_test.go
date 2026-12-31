@@ -13,7 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
-// The database rejects what only Ent used to check.
+// The database rejects values that no layer above it checks.
 func TestDatabaseChecks(t *testing.T) {
 	store := openStore(t)
 	long := func(n int) string { return strings.Repeat("x", n) }

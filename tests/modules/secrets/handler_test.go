@@ -19,9 +19,10 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 // The marker must never come back, neither as text nor encoded.
@@ -103,7 +104,7 @@ func (f fixture) create(t *testing.T, query, name string) secrets.Summary {
 func (f fixture) secretCount(t *testing.T) int {
 	t.Helper()
 
-	count, err := f.Client.Secret.Query().Where(secret.WorkspaceIDEQ(f.WorkspaceID)).Count(t.Context())
+	count, err := dbq.Count[model.Secret](f.Store.Session().ORM.WithContext(t.Context()).Where("workspace_id = ?", f.WorkspaceID))
 	if err != nil {
 		t.Fatal(err)
 	}

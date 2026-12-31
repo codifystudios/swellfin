@@ -77,7 +77,7 @@ currently implemented operation types.
 
 ## Database migrations
 
-Application schemas are managed by Ent and versioned Atlas migrations.
+Application schemas are versioned SQL migrations, applied by Atlas.
 
 River maintains its own versioned database migrations in the same PostgreSQL
 database.
@@ -95,7 +95,7 @@ Operation creation and job insertion share a single PostgreSQL transaction.
 
 The database layer exposes a shared transaction containing:
 
-- An Ent client bound to the transaction.
+- A GORM session bound to the transaction.
 - A `database/sql` transaction used by River.
 
 If operation persistence or job insertion fails, both changes are rolled back.

@@ -8,14 +8,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func createExecutionTestOperation(
 	t *testing.T,
 	f operationFixture,
-) *ent.Operation {
+) *model.Operation {
 	t.Helper()
 
 	result, err := f.service.Create(
@@ -36,7 +36,7 @@ func createExecutionTestOperation(
 		t.Fatal(err)
 	}
 
-	record, err := f.store.Client.Operation.Get(f.ctx, id)
+	record, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,10 +107,7 @@ func TestOperationExecutionSuccess(t *testing.T) {
 		t.Fatalf("unexpected status: %s", status)
 	}
 
-	result, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	result, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,10 +168,7 @@ func TestOperationExecutionRetries(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		result, err := f.store.Client.Operation.Get(
-			f.ctx,
-			record.ID,
-		)
+		result, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -401,11 +395,10 @@ func TestOperationExecutionCancellation(t *testing.T) {
 
 	t.Log("simulating cancellation request")
 
-	_, err = f.store.Client.Operation.
-		UpdateOneID(record.ID).
-		SetStatus(model.OperationStatusCancelRequested).
-		SetCancelRequestedAt(time.Now().UTC()).
-		Save(f.ctx)
+	_, err = dbq.Update[model.Operation](f.ctx, f.store.Session().ORM, record.ID, map[string]any{
+		"status":              model.OperationStatusCancelRequested,
+		"cancel_requested_at": time.Now().UTC(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,10 +418,7 @@ func TestOperationExecutionCancellation(t *testing.T) {
 		t.Fatalf("unexpected cancellation status: %s", status)
 	}
 
-	result, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	result, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

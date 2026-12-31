@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -70,19 +71,18 @@ func createTestPendingConnection(
 		t.Fatal(err)
 	}
 
-	err = f.store.Client.AgentCredential.
-		Create().
-		SetID(credentialID).
-		SetAgentID(identity.AgentID).
-		SetState(model.CredentialStatePending).
-		SetCertificateDer(issued.CertificateDER).
-		SetFingerprint(issued.Fingerprint[:]).
-		SetPublicKeyFingerprint(issued.PublicKeyFingerprint[:]).
-		SetIssuerFingerprint(issued.IssuerFingerprint[:]).
-		SetNotBefore(issued.NotBefore).
-		SetExpiresAt(issued.ExpiresAt).
-		SetCreatedAt(now).
-		Exec(f.ctx)
+	err = dbq.Insert(f.ctx, f.store.Session().ORM, &model.AgentCredential{
+		ID:                   credentialID,
+		AgentID:              identity.AgentID,
+		State:                model.CredentialStatePending,
+		CertificateDER:       issued.CertificateDER,
+		Fingerprint:          issued.Fingerprint[:],
+		PublicKeyFingerprint: issued.PublicKeyFingerprint[:],
+		IssuerFingerprint:    issued.IssuerFingerprint[:],
+		NotBefore:            issued.NotBefore,
+		ExpiresAt:            issued.ExpiresAt,
+		CreatedAt:            now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,10 +179,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 		t.Fatal("unexpected negotiated transport")
 	}
 
-	record, err := f.store.Client.Agent.Get(
-		f.ctx,
-		enrollment.Identity.AgentID,
-	)
+	record, err := dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, enrollment.Identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,10 +215,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 		t.Fatal("unexpected heartbeat server time")
 	}
 
-	record, err = f.store.Client.Agent.Get(
-		f.ctx,
-		enrollment.Identity.AgentID,
-	)
+	record, err = dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, enrollment.Identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,10 +373,7 @@ func TestAgentSessionCredentialActivation(t *testing.T) {
 		t.Fatal("unexpected activated session identity")
 	}
 
-	previous, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		enrollment.Credential.ID,
-	)
+	previous, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,10 +383,7 @@ func TestAgentSessionCredentialActivation(t *testing.T) {
 		t.Fatal("previous credential was not revoked")
 	}
 
-	current, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		pendingID,
-	)
+	current, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, pendingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,10 +490,7 @@ func TestAgentSessionActivationRollback(t *testing.T) {
 		t.Fatal("unexpected failed activation response")
 	}
 
-	previous, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		enrollment.Credential.ID,
-	)
+	previous, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,10 +500,7 @@ func TestAgentSessionActivationRollback(t *testing.T) {
 		t.Fatal("previous credential was not restored")
 	}
 
-	pending, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		pendingID,
-	)
+	pending, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, pendingID)
 	if err != nil {
 		t.Fatal(err)
 	}

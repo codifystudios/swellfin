@@ -17,12 +17,11 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func newFullEnv(t *testing.T) *apitest.Env {
@@ -130,15 +129,16 @@ func TestExpiredToken(t *testing.T) {
 	token, digest := security.GenerateServiceToken()
 	now := time.Now()
 
-	record, err := env.Client.ServiceToken.Create().
-		SetWorkspaceID(env.WorkspaceID).
-		SetName("expired").
-		SetRole(model.RoleAdmin).
-		SetTokenHash(digest[:]).
-		SetCreatedBy(env.OwnerID).
-		SetCreatedAt(now.Add(-2 * time.Hour)).
-		SetExpiresAt(now.Add(-time.Hour)).
-		Save(t.Context())
+	record, err := dbq.Create(t.Context(), env.Store.Session().ORM, &model.ServiceToken{
+		WorkspaceID: env.WorkspaceID,
+		Name:        "expired",
+		Role:        model.RoleAdmin,
+		TokenHash:   digest[:],
+		CreatedBy:   new(env.OwnerID),
+		CreatedAt:   now.Add(-2 * time.Hour),
+		ExpiresAt:   now.Add(-time.Hour),
+		ID:          uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,12 +176,13 @@ func TestServiceAudit(t *testing.T) {
 	targetID := id(t, env.CallToken(t, created.Token, http.MethodPost, env.Base()+"/targets",
 		`{"name":"Host","slug":"host","provider":"docker"}`, http.StatusCreated, ""))
 
-	_, err := env.Client.AgentEnrollmentToken.Create().
-		SetTargetID(uuid.MustParse(targetID)).
-		SetCreatedBy(env.OwnerID).
-		SetTokenHash(make([]byte, 32)).
-		SetExpiresAt(time.Now().Add(10 * time.Minute)).
-		Save(t.Context())
+	_, err := dbq.Create(t.Context(), env.Store.Session().ORM, &model.AgentEnrollmentToken{
+		TargetID:  uuid.MustParse(targetID),
+		CreatedBy: env.OwnerID,
+		TokenHash: make([]byte, 32),
+		ExpiresAt: time.Now().Add(10 * time.Minute),
+		ID:        uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,11 +190,7 @@ func TestServiceAudit(t *testing.T) {
 	env.CallToken(t, created.Token, http.MethodPost, env.Base()+"/targets/"+targetID+"/archive", "",
 		http.StatusOK, "")
 
-	records, err := env.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(env.WorkspaceID),
-			auditevent.ActorTypeEQ(model.ActorTypeService),
-		).All(t.Context())
+	records, err := dbq.All[model.AuditEvent](env.Store.Session().ORM.WithContext(t.Context()).Where("workspace_id = ? AND actor_type = ?", env.WorkspaceID, model.ActorTypeService))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +215,7 @@ func TestOwnerTokenFromTheCommandLine(t *testing.T) {
 	env := newFullEnv(t)
 	tokens := servicetokens.NewService(env.Store)
 
-	workspace, err := env.Client.Workspace.Get(t.Context(), env.WorkspaceID)
+	workspace, err := dbq.Get[model.Workspace](t.Context(), env.Store.Session().ORM, env.WorkspaceID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,8 +227,7 @@ func TestOwnerTokenFromTheCommandLine(t *testing.T) {
 	}
 	owner := created.Token.Reveal()
 
-	if stored, err := env.Client.ServiceToken.Query().Where(servicetoken.NameEQ("operator"), servicetoken.WorkspaceIDEQ(env.WorkspaceID)).
-		Only(t.Context()); err != nil || stored.CreatedBy != nil {
+	if stored, err := dbq.Only[model.ServiceToken](env.Store.Session().ORM.WithContext(t.Context()).Where("name = ? AND workspace_id = ?", "operator", env.WorkspaceID)); err != nil || stored.CreatedBy != nil {
 		t.Fatalf("creator of an operator token: %v, %v", stored.CreatedBy, err)
 	}
 
