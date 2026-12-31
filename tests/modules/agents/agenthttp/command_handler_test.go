@@ -1,4 +1,4 @@
-package agenthttp
+package agenthttp_test
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/agenthttp"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
@@ -59,7 +60,7 @@ func TestAgentHandlerCommandRoutes(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			service := newTestAgentService()
 
-			handler, err := NewHandler(service)
+			handler, err := agenthttp.NewHandler(service)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,10 +122,6 @@ func TestAgentCommandErrorMapping(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		failure := mapServiceError(test.err)
-
-		if failure.status != test.status || failure.code != test.code {
-			t.Errorf("%v: got %d %s", test.err, failure.status, failure.code)
-		}
+		requireFailure(t, serveError(t, test.err), test.status, test.code)
 	}
 }

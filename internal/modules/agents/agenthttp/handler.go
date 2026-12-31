@@ -14,7 +14,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
-const maxConcurrentEnrollments = 8
+// MaxConcurrentEnrollments is how many enrollments a Handler serves at once.
+const MaxConcurrentEnrollments = 8
 
 var ErrInvalidHandlerConfig = errors.New(
 	"invalid agent HTTP handler configuration",
@@ -74,7 +75,7 @@ func NewHandler(
 		service: service,
 		enrollmentSlots: make(
 			chan struct{},
-			maxConcurrentEnrollments,
+			MaxConcurrentEnrollments,
 		),
 	}, nil
 }

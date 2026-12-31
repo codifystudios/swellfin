@@ -1,4 +1,4 @@
-package agenthttp
+package agenthttp_test
 
 import (
 	"crypto/tls"
@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/agenthttp"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
@@ -67,12 +68,12 @@ func newAgentHTTPSession(
 
 	serverCertificate := newTestServerCertificate(t, nil)
 
-	config, err := NewTLSConfig(serverCertificate, f.authority)
+	config, err := agenthttp.NewTLSConfig(serverCertificate, f.authority)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	handler, err := NewHandler(f.service)
+	handler, err := agenthttp.NewHandler(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
