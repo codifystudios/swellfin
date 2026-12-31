@@ -17,6 +17,7 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/session"
 )
@@ -70,7 +71,7 @@ func NewAuthHandler(
 			"session middleware failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -114,7 +115,7 @@ func (h *AuthHandler) login(
 
 		w.Header().Set("Retry-After", "1")
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusTooManyRequests,
 			"rate-limited",
@@ -126,7 +127,7 @@ func (h *AuthHandler) login(
 		r.Header.Get("Content-Type"),
 	)
 	if err != nil || contentType != "application/json" {
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusUnsupportedMediaType,
 			"unsupported-media-type",
@@ -146,7 +147,7 @@ func (h *AuthHandler) login(
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&input); err != nil {
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusBadRequest,
 			"invalid-request",
@@ -155,7 +156,7 @@ func (h *AuthHandler) login(
 	}
 
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusBadRequest,
 			"invalid-request",
@@ -176,7 +177,7 @@ func (h *AuthHandler) login(
 			"reason", "invalid_credentials",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusUnauthorized,
 			"invalid-credentials",
@@ -190,7 +191,7 @@ func (h *AuthHandler) login(
 			"authentication failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -214,7 +215,7 @@ func (h *AuthHandler) login(
 			"session loading failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -228,7 +229,7 @@ func (h *AuthHandler) login(
 			"session renewal failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -252,7 +253,7 @@ func (h *AuthHandler) login(
 			"user_id", account.ID.String(),
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -273,7 +274,7 @@ func (h *AuthHandler) login(
 			"user_id", account.ID.String(),
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -316,7 +317,7 @@ func (h *AuthHandler) logout(
 			"session destruction failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",
@@ -360,7 +361,7 @@ func (h *AuthHandler) me(
 	)
 
 	if userID == "" {
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusUnauthorized,
 			"unauthenticated",
@@ -374,7 +375,7 @@ func (h *AuthHandler) me(
 	)
 
 	if errors.Is(err, auth.ErrInvalidCredentials) {
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusUnauthorized,
 			"unauthenticated",
@@ -388,7 +389,7 @@ func (h *AuthHandler) me(
 			"user lookup failed",
 		)
 
-		writeStatus(
+		httpapi.WriteStatus(
 			w,
 			http.StatusInternalServerError,
 			"internal-error",

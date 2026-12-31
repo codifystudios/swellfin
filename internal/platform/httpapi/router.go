@@ -1,4 +1,4 @@
-package httptransport
+package httpapi
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
+// NewRouter serves health checks and mounts the handlers it is given; a nil
+// handler is left out.
 func NewRouter(
 	ready func(context.Context) error,
 	events http.Handler,
@@ -27,7 +29,7 @@ func NewRouter(
 		w http.ResponseWriter,
 		r *http.Request,
 	) {
-		writeStatus(w, http.StatusOK, "ok")
+		WriteStatus(w, http.StatusOK, "ok")
 	})
 
 	// Readiness
@@ -42,7 +44,7 @@ func NewRouter(
 		defer cancel()
 
 		if err := ready(ctx); err != nil {
-			writeStatus(
+			WriteStatus(
 				w,
 				http.StatusServiceUnavailable,
 				"not-ready",
@@ -50,7 +52,7 @@ func NewRouter(
 			return
 		}
 
-		writeStatus(w, http.StatusOK, "ready")
+		WriteStatus(w, http.StatusOK, "ready")
 	})
 
 	// Authentication
@@ -73,7 +75,8 @@ func NewRouter(
 	return router
 }
 
-func writeStatus(
+// WriteStatus answers with a status that must not be cached.
+func WriteStatus(
 	w http.ResponseWriter,
 	code int,
 	status string,

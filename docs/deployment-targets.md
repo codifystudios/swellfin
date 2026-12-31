@@ -190,7 +190,7 @@ in [Local Development](development.md), then run:
 go test -count=1 -v ./internal/modules/environments \
   -run '^(TestDeploymentTarget|TestEnvironmentTargetBinding)'
 
-go test -count=1 -v ./tests/modules/targets ./tests/transport/events
+go test -count=1 -v ./tests/modules/targets ./tests/platform/realtime/events
 ```
 
 These tests verify the management foundation, not actual Docker or

@@ -18,6 +18,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/database"
+	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/dbq"
@@ -148,16 +149,12 @@ func newAuthFixture(
 func (f *authFixture) setAuditRecorder(
 	recorder auditRecorder,
 ) {
-	f.handler = NewRouter(
+	f.handler = httpapi.NewRouter(
 		func(context.Context) error {
 			return nil
 		},
 		nil,
-		NewAuthHandler(
-			f.service,
-			f.sessions,
-			recorder,
-		), nil,
+		NewAuthHandler(f.service, f.sessions, recorder), nil,
 	)
 }
 

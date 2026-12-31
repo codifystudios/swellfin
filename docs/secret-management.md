@@ -462,7 +462,7 @@ go test -count=1 -v \
   ./internal/modules/audit \
   ./internal/transport/cli
 
-go test -count=1 -v ./tests/modules/secrets ./tests/transport/events
+go test -count=1 -v ./tests/modules/secrets ./tests/platform/realtime/events
 ```
 
 Run the isolated, real OpenBao TLS integration test:
