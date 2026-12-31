@@ -4,17 +4,13 @@ import (
 	"context"
 	"time"
 
-	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
+	"gorm.io/gorm/clause"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
@@ -28,19 +24,14 @@ func Reconcile(
 	now time.Time,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
-	client := db.Ent
+	orm := db.ORM.WithContext(ctx)
 
-	records, err := client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(agentID),
-			agentcommand.StateIn(
-				model.CommandStateQueued,
-				model.CommandStateLeased,
-			),
-		).
-		ForUpdate().
-		All(ctx)
+	var records []model.AgentCommand
+
+	err := orm.
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("agent_id = ? AND state IN ?", agentID, openStates()).
+		Find(&records).Error
 	if err != nil {
 		return nil, access.ErrUnavailable
 	}
@@ -71,14 +62,14 @@ func Reconcile(
 			continue
 		}
 
-		if err := client.AgentCommand.
-			UpdateOne(record).
-			SetState(state).
-			SetErrorCode(errorCode).
-			SetFinishedAt(now).
-			SetUpdatedAt(now).
-			Exec(ctx); err != nil {
-			return nil, access.ErrUnavailable
+		_, err := updateCommand(orm, record.ID, map[string]any{
+			"state":       state,
+			"error_code":  errorCode,
+			"finished_at": now,
+			"updated_at":  now,
+		})
+		if err != nil {
+			return nil, err
 		}
 
 		event := access.SystemAuditEvent(
@@ -114,19 +105,14 @@ func Cancel(
 	now time.Time,
 	requestID uuid.UUID,
 ) ([]audit.Event, error) {
-	client := db.Ent
+	orm := db.ORM.WithContext(ctx)
 
-	records, err := client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(agentID),
-			agentcommand.StateIn(
-				model.CommandStateQueued,
-				model.CommandStateLeased,
-			),
-		).
-		ForUpdate().
-		All(ctx)
+	var records []model.AgentCommand
+
+	err := orm.
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("agent_id = ? AND state IN ?", agentID, openStates()).
+		Find(&records).Error
 	if err != nil {
 		return nil, access.ErrUnavailable
 	}
@@ -140,14 +126,14 @@ func Cancel(
 			finishedAt = record.CreatedAt
 		}
 
-		if err := client.AgentCommand.
-			UpdateOne(record).
-			SetState(model.CommandStateCanceled).
-			SetErrorCode(CommandErrorAgentRevoked).
-			SetFinishedAt(finishedAt).
-			SetUpdatedAt(finishedAt).
-			Exec(ctx); err != nil {
-			return nil, access.ErrUnavailable
+		_, err := updateCommand(orm, record.ID, map[string]any{
+			"state":       model.CommandStateCanceled,
+			"error_code":  CommandErrorAgentRevoked,
+			"finished_at": finishedAt,
+			"updated_at":  finishedAt,
+		})
+		if err != nil {
+			return nil, err
 		}
 
 		event := access.UserAuditEvent(
@@ -211,16 +197,18 @@ func (r *Reconciler) ReconcileBatch(
 
 	now := r.Now().UTC().Truncate(time.Microsecond)
 
-	records, err := r.store.Client.Agent.
-		Query().
-		Where(
-			agent.IDGT(afterID),
-			agent.HasCommandsWith(dueCommands(now)),
-		).
-		Order(agent.ByID()).
+	var records []dueAgent
+
+	// An agent counts once, however many of its commands are due.
+	err := r.store.Session().ORM.WithContext(ctx).
+		Table("agents").
+		Select("agents.id AS agent_id, agents.target_id, deployment_targets.workspace_id").
+		Joins("JOIN deployment_targets ON deployment_targets.id = agents.target_id").
+		Where("agents.id > ?", afterID).
+		Where(dueAgentCondition, openStates(), now, model.CommandStateLeased, now).
+		Order("agents.id").
 		Limit(limit).
-		WithTarget().
-		All(ctx)
+		Scan(&records).Error
 	if err != nil {
 		return ReconciliationResult{}, access.ErrUnavailable
 	}
@@ -239,7 +227,7 @@ func (r *Reconciler) ReconcileBatch(
 		}
 
 		result.Scanned++
-		result.NextCursor = record.ID
+		result.NextCursor = record.AgentID
 		result.Changed += changed
 
 		if err != nil && failure == nil {
@@ -252,40 +240,35 @@ func (r *Reconciler) ReconcileBatch(
 
 func (r *Reconciler) reconcileAgent(
 	ctx context.Context,
-	record *ent.Agent,
+	record dueAgent,
 ) (int, error) {
-	target := record.Edges.Target
-	if target == nil {
-		return 0, access.ErrUnavailable
-	}
-
 	var events []audit.Event
 
 	err := r.store.InTx(ctx, nil, func(tx database.Tx) error {
-		client := tx.Ent
-
 		if _, err := access.LockTarget(
 			ctx,
 			tx.Session,
-			target.WorkspaceID,
-			target.ID,
+			record.WorkspaceID,
+			record.TargetID,
 		); err != nil {
 			return err
 		}
 
-		if _, err := client.Agent.
-			Query().
-			Where(agent.IDEQ(record.ID)).
-			ForUpdate().
-			Only(ctx); err != nil {
+		var agent model.Agent
+
+		err := tx.ORM.WithContext(ctx).
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("id = ?", record.AgentID).
+			Take(&agent).Error
+		if err != nil {
 			return access.ErrUnavailable
 		}
 
 		reconciled, err := Reconcile(
 			ctx,
 			tx.Session,
-			target.WorkspaceID,
-			record.ID,
+			record.WorkspaceID,
+			record.AgentID,
 			r.Now().UTC().Truncate(time.Microsecond),
 			uuid.New(),
 		)
@@ -305,25 +288,24 @@ func (r *Reconciler) reconcileAgent(
 	return len(events), nil
 }
 
-// dueCommands matches what Reconcile would finish.
-func dueCommands(now time.Time) predicate.AgentCommand {
-	return agentcommand.And(
-		agentcommand.StateIn(
-			model.CommandStateQueued,
-			model.CommandStateLeased,
-		),
-		agentcommand.Or(
-			agentcommand.ExpiresAtLTE(now),
-			agentcommand.And(
-				agentcommand.StateEQ(model.CommandStateLeased),
-				agentcommand.LeaseExpiresAtLTE(now),
-				func(selector *sql.Selector) {
-					selector.Where(sql.ColumnsGTE(
-						selector.C(agentcommand.FieldAttemptCount),
-						selector.C(agentcommand.FieldMaxAttempts),
-					))
-				},
-			),
-		),
-	)
+// dueAgent is an agent with commands to finish.
+type dueAgent struct {
+	AgentID     uuid.UUID
+	TargetID    uuid.UUID
+	WorkspaceID uuid.UUID
 }
+
+// dueAgentCondition matches what Reconcile would finish.
+const dueAgentCondition = `EXISTS (
+	SELECT 1 FROM agent_commands
+	WHERE agent_commands.agent_id = agents.id
+		AND agent_commands.state IN ?
+		AND (
+			agent_commands.expires_at <= ?
+			OR (
+				agent_commands.state = ?
+				AND agent_commands.lease_expires_at <= ?
+				AND agent_commands.attempt_count >= agent_commands.max_attempts
+			)
+		)
+)`

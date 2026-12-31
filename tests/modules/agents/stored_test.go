@@ -48,6 +48,7 @@ func newFixture(t *testing.T) fixture {
 	// Agents and their credentials keep the target from being deleted.
 	t.Cleanup(func() {
 		for _, statement := range []string{
+			`DELETE FROM agent_commands WHERE agent_id IN (SELECT id FROM agents WHERE target_id = $1)`,
 			`DELETE FROM agent_credentials WHERE agent_id IN (SELECT id FROM agents WHERE target_id = $1)`,
 			`DELETE FROM agents WHERE target_id = $1`,
 		} {
