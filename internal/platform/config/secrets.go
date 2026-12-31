@@ -35,7 +35,8 @@ type SecretMaintenanceConfig struct {
 	Secrets     SecretsConfig
 }
 
-func secretsFromEnv(
+// SecretsFromEnv reads the key provider settings through getenv.
+func SecretsFromEnv(
 	getenv func(string) string,
 ) SecretsConfig {
 	active := secretProviderFromEnv(
@@ -229,7 +230,7 @@ func LoadSecretMaintenance() (SecretMaintenanceConfig, error) {
 
 	cfg := SecretMaintenanceConfig{
 		DatabaseURL: os.Getenv("SWELLFIN_DATABASE_URL"),
-		Secrets:     secretsFromEnv(os.Getenv),
+		Secrets:     SecretsFromEnv(os.Getenv),
 	}
 
 	if cfg.DatabaseURL == "" {

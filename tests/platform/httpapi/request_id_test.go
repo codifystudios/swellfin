@@ -1,34 +1,36 @@
-package httpapi
+package httpapi_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 )
 
 func TestRequestIDMiddleware(t *testing.T) {
 	var contextID uuid.UUID
 
-	handler := requestIDMiddleware(
-		http.HandlerFunc(func(
-			w http.ResponseWriter,
-			r *http.Request,
-		) {
-			contextID = logging.RequestID(r.Context())
+	probe := http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		contextID = logging.RequestID(r.Context())
 
-			w.WriteHeader(http.StatusNoContent)
-		}),
-	)
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	handler := httpapi.NewRouter(func(context.Context) error { return nil }, nil, nil, probe)
 
 	t.Run("generates request ID", func(t *testing.T) {
 		request := httptest.NewRequestWithContext(
 			t.Context(),
 			http.MethodGet,
-			"/healthz",
+			"/api/v1/probe",
 			nil,
 		)
 
@@ -58,7 +60,7 @@ func TestRequestIDMiddleware(t *testing.T) {
 		request := httptest.NewRequestWithContext(
 			t.Context(),
 			http.MethodGet,
-			"/healthz",
+			"/api/v1/probe",
 			nil,
 		)
 
@@ -98,7 +100,7 @@ func TestRequestIDMiddleware(t *testing.T) {
 			request := httptest.NewRequestWithContext(
 				t.Context(),
 				http.MethodGet,
-				"/healthz",
+				"/api/v1/probe",
 				nil,
 			)
 

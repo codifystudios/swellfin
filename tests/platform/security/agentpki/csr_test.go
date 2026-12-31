@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"bytes"
@@ -14,15 +14,16 @@ import (
 	"testing"
 
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 func TestGenerateKeyAndCSR(t *testing.T) {
-	privateKey, der, err := GenerateKeyAndCSR()
+	privateKey, der, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	publicKey, err := ParseCSR(der)
+	publicKey, err := agentpki.ParseCSR(der)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,12 +36,12 @@ func TestGenerateKeyAndCSR(t *testing.T) {
 
 	t.Log("creating a CSR from an existing key")
 
-	secondCSR, err := CreateCSR(privateKey)
+	secondCSR, err := agentpki.CreateCSR(privateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	secondPublicKey, err := ParseCSR(secondCSR)
+	secondPublicKey, err := agentpki.ParseCSR(secondCSR)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,12 +52,12 @@ func TestGenerateKeyAndCSR(t *testing.T) {
 
 	t.Log("generating a separate machine identity")
 
-	_, newCSR, err := GenerateKeyAndCSR()
+	_, newCSR, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	newPublicKey, err := ParseCSR(newCSR)
+	newPublicKey, err := agentpki.ParseCSR(newCSR)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func createTestCSR(
 }
 
 func TestParseCSRValidation(t *testing.T) {
-	privateKey, validCSR, err := GenerateKeyAndCSR()
+	privateKey, validCSR, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,9 +211,9 @@ func TestParseCSRValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			publicKey, err := ParseCSR(tt.der)
+			publicKey, err := agentpki.ParseCSR(tt.der)
 
-			if !errors.Is(err, ErrInvalidCSR) {
+			if !errors.Is(err, agentpki.ErrInvalidCSR) {
 				t.Fatalf(
 					"expected invalid CSR error, got %v",
 					err,
@@ -242,9 +243,9 @@ func TestCreateCSRInvalidKey(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			der, err := CreateCSR(tt.key)
+			der, err := agentpki.CreateCSR(tt.key)
 
-			if !errors.Is(err, ErrCSRCreation) {
+			if !errors.Is(err, agentpki.ErrCSRCreation) {
 				t.Fatalf(
 					"expected CSR creation error, got %v",
 					err,

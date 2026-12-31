@@ -1,13 +1,15 @@
-package config
+package config_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/config"
 )
 
 func TestSecretsConfigFromEnv(t *testing.T) {
 	t.Run("default local provider", func(t *testing.T) {
-		cfg := secretsFromEnv(
+		cfg := config.SecretsFromEnv(
 			func(string) string {
 				return ""
 			},
@@ -36,7 +38,7 @@ func TestSecretsConfigFromEnv(t *testing.T) {
 			"SWELLFIN_SECRETS_KEYRING_FILE": "/run/secrets/keyring.json",
 		}
 
-		cfg := secretsFromEnv(
+		cfg := config.SecretsFromEnv(
 			func(name string) string {
 				return env[name]
 			},
@@ -63,7 +65,7 @@ func TestSecretsConfigFromEnv(t *testing.T) {
 			"SWELLFIN_SECRETS_OPENBAO_CA_FILE":     "/etc/ssl/bao-ca.pem",
 		}
 
-		cfg := secretsFromEnv(
+		cfg := config.SecretsFromEnv(
 			func(name string) string {
 				return env[name]
 			},
@@ -83,7 +85,7 @@ func TestSecretsConfigFromEnv(t *testing.T) {
 }
 
 func TestSecretsConfigValidation(t *testing.T) {
-	validOpenBao := OpenBaoConfig{
+	validOpenBao := config.OpenBaoConfig{
 		Address:    "https://bao.example.com:8200",
 		InstanceID: "primary",
 		Mount:      "transit",
@@ -93,33 +95,33 @@ func TestSecretsConfigValidation(t *testing.T) {
 
 	tests := []struct {
 		name string
-		cfg  SecretsConfig
+		cfg  config.SecretsConfig
 	}{
 		{
 			name: "unsupported provider",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "vault",
 			},
 		},
 		{
 			name: "unsupported arbitrary provider",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "invalid-sensitive-provider-value",
 			},
 		},
 		{
 			name: "missing local keyring",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "local",
 			},
 		},
 		{
 			name: "relative local keyring path",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider:    "local",
 				KeyringFile: "keyring.json",
 			},
@@ -127,17 +129,17 @@ func TestSecretsConfigValidation(t *testing.T) {
 		{
 			name: "missing OpenBao settings",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "openbao",
 			},
 		},
 		{
 			name: "relative OpenBao token path",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "openbao",
 
-				OpenBao: OpenBaoConfig{
+				OpenBao: config.OpenBaoConfig{
 					Address:    validOpenBao.Address,
 					InstanceID: validOpenBao.InstanceID,
 					Mount:      validOpenBao.Mount,
@@ -149,10 +151,10 @@ func TestSecretsConfigValidation(t *testing.T) {
 		{
 			name: "relative OpenBao CA path",
 
-			cfg: SecretsConfig{
+			cfg: config.SecretsConfig{
 				Provider: "openbao",
 
-				OpenBao: OpenBaoConfig{
+				OpenBao: config.OpenBaoConfig{
 					Address:    validOpenBao.Address,
 					InstanceID: validOpenBao.InstanceID,
 					Mount:      validOpenBao.Mount,

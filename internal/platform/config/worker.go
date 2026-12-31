@@ -22,10 +22,11 @@ func LoadWorker() (WorkerConfig, error) {
 		return WorkerConfig{}, err
 	}
 
-	return workerConfigFromEnv(os.Getenv)
+	return WorkerFromEnv(os.Getenv)
 }
 
-func workerConfigFromEnv(
+// WorkerFromEnv reads and checks the worker settings through getenv.
+func WorkerFromEnv(
 	getenv func(string) string,
 ) (WorkerConfig, error) {
 	cfg := WorkerConfig{

@@ -1,91 +1,15 @@
-package encryption
+package encryption_test
 
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
-
-func testKeyEntry(
-	t *testing.T,
-	version uint32,
-) KeyringEntry {
-	t.Helper()
-
-	raw := make([]byte, KeyBytes)
-	defer clear(raw)
-
-	if _, err := rand.Read(raw); err != nil {
-		t.Fatal(err)
-	}
-
-	return KeyringEntry{
-		Version: version,
-		Key:     base64.StdEncoding.EncodeToString(raw),
-	}
-}
-
-func testLocal(
-	t *testing.T,
-	id string,
-	active uint32,
-	entries ...KeyringEntry,
-) *LocalProvider {
-	t.Helper()
-
-	data, err := json.Marshal(Keyring{
-		FormatVersion: 1,
-		KeyID:         id,
-		ActiveVersion: active,
-		Keys:          entries,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer clear(data)
-
-	provider, err := ParseLocalProvider(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return provider
-}
-
-func testBinding() Binding {
-	return Binding{
-		WorkspaceID:   uuid.New(),
-		EnvironmentID: uuid.New(),
-		SecretID:      uuid.New(),
-		VersionID:     uuid.New(),
-	}
-}
-
-func testService(
-	t *testing.T,
-	provider KeyProvider,
-	readers ...KeyProvider,
-) *Service {
-	t.Helper()
-
-	service, err := NewService(
-		provider,
-		readers...,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return service
-}
 
 func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 	ctx := context.Background()
@@ -139,20 +63,20 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 
 	clear(opened)
 
-	tests := map[string]func(*Binding){
-		"workspace": func(b *Binding) {
+	tests := map[string]func(*encryption.Binding){
+		"workspace": func(b *encryption.Binding) {
 			b.WorkspaceID = uuid.New()
 		},
-		"environment": func(b *Binding) {
+		"environment": func(b *encryption.Binding) {
 			b.EnvironmentID = uuid.New()
 		},
-		"scope": func(b *Binding) {
+		"scope": func(b *encryption.Binding) {
 			b.EnvironmentID = uuid.Nil
 		},
-		"secret": func(b *Binding) {
+		"secret": func(b *encryption.Binding) {
 			b.SecretID = uuid.New()
 		},
-		"version": func(b *Binding) {
+		"version": func(b *encryption.Binding) {
 			b.VersionID = uuid.New()
 		},
 	}
@@ -188,7 +112,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrDecryption) ||
+		if !errors.Is(err, encryption.ErrDecryption) ||
 			got != nil {
 			t.Fatal("tampered ciphertext accepted")
 		}
@@ -209,7 +133,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrDecryption) ||
+		if !errors.Is(err, encryption.ErrDecryption) ||
 			got != nil {
 			t.Fatal("tampered wrapped key accepted")
 		}
@@ -225,7 +149,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrInvalidEnvelope) {
+		if !errors.Is(err, encryption.ErrInvalidEnvelope) {
 			t.Fatal("unknown format accepted")
 		}
 	})
@@ -240,7 +164,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrInvalidEnvelope) {
+		if !errors.Is(err, encryption.ErrInvalidEnvelope) {
 			t.Fatal("unknown algorithm accepted")
 		}
 	})
@@ -255,7 +179,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrKeyUnavailable) {
+		if !errors.Is(err, encryption.ErrKeyUnavailable) {
 			t.Fatal("unknown provider accepted")
 		}
 	})
@@ -270,7 +194,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrKeyUnavailable) {
+		if !errors.Is(err, encryption.ErrKeyUnavailable) {
 			t.Fatal("unknown wrapping key accepted")
 		}
 	})
@@ -285,7 +209,7 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 			tampered,
 		)
 
-		if !errors.Is(err, ErrDecryption) {
+		if !errors.Is(err, encryption.ErrDecryption) {
 			t.Fatal("mismatched data key accepted")
 		}
 	})
@@ -318,20 +242,20 @@ func TestEnvelopeRoundTripAndIsolation(t *testing.T) {
 		_, err := service.Seal(
 			ctx,
 			binding,
-			make([]byte, MaxSecretBytes+1),
+			make([]byte, encryption.MaxSecretBytes+1),
 		)
 
-		if !errors.Is(err, ErrInvalidValue) {
+		if !errors.Is(err, encryption.ErrInvalidValue) {
 			t.Fatal("oversized value accepted")
 		}
 
 		_, err = service.Seal(
 			ctx,
-			Binding{},
+			encryption.Binding{},
 			nil,
 		)
 
-		if !errors.Is(err, ErrInvalidContext) {
+		if !errors.Is(err, encryption.ErrInvalidContext) {
 			t.Fatal("invalid context accepted")
 		}
 
@@ -410,7 +334,7 @@ func TestEnvelopeKeyRotation(t *testing.T) {
 		testLocal(t, "test-key", 2, newKey),
 	)
 
-	for _, service := range []*Service{
+	for _, service := range []*encryption.Service{
 		rotated,
 		retired,
 	} {
@@ -434,7 +358,7 @@ func TestEnvelopeKeyRotation(t *testing.T) {
 		envelope,
 	)
 
-	if !errors.Is(err, ErrKeyUnavailable) {
+	if !errors.Is(err, encryption.ErrKeyUnavailable) {
 		t.Fatal("retired key unexpectedly available")
 	}
 
@@ -472,126 +396,4 @@ func TestEnvelopeKeyRotation(t *testing.T) {
 	}
 
 	clear(got)
-}
-
-func TestLocalKeyringValidation(t *testing.T) {
-	key := testKeyEntry(t, 1)
-
-	tests := map[string]Keyring{
-		"wrong format": {
-			FormatVersion: 2,
-			KeyID:         "test",
-			ActiveVersion: 1,
-			Keys:          []KeyringEntry{key},
-		},
-		"missing active": {
-			FormatVersion: 1,
-			KeyID:         "test",
-			ActiveVersion: 2,
-			Keys:          []KeyringEntry{key},
-		},
-		"invalid name": {
-			FormatVersion: 1,
-			KeyID:         "../test",
-			ActiveVersion: 1,
-			Keys:          []KeyringEntry{key},
-		},
-		"duplicate version": {
-			FormatVersion: 1,
-			KeyID:         "test",
-			ActiveVersion: 1,
-			Keys: []KeyringEntry{
-				key,
-				testKeyEntry(t, 1),
-			},
-		},
-		"reused key": {
-			FormatVersion: 1,
-			KeyID:         "test",
-			ActiveVersion: 1,
-			Keys: []KeyringEntry{
-				key,
-				{
-					Version: 2,
-					Key:     key.Key,
-				},
-			},
-		},
-		"zero key": {
-			FormatVersion: 1,
-			KeyID:         "test",
-			ActiveVersion: 1,
-			Keys: []KeyringEntry{
-				{
-					Version: 1,
-					Key: base64.StdEncoding.EncodeToString(
-						make([]byte, KeyBytes),
-					),
-				},
-			},
-		},
-	}
-
-	for name, bad := range tests {
-		t.Run(name, func(t *testing.T) {
-			data, err := json.Marshal(bad)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			_, err = ParseLocalProvider(data)
-
-			if !errors.Is(
-				err,
-				ErrInvalidConfiguration,
-			) {
-				t.Fatal("invalid keyring accepted")
-			}
-		})
-	}
-
-	data, err := json.Marshal(Keyring{
-		FormatVersion: 1,
-		KeyID:         "test",
-		ActiveVersion: 1,
-		Keys:          []KeyringEntry{key},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer clear(data)
-
-	path := filepath.Join(
-		t.TempDir(),
-		"keyring.json",
-	)
-
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := LoadLocalProvider(path); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = LoadLocalProvider(path)
-
-	if !errors.Is(err, ErrInvalidConfiguration) {
-		t.Fatal("insecure keyring permissions accepted")
-	}
-
-	_, err = ParseLocalProvider(
-		append(
-			bytes.Clone(data),
-			[]byte("{}")...,
-		),
-	)
-
-	if !errors.Is(err, ErrInvalidConfiguration) {
-		t.Fatal("trailing data accepted")
-	}
 }

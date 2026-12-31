@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 func privateTestDirectory(t *testing.T) string {
@@ -32,7 +34,7 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 
 	t.Log("initializing persistent certificate authority")
 
-	authority, err := InitAuthorityFile(path)
+	authority, err := agentpki.InitAuthorityFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 
 	t.Log("loading existing certificate authority")
 
-	loaded, err := LoadAuthorityFile(path)
+	loaded, err := agentpki.LoadAuthorityFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +73,7 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 
 	t.Log("issuing a certificate after reloading the CA")
 
-	_, csr, err := GenerateKeyAndCSR()
+	_, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,9 +93,9 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 
 	t.Log("preventing accidental CA replacement")
 
-	if _, err := InitAuthorityFile(path); !errors.Is(
+	if _, err := agentpki.InitAuthorityFile(path); !errors.Is(
 		err,
-		ErrAuthorityFileExists,
+		agentpki.ErrAuthorityFileExists,
 	) {
 		t.Fatalf(
 			"expected existing file error, got %v",
@@ -129,7 +131,7 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := LoadAuthorityFile(path); err != nil {
+	if _, err := agentpki.LoadAuthorityFile(path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -139,9 +141,9 @@ func TestAuthorityFileLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := LoadAuthorityFile(path); !errors.Is(
+	if _, err := agentpki.LoadAuthorityFile(path); !errors.Is(
 		err,
-		ErrAuthorityFile,
+		agentpki.ErrAuthorityFile,
 	) {
 		t.Fatal("unsafe authority file was accepted")
 	}
@@ -151,9 +153,9 @@ func TestAuthorityFileValidation(t *testing.T) {
 	directory := privateTestDirectory(t)
 
 	t.Run("relative path", func(t *testing.T) {
-		if _, err := InitAuthorityFile(
+		if _, err := agentpki.InitAuthorityFile(
 			"agent-ca.pem",
-		); !errors.Is(err, ErrAuthorityFile) {
+		); !errors.Is(err, agentpki.ErrAuthorityFile) {
 			t.Fatal("relative file path was accepted")
 		}
 	})
@@ -164,9 +166,9 @@ func TestAuthorityFileValidation(t *testing.T) {
 			"missing.pem",
 		)
 
-		if _, err := LoadAuthorityFile(path); !errors.Is(
+		if _, err := agentpki.LoadAuthorityFile(path); !errors.Is(
 			err,
-			ErrAuthorityFile,
+			agentpki.ErrAuthorityFile,
 		) {
 			t.Fatal("expected missing file error")
 		}
@@ -186,9 +188,9 @@ func TestAuthorityFileValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := LoadAuthorityFile(path); !errors.Is(
+		if _, err := agentpki.LoadAuthorityFile(path); !errors.Is(
 			err,
-			ErrInvalidAuthority,
+			agentpki.ErrInvalidAuthority,
 		) {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -202,15 +204,15 @@ func TestAuthorityFileValidation(t *testing.T) {
 
 		if err := os.WriteFile(
 			path,
-			make([]byte, MaxAuthorityFileBytes+1),
+			make([]byte, agentpki.MaxAuthorityFileBytes+1),
 			0o600,
 		); err != nil {
 			t.Fatal(err)
 		}
 
-		if _, err := LoadAuthorityFile(path); !errors.Is(
+		if _, err := agentpki.LoadAuthorityFile(path); !errors.Is(
 			err,
-			ErrAuthorityFile,
+			agentpki.ErrAuthorityFile,
 		) {
 			t.Fatal("oversized authority file was accepted")
 		}
@@ -228,9 +230,9 @@ func TestAuthorityFileValidation(t *testing.T) {
 			"agent-ca.pem",
 		)
 
-		if _, err := InitAuthorityFile(path); !errors.Is(
+		if _, err := agentpki.InitAuthorityFile(path); !errors.Is(
 			err,
-			ErrAuthorityFile,
+			agentpki.ErrAuthorityFile,
 		) {
 			t.Fatal("unsafe directory was accepted")
 		}
@@ -242,7 +244,7 @@ func TestAuthorityFileValidation(t *testing.T) {
 			"original.pem",
 		)
 
-		if _, err := InitAuthorityFile(original); err != nil {
+		if _, err := agentpki.InitAuthorityFile(original); err != nil {
 			t.Fatal(err)
 		}
 
@@ -255,16 +257,16 @@ func TestAuthorityFileValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := LoadAuthorityFile(link); !errors.Is(
+		if _, err := agentpki.LoadAuthorityFile(link); !errors.Is(
 			err,
-			ErrAuthorityFile,
+			agentpki.ErrAuthorityFile,
 		) {
 			t.Fatal("symbolic link was accepted")
 		}
 
-		if _, err := InitAuthorityFile(link); !errors.Is(
+		if _, err := agentpki.InitAuthorityFile(link); !errors.Is(
 			err,
-			ErrAuthorityFileExists,
+			agentpki.ErrAuthorityFileExists,
 		) {
 			t.Fatal("symbolic link was overwritten")
 		}
@@ -287,9 +289,9 @@ func TestAuthorityFileValidation(t *testing.T) {
 			"agent-ca.pem",
 		)
 
-		if _, err := InitAuthorityFile(path); !errors.Is(
+		if _, err := agentpki.InitAuthorityFile(path); !errors.Is(
 			err,
-			ErrAuthorityFile,
+			agentpki.ErrAuthorityFile,
 		) {
 			t.Fatal("symbolic parent directory was accepted")
 		}
@@ -319,7 +321,7 @@ func TestAuthorityFileConcurrentInit(t *testing.T) {
 
 			<-start
 
-			_, err := InitAuthorityFile(path)
+			_, err := agentpki.InitAuthorityFile(path)
 
 			results <- err
 		}()
@@ -339,7 +341,7 @@ func TestAuthorityFileConcurrentInit(t *testing.T) {
 
 		case errors.Is(
 			err,
-			ErrAuthorityFileExists,
+			agentpki.ErrAuthorityFileExists,
 		):
 			// Another initializer successfully
 			// published the authority first.
@@ -359,7 +361,7 @@ func TestAuthorityFileConcurrentInit(t *testing.T) {
 		)
 	}
 
-	if _, err := LoadAuthorityFile(path); err != nil {
+	if _, err := agentpki.LoadAuthorityFile(path); err != nil {
 		t.Fatal(err)
 	}
 

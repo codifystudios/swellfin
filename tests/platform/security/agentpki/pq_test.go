@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"crypto"
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 func newTestKey(t *testing.T, parameters mldsa.Parameters) *mldsa.PrivateKey {
@@ -57,7 +58,7 @@ func TestParseCSRRejectsOtherAlgorithms(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := ParseCSR(der); !errors.Is(err, ErrInvalidCSR) {
+			if _, err := agentpki.ParseCSR(der); !errors.Is(err, agentpki.ErrInvalidCSR) {
 				t.Fatalf("expected invalid CSR, got %v", err)
 			}
 		})
@@ -65,7 +66,7 @@ func TestParseCSRRejectsOtherAlgorithms(t *testing.T) {
 }
 
 func TestVerifyClientCertificateRejectsOtherKeys(t *testing.T) {
-	authority := newTestAuthority(t)
+	authority, caCertificate, caKey := newTestCA(t)
 	identity := testCertificateIdentity()
 
 	uri, err := identity.URI()
@@ -75,30 +76,43 @@ func TestVerifyClientCertificateRejectsOtherKeys(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Second)
 
+	sign := func(t *testing.T, key crypto.Signer) []byte {
+		t.Helper()
+
+		der, err := x509.CreateCertificate(
+			rand.Reader,
+			&x509.Certificate{
+				SerialNumber:          new(big.Int).SetBytes(identity.CredentialID[:]),
+				NotBefore:             now.Add(-time.Minute),
+				NotAfter:              now.Add(time.Hour),
+				BasicConstraintsValid: true,
+				KeyUsage:              x509.KeyUsageDigitalSignature,
+				ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+				URIs:                  []*url.URL{uri},
+			},
+			caCertificate,
+			key.Public(),
+			caKey,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return der
+	}
+
+	// The same certificate with an ML-DSA-65 key is accepted.
+	if _, err := authority.VerifyClientCertificate(sign(t, newTestKey(t, mldsa.MLDSA65())), now); err != nil {
+		t.Fatal(err)
+	}
+
 	for name, key := range classicalKeys(t) {
 		t.Run(name, func(t *testing.T) {
 			// Signed by the real CA, so only the client key differs.
-			der, err := x509.CreateCertificate(
-				rand.Reader,
-				&x509.Certificate{
-					SerialNumber:          new(big.Int).SetBytes(identity.CredentialID[:]),
-					NotBefore:             now.Add(-time.Minute),
-					NotAfter:              now.Add(time.Hour),
-					BasicConstraintsValid: true,
-					KeyUsage:              x509.KeyUsageDigitalSignature,
-					ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-					URIs:                  []*url.URL{uri},
-				},
-				authority.certificate,
-				key.Public(),
-				authority.privateKey,
-			)
-			if err != nil {
-				t.Fatal(err)
-			}
+			der := sign(t, key)
 
 			_, err = authority.VerifyClientCertificate(der, now)
-			if !errors.Is(err, ErrInvalidClientCertificate) {
+			if !errors.Is(err, agentpki.ErrInvalidClientCertificate) {
 				t.Fatalf("expected invalid certificate, got %v", err)
 			}
 		})
@@ -146,7 +160,7 @@ func TestLoadAuthorityFileRejectsEd25519(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := LoadAuthorityFile(path); !errors.Is(err, ErrInvalidAuthority) {
+	if _, err := agentpki.LoadAuthorityFile(path); !errors.Is(err, agentpki.ErrInvalidAuthority) {
 		t.Fatalf("expected invalid authority, got %v", err)
 	}
 }
@@ -154,7 +168,7 @@ func TestLoadAuthorityFileRejectsEd25519(t *testing.T) {
 func TestSizeLimitsFitMLDSA(t *testing.T) {
 	authority := newTestAuthority(t)
 
-	_, csr, err := GenerateKeyAndCSR()
+	_, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
