@@ -1,9 +1,5 @@
 lines 784 apps/web/src/components/environments/project-environments.tsx
 lines 660 apps/web/src/components/ui/sidebar.tsx
-lines 533 internal/modules/agents/agenthttp/codec_test.go
-lines 728 internal/modules/agents/agenthttp/handler_test.go
-lines 696 internal/modules/agents/agenthttp/integration_test.go
-lines 509 internal/modules/agents/agenthttp/tls_test.go
 lines 511 tests/integrations/openbao/openbao_test.go
 lines 695 tests/modules/environments/lifecycle_test.go
 lines 714 tests/modules/environments/service_test.go
