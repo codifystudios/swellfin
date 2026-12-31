@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 const validHelloJSON = `{"supportedVersions":[1],"agentVersion":"test"}`

@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"

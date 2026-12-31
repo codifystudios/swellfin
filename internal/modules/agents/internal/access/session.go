@@ -1,7 +1,7 @@
 package access
 
 import (
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 // SessionIdleTimeout ends a session that stopped sending heartbeats.

@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 func otherAlgorithmCSRs(t *testing.T) map[string][]byte {

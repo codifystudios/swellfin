@@ -8,7 +8,7 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 var ErrInvalidClientCertificate = errors.New(
