@@ -1,12 +1,10 @@
-package secrets
+package secrets_test
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"os"
 	"testing"
@@ -15,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -29,16 +27,16 @@ type secretFixture struct {
 	ctx     context.Context
 	client  *gorm.DB
 	store   *database.Store
-	service *Service
+	service *secrets.Service
 
 	provider *encryption.LocalProvider
 	crypto   *encryption.Service
 
-	workspace    Scope
-	environment  Scope
-	sibling      Scope
-	otherProject Scope
-	foreign      Scope
+	workspace    secrets.Scope
+	environment  secrets.Scope
+	sibling      secrets.Scope
+	otherProject secrets.Scope
+	foreign      secrets.Scope
 
 	ownerID    uuid.UUID
 	adminID    uuid.UUID
@@ -84,33 +82,33 @@ func newSecretFixture(t *testing.T) secretFixture {
 		ctx:      ctx,
 		store:    store,
 		client:   store.Session().ORM,
-		service:  NewService(store, cryptoService),
+		service:  secrets.NewService(store, cryptoService),
 		provider: provider,
 		crypto:   cryptoService,
 
-		workspace: Scope{
+		workspace: secrets.Scope{
 			WorkspaceID: workspaceID,
 		},
 
-		environment: Scope{
+		environment: secrets.Scope{
 			WorkspaceID:   workspaceID,
 			ProjectID:     projectID,
 			EnvironmentID: uuid.New(),
 		},
 
-		sibling: Scope{
+		sibling: secrets.Scope{
 			WorkspaceID:   workspaceID,
 			ProjectID:     projectID,
 			EnvironmentID: uuid.New(),
 		},
 
-		otherProject: Scope{
+		otherProject: secrets.Scope{
 			WorkspaceID:   workspaceID,
 			ProjectID:     uuid.New(),
 			EnvironmentID: uuid.New(),
 		},
 
-		foreign: Scope{
+		foreign: secrets.Scope{
 			WorkspaceID:   foreignWorkspaceID,
 			ProjectID:     uuid.New(),
 			EnvironmentID: uuid.New(),
@@ -218,7 +216,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 			}
 		}
 
-		for _, scope := range []Scope{
+		for _, scope := range []secrets.Scope{
 			f.environment,
 			f.otherProject,
 			f.foreign,
@@ -234,7 +232,7 @@ func newSecretFixture(t *testing.T) secretFixture {
 			}
 		}
 
-		for _, scope := range []Scope{
+		for _, scope := range []secrets.Scope{
 			f.environment,
 			f.sibling,
 			f.otherProject,
@@ -390,187 +388,5 @@ func cleanupSecretFixture(
 				err,
 			)
 		}
-	}
-}
-
-func createTestSecret(
-	t *testing.T,
-	f secretFixture,
-	actorID uuid.UUID,
-	scope Scope,
-	name string,
-	value []byte,
-) Summary {
-	t.Helper()
-
-	result, err := f.service.Create(
-		f.ctx,
-		asUser(actorID),
-		scope,
-		CreateInput{
-			Name:  name,
-			Value: value,
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return result
-}
-
-func secretTestID(
-	t *testing.T,
-	item Summary,
-) uuid.UUID {
-	t.Helper()
-
-	id, err := uuid.Parse(item.ID)
-
-	if err != nil || id == uuid.Nil {
-		t.Fatal("invalid secret ID")
-	}
-
-	return id
-}
-
-func requireSecretError(
-	t *testing.T,
-	err error,
-	expected error,
-) {
-	t.Helper()
-
-	if !errors.Is(err, expected) {
-		t.Fatalf(
-			"expected %v, got %v",
-			expected,
-			err,
-		)
-	}
-}
-
-func getTestSecret(
-	t *testing.T,
-	f secretFixture,
-	scope Scope,
-	id uuid.UUID,
-) Summary {
-	t.Helper()
-
-	result, err := f.service.Get(
-		f.ctx,
-		asUser(f.ownerID),
-		scope,
-		id,
-	)
-
-	requireSecretError(t, err, nil)
-
-	return result
-}
-
-func getStoredVersions(
-	t *testing.T,
-	f secretFixture,
-	id uuid.UUID,
-) []*model.SecretVersion {
-	t.Helper()
-
-	versions, err := dbq.All[model.SecretVersion](f.client.WithContext(f.ctx).Where("secret_id = ?", id).Order("version"))
-
-	requireSecretError(t, err, nil)
-
-	return versions
-}
-
-func storedEnvelope(
-	record *model.SecretVersion,
-) encryption.Envelope {
-	return encryption.Envelope{
-		FormatVersion: record.FormatVersion,
-		Algorithm:     record.Algorithm,
-		Ciphertext:    record.Ciphertext,
-		WrappedKey: encryption.WrappedKey{
-			Ref: encryption.KeyRef{
-				Provider: record.KeyProvider,
-				KeyID:    record.KeyID,
-			},
-			Version:    uint32(record.KeyVersion),
-			Ciphertext: record.WrappedKey,
-		},
-	}
-}
-
-func requireVersionValue(
-	t *testing.T,
-	f secretFixture,
-	scope Scope,
-	record *model.SecretVersion,
-	expected []byte,
-) {
-	t.Helper()
-
-	binding := encryption.Binding{
-		WorkspaceID:   scope.WorkspaceID,
-		EnvironmentID: scope.EnvironmentID,
-		SecretID:      record.SecretID,
-		VersionID:     record.ID,
-	}
-
-	value, err := f.crypto.Open(
-		f.ctx,
-		binding,
-		storedEnvelope(record),
-	)
-
-	defer clear(value)
-
-	if err != nil || !bytes.Equal(value, expected) {
-		t.Fatal("stored secret value does not match")
-	}
-}
-
-func requireSecretAuditCount(
-	t *testing.T,
-	f secretFixture,
-	id uuid.UUID,
-	expected int,
-) {
-	t.Helper()
-
-	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("resource_id = ? AND resource_type = ?", id, string(audit.ResourceSecret)))
-
-	requireSecretError(t, err, nil)
-
-	if count != expected {
-		t.Fatalf(
-			"expected %d audit events, got %d",
-			expected,
-			count,
-		)
-	}
-}
-
-func requireSecretAuditEvent(
-	t *testing.T,
-	f secretFixture,
-	scope Scope,
-	id uuid.UUID,
-	actorID uuid.UUID,
-	requestID uuid.UUID,
-	action audit.Action,
-) {
-	t.Helper()
-
-	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND resource_type = ? AND actor_id = ? AND actor_type = ? AND request_id = ? AND action = ? AND outcome = ?", scope.WorkspaceID, id, string(audit.ResourceSecret), actorID, model.ActorTypeUser, requestID, string(action), model.OutcomeSuccess))
-
-	requireSecretError(t, err, nil)
-
-	if count != 1 {
-		t.Fatalf(
-			"expected one correlated %s audit event",
-			action,
-		)
 	}
 }

@@ -92,7 +92,7 @@ func (s *MaintenanceService) KeyUsage(
 		Group("key_provider, key_id, key_version").
 		Scan(&result).Error
 	if err != nil {
-		return nil, sanitizeError(err)
+		return nil, SanitizeError(err)
 	}
 
 	sort.Slice(result, func(i, j int) bool {
@@ -132,7 +132,7 @@ func (s *MaintenanceService) CountKeyReferences(
 
 	err := selectedVersions(s.store.Session().ORM.WithContext(ctx), selection).Count(&count).Error
 	if err != nil {
-		return 0, sanitizeError(err)
+		return 0, SanitizeError(err)
 	}
 
 	return int(count), nil
@@ -182,7 +182,7 @@ func (s *MaintenanceService) RewrapBatch(
 		Limit(limit).
 		Scan(&candidates).Error
 	if err != nil {
-		return result, sanitizeError(err)
+		return result, SanitizeError(err)
 	}
 
 	result.Selected = len(candidates)
@@ -190,7 +190,7 @@ func (s *MaintenanceService) RewrapBatch(
 	var operationErr error
 
 	for _, candidate := range candidates {
-		item, err := s.rewrapVersion(
+		item, err := s.RewrapSelected(
 			ctx,
 			candidate.WorkspaceID,
 			candidate.VersionID,
@@ -270,7 +270,7 @@ func (s *MaintenanceService) validateWorkspace(
 		Where("id = ?", workspaceID).
 		Count(&found).Error
 	if err != nil {
-		return sanitizeError(err)
+		return SanitizeError(err)
 	}
 
 	if found == 0 {

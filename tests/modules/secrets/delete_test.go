@@ -1,4 +1,4 @@
-package secrets
+package secrets_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -34,13 +35,13 @@ func TestSecretDelete(t *testing.T) {
 		principal.User(f.ownerID),
 		scope,
 		id,
-		UpdateValueInput{
+		secrets.UpdateValueInput{
 			Value: []byte("second-test-value"),
 		},
 	)
 	requireSecretError(t, err, nil)
 
-	input := DeleteInput{
+	input := secrets.DeleteInput{
 		ConfirmationName: item.Name,
 	}
 
@@ -53,7 +54,7 @@ func TestSecretDelete(t *testing.T) {
 		id,
 		input,
 	)
-	requireSecretError(t, err, ErrConflict)
+	requireSecretError(t, err, secrets.ErrConflict)
 
 	requireSecretAuditCount(t, f, id, 2)
 
@@ -110,12 +111,12 @@ func TestSecretDelete(t *testing.T) {
 			principal.User(f.ownerID),
 			scope,
 			id,
-			DeleteInput{
+			secrets.DeleteInput{
 				ConfirmationName: confirmation,
 			},
 		)
 
-		requireSecretError(t, err, ErrInvalidInput)
+		requireSecretError(t, err, secrets.ErrInvalidInput)
 	}
 
 	t.Log("rejecting missing ID and mismatched scope")
@@ -127,7 +128,7 @@ func TestSecretDelete(t *testing.T) {
 		uuid.Nil,
 		input,
 	)
-	requireSecretError(t, err, ErrInvalidInput)
+	requireSecretError(t, err, secrets.ErrInvalidInput)
 
 	_, err = f.service.Delete(
 		f.ctx,
@@ -136,18 +137,18 @@ func TestSecretDelete(t *testing.T) {
 		id,
 		input,
 	)
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	_, err = f.service.Delete(
 		f.ctx,
 		principal.User(f.outsiderID),
-		Scope{
+		secrets.Scope{
 			WorkspaceID: f.foreign.WorkspaceID,
 		},
 		id,
 		input,
 	)
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	versions := getStoredVersions(t, f, id)
 
@@ -160,7 +161,7 @@ func TestSecretDelete(t *testing.T) {
 	t.Log("deleting without an encryption provider")
 
 	// Deletion must not depend on key availability.
-	service := NewService(f.store, nil)
+	service := secrets.NewService(f.store, nil)
 
 	requestID := uuid.New()
 
@@ -191,7 +192,7 @@ func TestSecretDelete(t *testing.T) {
 		scope,
 		id,
 	)
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	if len(getStoredVersions(t, f, id)) != 0 {
 		t.Fatal("deleted secret still contains versions")
@@ -231,7 +232,7 @@ func TestSecretDelete(t *testing.T) {
 		id,
 		input,
 	)
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	requireSecretAuditCount(t, f, id, 4)
 
@@ -273,7 +274,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 		principal.User(f.ownerID),
 		scope,
 		id,
-		UpdateValueInput{
+		secrets.UpdateValueInput{
 			Value: []byte("second-test-value"),
 		},
 	)
@@ -297,7 +298,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 		return nil
 	})
 
-	input := DeleteInput{
+	input := secrets.DeleteInput{
 		ConfirmationName: item.Name,
 	}
 
@@ -315,7 +316,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 
 	failAudit = false
 
-	requireSecretError(t, err, ErrInternal)
+	requireSecretError(t, err, secrets.ErrInternal)
 
 	current := getTestSecret(t, f, scope, id)
 
@@ -365,7 +366,7 @@ func TestSecretDeleteRollback(t *testing.T) {
 		scope,
 		id,
 	)
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	if len(getStoredVersions(t, f, id)) != 0 {
 		t.Fatal("successful retry retained versions")

@@ -458,7 +458,6 @@ go test -count=1 -v \
   ./tests/platform/security/encryption \
   ./tests/integrations/openbao \
   ./tests/app/keyproviders \
-  ./internal/modules/secrets \
   ./tests/modules/audit \
   ./tests/app/cli
 

@@ -1,4 +1,4 @@
-package secrets
+package secrets_test
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -18,12 +19,12 @@ import (
 func TestProjectSecretScope(t *testing.T) {
 	f := newSecretFixture(t)
 
-	scope := Scope{
+	scope := secrets.Scope{
 		WorkspaceID: f.workspace.WorkspaceID,
 		ProjectID:   f.environment.ProjectID,
 	}
 
-	otherScope := Scope{
+	otherScope := secrets.Scope{
 		WorkspaceID: f.workspace.WorkspaceID,
 		ProjectID:   f.otherProject.ProjectID,
 	}
@@ -54,7 +55,7 @@ func TestProjectSecretScope(t *testing.T) {
 
 	id := secretTestID(t, projectSecret)
 
-	if projectSecret.Scope != ScopeProject ||
+	if projectSecret.Scope != secrets.ScopeProject ||
 		projectSecret.ProjectID == nil ||
 		*projectSecret.ProjectID != scope.ProjectID.String() ||
 		projectSecret.EnvironmentID != nil {
@@ -64,7 +65,7 @@ func TestProjectSecretScope(t *testing.T) {
 	t.Log("enforcing exact list scopes")
 
 	lists := []struct {
-		scope Scope
+		scope secrets.Scope
 		id    string
 	}{
 		{f.workspace, workspaceSecret.ID},
@@ -93,16 +94,16 @@ func TestProjectSecretScope(t *testing.T) {
 		f.ctx,
 		principal.User(f.ownerID),
 		scope,
-		CreateInput{
+		secrets.CreateInput{
 			Name:  name,
 			Value: []byte("duplicate"),
 		},
 	)
-	requireSecretError(t, err, ErrConflict)
+	requireSecretError(t, err, secrets.ErrConflict)
 
 	t.Log("rejecting secret IDs in different scopes")
 
-	for _, wrongScope := range []Scope{
+	for _, wrongScope := range []secrets.Scope{
 		f.workspace,
 		f.environment,
 		otherScope,
@@ -117,7 +118,7 @@ func TestProjectSecretScope(t *testing.T) {
 			wrongScope,
 			id,
 		)
-		requireSecretError(t, err, ErrNotFound)
+		requireSecretError(t, err, secrets.ErrNotFound)
 	}
 
 	t.Log("rejecting unauthorized project secret reads")
@@ -161,7 +162,7 @@ func TestProjectSecretScope(t *testing.T) {
 		principal.User(f.adminID),
 		scope,
 		id,
-		UpdateValueInput{
+		secrets.UpdateValueInput{
 			Value: []byte("updated-project-value"),
 		},
 	)
@@ -209,7 +210,7 @@ func TestProjectSecretScope(t *testing.T) {
 	)
 	requireSecretError(t, err, nil)
 
-	maintenance := NewMaintenanceService(
+	maintenance := secrets.NewMaintenanceService(
 		f.store,
 		migrationCrypto,
 	)
@@ -256,7 +257,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 	projectID := uuid.New()
 	slug := "test-" + projectID.String()
 
-	scope := Scope{
+	scope := secrets.Scope{
 		WorkspaceID: f.workspace.WorkspaceID,
 		ProjectID:   projectID,
 	}
@@ -355,11 +356,11 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 		principal.User(f.ownerID),
 		scope,
 		id,
-		UpdateValueInput{
+		secrets.UpdateValueInput{
 			Value: []byte("rejected-value"),
 		},
 	)
-	requireSecretError(t, err, ErrConflict)
+	requireSecretError(t, err, secrets.ErrConflict)
 
 	restoreProject()
 
@@ -376,7 +377,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 	archiveProject()
 	requireDeletionBlocked()
 
-	secretDeleteInput := DeleteInput{
+	secretDeleteInput := secrets.DeleteInput{
 		ConfirmationName: item.Name,
 	}
 
@@ -387,7 +388,7 @@ func TestProjectSecretDeletionDependency(t *testing.T) {
 		id,
 		secretDeleteInput,
 	)
-	requireSecretError(t, err, ErrConflict)
+	requireSecretError(t, err, secrets.ErrConflict)
 
 	t.Log("removing dependency after project restoration")
 

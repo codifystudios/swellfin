@@ -44,12 +44,13 @@ func NewMaintenanceService(
 	}
 }
 
+// RewrapVersion rewraps the data key of a version with the active wrapping key.
 func (s *MaintenanceService) RewrapVersion(
 	ctx context.Context,
 	workspaceID uuid.UUID,
 	versionID uuid.UUID,
 ) (RewrapResult, error) {
-	return s.rewrapVersion(
+	return s.RewrapSelected(
 		ctx,
 		workspaceID,
 		versionID,
@@ -57,11 +58,11 @@ func (s *MaintenanceService) RewrapVersion(
 	)
 }
 
-// rewrapVersion updates only the wrapped data encryption key.
+// RewrapSelected updates only the wrapped data encryption key.
 //
 // When a selection is provided, it is checked again after acquiring
 // the resource locks. Stale batch candidates are not modified.
-func (s *MaintenanceService) rewrapVersion(
+func (s *MaintenanceService) RewrapSelected(
 	ctx context.Context,
 	workspaceID uuid.UUID,
 	versionID uuid.UUID,
@@ -218,7 +219,7 @@ func (s *MaintenanceService) rewrapVersion(
 	},
 	)
 	if err != nil {
-		return RewrapResult{}, sanitizeError(err)
+		return RewrapResult{}, SanitizeError(err)
 	}
 
 	if result.Changed {
@@ -286,7 +287,7 @@ func lockMaintenanceSecret(
 		scope.EnvironmentID = environment.ID
 	}
 
-	if err := validateScope(scope); err != nil {
+	if err := scope.Validate(); err != nil {
 		return model.Secret{}, err
 	}
 

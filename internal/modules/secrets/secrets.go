@@ -108,7 +108,8 @@ var (
 // sanitizeError deliberately removes underlying error details.
 // Secret operations must not expose database parameters,
 // encrypted payloads or key-provider response bodies.
-func sanitizeError(err error) error {
+// SanitizeError maps an error to one that is safe to show to a caller.
+func SanitizeError(err error) error {
 	switch {
 	case err == nil:
 		return nil
@@ -145,7 +146,8 @@ var secretNamePattern = regexp.MustCompile(
 	`^[A-Z_][A-Z0-9_]{0,127}$`,
 )
 
-func validateScope(scope Scope) error {
+// Validate checks that the scope names a workspace and, for an environment, its project.
+func (scope Scope) Validate() error {
 	if scope.WorkspaceID == uuid.Nil {
 		return ErrInvalidInput
 	}
@@ -158,7 +160,8 @@ func validateScope(scope Scope) error {
 	return nil
 }
 
-func validateName(name string) error {
+// ValidateName checks a secret name.
+func ValidateName(name string) error {
 	if len(name) == 0 ||
 		len(name) > MaxSecretNameBytes ||
 		!secretNamePattern.MatchString(name) {
@@ -168,7 +171,8 @@ func validateName(name string) error {
 	return nil
 }
 
-func validateValue(value []byte) error {
+// ValidateValue checks a secret value; an empty one is allowed, a missing one is not.
+func ValidateValue(value []byte) error {
 	if value == nil ||
 		len(value) > encryption.MaxSecretBytes {
 		return ErrInvalidInput
@@ -177,16 +181,18 @@ func validateValue(value []byte) error {
 	return nil
 }
 
-func validateCreateInput(input CreateInput) error {
-	if err := validateName(input.Name); err != nil {
+// Validate checks the name and value of a new secret.
+func (input CreateInput) Validate() error {
+	if err := ValidateName(input.Name); err != nil {
 		return err
 	}
 
-	return validateValue(input.Value)
+	return ValidateValue(input.Value)
 }
 
-func validateUpdateValueInput(input UpdateValueInput) error {
-	return validateValue(input.Value)
+// Validate checks the new value of a secret.
+func (input UpdateValueInput) Validate() error {
+	return ValidateValue(input.Value)
 }
 
 type accessMode uint8
@@ -208,7 +214,7 @@ func (s *Service) withScope(
 		return ErrInvalidInput
 	}
 
-	if err := validateScope(scope); err != nil {
+	if err := scope.Validate(); err != nil {
 		return err
 	}
 
@@ -237,7 +243,7 @@ func (s *Service) withScope(
 	},
 	)
 
-	return sanitizeError(err)
+	return SanitizeError(err)
 }
 
 func authorizeScope(
@@ -281,7 +287,7 @@ func lockScopeParents(
 	writeLock bool,
 	requireActive bool,
 ) error {
-	if err := validateScope(scope); err != nil {
+	if err := scope.Validate(); err != nil {
 		return err
 	}
 

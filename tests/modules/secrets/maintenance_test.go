@@ -1,4 +1,4 @@
-package secrets
+package secrets_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/tests/faultdb"
@@ -34,7 +35,7 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 			principal.User(f.adminID),
 			f.workspace,
 			id,
-			UpdateValueInput{
+			secrets.UpdateValueInput{
 				Value: value,
 			},
 		)
@@ -62,12 +63,12 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 
 	requireSecretError(t, err, nil)
 
-	maintenance := NewMaintenanceService(
+	maintenance := secrets.NewMaintenanceService(
 		f.store,
 		migration,
 	)
 
-	selection := KeySelection{
+	selection := secrets.KeySelection{
 		WorkspaceID: f.workspace.WorkspaceID,
 		Provider:    f.provider.Ref().Provider,
 		KeyID:       f.provider.Ref().KeyID,
@@ -108,7 +109,7 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 	staleSelection := selection
 	staleSelection.KeyVersion = 2
 
-	stale, err := maintenance.rewrapVersion(
+	stale, err := maintenance.RewrapSelected(
 		f.ctx,
 		f.workspace.WorkspaceID,
 		versions[0].ID,
@@ -250,15 +251,15 @@ func TestSecretMaintenanceBatch(t *testing.T) {
 		invalidWorkspace,
 	)
 
-	requireSecretError(t, err, ErrNotFound)
+	requireSecretError(t, err, secrets.ErrNotFound)
 
 	_, err = maintenance.RewrapBatch(
 		f.ctx,
 		selection,
-		MaxRewrapBatchSize+1,
+		secrets.MaxRewrapBatchSize+1,
 	)
 
-	requireSecretError(t, err, ErrInvalidInput)
+	requireSecretError(t, err, secrets.ErrInvalidInput)
 }
 
 func TestSecretMaintenanceBatchRecovery(t *testing.T) {
@@ -281,7 +282,7 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 			principal.User(f.ownerID),
 			f.workspace,
 			id,
-			UpdateValueInput{
+			secrets.UpdateValueInput{
 				Value: []byte("test-value"),
 			},
 		)
@@ -298,12 +299,12 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 
 	requireSecretError(t, err, nil)
 
-	maintenance := NewMaintenanceService(
+	maintenance := secrets.NewMaintenanceService(
 		f.store,
 		migration,
 	)
 
-	selection := KeySelection{
+	selection := secrets.KeySelection{
 		WorkspaceID: f.workspace.WorkspaceID,
 		Provider:    f.provider.Ref().Provider,
 		KeyID:       f.provider.Ref().KeyID,
@@ -332,7 +333,7 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 		3,
 	)
 
-	requireSecretError(t, err, ErrInternal)
+	requireSecretError(t, err, secrets.ErrInternal)
 
 	if partial.Changed != 1 ||
 		!partial.RemainingKnown ||
@@ -379,7 +380,7 @@ func TestSecretMaintenanceBatchRecovery(t *testing.T) {
 }
 
 func TestKeySelectionValidation(t *testing.T) {
-	valid := KeySelection{
+	valid := secrets.KeySelection{
 		Provider:   "local",
 		KeyID:      "test-key",
 		KeyVersion: 1,
@@ -389,7 +390,7 @@ func TestKeySelectionValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tests := []KeySelection{
+	tests := []secrets.KeySelection{
 		{},
 		{
 			KeyID:      "test-key",
@@ -409,7 +410,7 @@ func TestKeySelectionValidation(t *testing.T) {
 		requireSecretError(
 			t,
 			item.Validate(),
-			ErrInvalidInput,
+			secrets.ErrInvalidInput,
 		)
 	}
 }

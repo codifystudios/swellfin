@@ -8,10 +8,6 @@ lines 574 internal/modules/agents/enrollment_test.go
 lines 531 internal/modules/agents/revocation_test.go
 lines 561 internal/modules/agents/rotation_test.go
 lines 568 internal/modules/agents/session_test.go
-lines 576 internal/modules/secrets/fixture_test.go
-lines 704 internal/modules/secrets/mutation_test.go
-lines 573 internal/modules/secrets/rewrap_test.go
-lines 639 internal/modules/secrets/service_test.go
 lines 511 tests/integrations/openbao/openbao_test.go
 lines 695 tests/modules/environments/lifecycle_test.go
 lines 714 tests/modules/environments/service_test.go
