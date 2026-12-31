@@ -1,4 +1,4 @@
-package openbao
+package openbao_test
 
 import (
 	"crypto/aes"

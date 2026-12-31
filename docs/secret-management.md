@@ -456,11 +456,11 @@ described in [Local Development](development.md):
 ```bash
 go test -count=1 -v \
   ./internal/platform/security/encryption \
-  ./internal/integrations/openbao \
-  ./internal/app/keyproviders \
+  ./tests/integrations/openbao \
+  ./tests/app/keyproviders \
   ./internal/modules/secrets \
   ./internal/modules/audit \
-  ./internal/app/cli
+  ./tests/app/cli
 
 go test -count=1 -v ./tests/modules/secrets ./tests/platform/realtime/events
 ```

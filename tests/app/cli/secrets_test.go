@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/app/cli"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -20,7 +21,7 @@ func executeSecretsCommand(
 ) (string, error) {
 	var output bytes.Buffer
 
-	cmd := NewSecretsCommand()
+	cmd := cli.NewSecretsCommand()
 
 	cmd.SetArgs(args)
 	cmd.SetOut(&output)

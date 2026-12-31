@@ -1,4 +1,4 @@
-package logging
+package logging_test
 
 import (
 	"bytes"
@@ -7,24 +7,26 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/logging"
 )
 
 func TestRequestID(t *testing.T) {
 	ctx := context.Background()
 
-	if RequestID(ctx) != uuid.Nil {
+	if logging.RequestID(ctx) != uuid.Nil {
 		t.Error("expected empty request ID")
 	}
 
 	id := uuid.New()
 
-	requestCtx := WithRequestID(ctx, id)
+	requestCtx := logging.WithRequestID(ctx, id)
 
-	if RequestID(requestCtx) != id {
+	if logging.RequestID(requestCtx) != id {
 		t.Error("unexpected request ID")
 	}
 
-	if RequestID(ctx) != uuid.Nil {
+	if logging.RequestID(ctx) != uuid.Nil {
 		t.Error("original context was modified")
 	}
 }
@@ -32,7 +34,7 @@ func TestRequestID(t *testing.T) {
 func TestContextHandler(t *testing.T) {
 	var output bytes.Buffer
 
-	logger, err := New(&output, Options{
+	logger, err := logging.New(&output, logging.Options{
 		Level:  "debug",
 		Format: "json",
 	})
@@ -46,7 +48,7 @@ func TestContextHandler(t *testing.T) {
 
 	id := uuid.New()
 
-	ctx := WithRequestID(
+	ctx := logging.WithRequestID(
 		context.Background(),
 		id,
 	)

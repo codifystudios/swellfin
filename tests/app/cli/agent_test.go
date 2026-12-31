@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/app/cli"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
@@ -20,7 +21,7 @@ func executeAgentCommand(
 ) (string, error) {
 	var output bytes.Buffer
 
-	cmd := NewAgentCommand()
+	cmd := cli.NewAgentCommand()
 
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true

@@ -1,4 +1,4 @@
-package database
+package database_test
 
 import (
 	"context"
@@ -12,11 +12,12 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
-func openTransactionTest(t *testing.T) (context.Context, *Store) {
+func openTransactionTest(t *testing.T) (context.Context, *database.Store) {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -32,7 +33,7 @@ func openTransactionTest(t *testing.T) (context.Context, *Store) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 
-	store, err := Open(ctx, databaseURL)
+	store, err := database.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func openTransactionTest(t *testing.T) (context.Context, *Store) {
 
 // writeThreeWays creates one workspace each through dbq, GORM and SQL, and
 // checks that each of them sees the rows of the others.
-func writeThreeWays(ctx context.Context, t *testing.T, store *Store, tx Tx, ids [3]uuid.UUID) {
+func writeThreeWays(ctx context.Context, t *testing.T, store *database.Store, tx database.Tx, ids [3]uuid.UUID) {
 	t.Helper()
 
 	if _, err := dbq.Create(ctx, tx.ORM, &model.Workspace{
@@ -97,7 +98,7 @@ func writeThreeWays(ctx context.Context, t *testing.T, store *Store, tx Tx, ids 
 	requireWorkspaces(ctx, t, store, ids, 0)
 }
 
-func requireWorkspaces(ctx context.Context, t *testing.T, store *Store, ids [3]uuid.UUID, want int64) {
+func requireWorkspaces(ctx context.Context, t *testing.T, store *database.Store, ids [3]uuid.UUID, want int64) {
 	t.Helper()
 
 	var count int64
@@ -129,7 +130,7 @@ func TestInTx(t *testing.T) {
 				}
 			})
 
-			err := store.InTx(ctx, nil, func(tx Tx) error {
+			err := store.InTx(ctx, nil, func(tx database.Tx) error {
 				writeThreeWays(ctx, t, store, tx, ids)
 
 				return test.result
@@ -154,7 +155,7 @@ func TestInTxRollsBackOnPanic(t *testing.T) {
 			}
 		}()
 
-		_ = store.InTx(ctx, nil, func(tx Tx) error {
+		_ = store.InTx(ctx, nil, func(tx database.Tx) error {
 			writeThreeWays(ctx, t, store, tx, ids)
 			panic("callback")
 		})
@@ -166,7 +167,7 @@ func TestInTxRollsBackOnPanic(t *testing.T) {
 func TestInTxOptionsAndCommitFailure(t *testing.T) {
 	ctx, store := openTransactionTest(t)
 
-	err := store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx Tx) error {
+	err := store.InTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(tx database.Tx) error {
 		var level string
 
 		if err := tx.ORM.WithContext(ctx).Raw("SHOW transaction_isolation").Scan(&level).Error; err != nil {

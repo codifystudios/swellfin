@@ -1,17 +1,19 @@
-package logging
+package logging_test
 
 import (
 	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/logging"
 )
 
 func TestNew(t *testing.T) {
 	t.Run("uses default options", func(t *testing.T) {
 		var output bytes.Buffer
 
-		logger, err := New(&output, Options{})
+		logger, err := logging.New(&output, logging.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -33,7 +35,7 @@ func TestNew(t *testing.T) {
 	t.Run("supports debug level", func(t *testing.T) {
 		var output bytes.Buffer
 
-		logger, err := New(&output, Options{
+		logger, err := logging.New(&output, logging.Options{
 			Level:  "debug",
 			Format: "text",
 		})
@@ -51,7 +53,7 @@ func TestNew(t *testing.T) {
 	t.Run("filters lower severity messages", func(t *testing.T) {
 		var output bytes.Buffer
 
-		logger, err := New(&output, Options{
+		logger, err := logging.New(&output, logging.Options{
 			Level:  "warn",
 			Format: "text",
 		})
@@ -80,7 +82,7 @@ func TestNew(t *testing.T) {
 	t.Run("writes structured JSON", func(t *testing.T) {
 		var output bytes.Buffer
 
-		logger, err := New(&output, Options{
+		logger, err := logging.New(&output, logging.Options{
 			Level:  "info",
 			Format: "json",
 		})
@@ -113,7 +115,7 @@ func TestNew(t *testing.T) {
 	t.Run("rejects invalid level", func(t *testing.T) {
 		var output bytes.Buffer
 
-		_, err := New(&output, Options{
+		_, err := logging.New(&output, logging.Options{
 			Level: "invalid",
 		})
 
@@ -125,7 +127,7 @@ func TestNew(t *testing.T) {
 	t.Run("rejects invalid format", func(t *testing.T) {
 		var output bytes.Buffer
 
-		_, err := New(&output, Options{
+		_, err := logging.New(&output, logging.Options{
 			Format: "invalid",
 		})
 
