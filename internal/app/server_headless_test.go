@@ -16,6 +16,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func createServerTestToken(t *testing.T, databaseURL string, workspaceID uuid.UUID) string {
@@ -30,14 +31,15 @@ func createServerTestToken(t *testing.T, databaseURL string, workspaceID uuid.UU
 	token, digest := security.GenerateServiceToken()
 
 	// The cleanup of the workspace removes it.
-	_, err = store.Client.ServiceToken.Create().
-		SetWorkspaceID(workspaceID).
-		SetName("headless test").
-		SetRole(model.RoleAdmin).
-		SetTokenHash(digest[:]).
-		SetCreatedBy(uuid.New()).
-		SetExpiresAt(time.Now().Add(time.Hour)).
-		Save(t.Context())
+	_, err = dbq.Create(t.Context(), store.Session().ORM, &model.ServiceToken{
+		WorkspaceID: workspaceID,
+		Name:        "headless test",
+		Role:        model.RoleAdmin,
+		TokenHash:   digest[:],
+		CreatedBy:   new(uuid.New()),
+		ExpiresAt:   time.Now().Add(time.Hour),
+		ID:          uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,14 +10,14 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func openTestDatabase(t *testing.T) *database.Store {
@@ -43,35 +43,37 @@ func openTestDatabase(t *testing.T) *database.Store {
 }
 
 // createMember returns a new user who owns a new workspace.
-func createMember(t *testing.T, client *ent.Client) (userID, workspaceID uuid.UUID) {
+func createMember(t *testing.T, client *gorm.DB) (userID, workspaceID uuid.UUID) {
 	t.Helper()
 
 	userID, workspaceID = uuid.New(), uuid.New()
 
-	_, err := client.User.Create().
-		SetID(userID).
-		SetEmail(userID.String() + "@example.com").
-		SetDisplayName("Handler Test").
-		SetPasswordHash("unused").
-		Save(t.Context())
+	_, err := dbq.Create(t.Context(), client, &model.User{
+		ID:           userID,
+		Email:        userID.String() + "@example.com",
+		DisplayName:  "Handler Test",
+		PasswordHash: "unused",
+		IsActive:     true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = client.Workspace.Create().
-		SetID(workspaceID).
-		SetName("Handler Test").
-		SetSlug("test-" + workspaceID.String()).
-		Save(t.Context())
+	_, err = dbq.Create(t.Context(), client, &model.Workspace{
+		ID:   workspaceID,
+		Name: "Handler Test",
+		Slug: "test-" + workspaceID.String(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = client.WorkspaceMembership.Create().
-		SetUserID(userID).
-		SetWorkspaceID(workspaceID).
-		SetRole(model.RoleOwner).
-		Save(t.Context())
+	_, err = dbq.Create(t.Context(), client, &model.WorkspaceMembership{
+		UserID:      userID,
+		WorkspaceID: workspaceID,
+		Role:        model.RoleOwner,
+		ID:          uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,10 +81,9 @@ func createMember(t *testing.T, client *ent.Client) (userID, workspaceID uuid.UU
 	t.Cleanup(func() {
 		ctx := context.Background()
 
-		_, memberErr := client.WorkspaceMembership.Delete().
-			Where(workspacemembership.WorkspaceIDEQ(workspaceID)).Exec(ctx)
-		workspaceErr := client.Workspace.DeleteOneID(workspaceID).Exec(ctx)
-		userErr := client.User.DeleteOneID(userID).Exec(ctx)
+		_, memberErr := dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+		workspaceErr := dbq.DeleteByID[model.Workspace](ctx, client, workspaceID)
+		userErr := dbq.DeleteByID[model.User](ctx, client, userID)
 
 		for _, err := range []error{memberErr, workspaceErr, userErr} {
 			if err != nil {
@@ -96,8 +97,8 @@ func createMember(t *testing.T, client *ent.Client) (userID, workspaceID uuid.UU
 
 func TestListWorkspacesShowsOnlyMemberships(t *testing.T) {
 	store := openTestDatabase(t)
-	userID, workspaceID := createMember(t, store.Client)
-	createMember(t, store.Client)
+	userID, workspaceID := createMember(t, store.Session().ORM)
+	createMember(t, store.Session().ORM)
 
 	api, handler := httpapi.New(func(context.Context, httpapi.Credential) (principal.Principal, error) {
 		return principal.User(userID), nil

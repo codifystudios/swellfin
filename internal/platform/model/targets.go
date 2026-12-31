@@ -16,7 +16,7 @@ const (
 	ProviderPodman Provider = "podman"
 )
 
-// Values lists every Provider; Ent reads it from the type.
+// Values lists every Provider.
 func (Provider) Values() []string {
 	return []string{"docker", "podman"}
 }

@@ -32,7 +32,7 @@ The main branch is protected. Pull requests must pass the Backend, Web and Depen
 - Use context-aware operations and structured logging; avoid logging credentials, tokens or secret values.
 - Persist required audit events in the same transaction as the corresponding state change.
 - Publish realtime change notifications after a successful database commit.
-- While Ent is in use, generate its code from the schema definitions instead of editing it, and commit it with the versioned Atlas migrations.
+- Change the schema with versioned SQL migrations and keep the GORM models in step.
 
 ### Web application
 

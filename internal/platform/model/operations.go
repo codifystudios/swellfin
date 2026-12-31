@@ -21,7 +21,7 @@ const (
 	OperationStatusCanceled        OperationStatus = "canceled"
 )
 
-// Values lists every OperationStatus; Ent reads it from the type.
+// Values lists every OperationStatus.
 func (OperationStatus) Values() []string {
 	return []string{"queued", "running", "retrying", "cancel_requested", "succeeded", "failed", "canceled"}
 }

@@ -13,13 +13,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func newEnrollmentRequest(
@@ -153,10 +150,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 
 	t.Log("verifying persisted agent and credential")
 
-	record, err := f.store.Client.Agent.Get(
-		f.ctx,
-		response.Identity.AgentID,
-	)
+	record, err := dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, response.Identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,10 +162,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 		t.Fatal("unexpected initial agent state")
 	}
 
-	credential, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		response.Credential.ID,
-	)
+	credential, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, response.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +175,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 	}
 
 	if !bytes.Equal(
-		credential.CertificateDer,
+		credential.CertificateDER,
 		certificate.Raw,
 	) {
 		t.Fatal("persisted certificate does not match")
@@ -231,10 +222,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 
 	t.Log("verifying token consumption")
 
-	consumed, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		token.Metadata.ID,
-	)
+	consumed, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,17 +264,7 @@ func TestAgentEnrollmentIntegration(t *testing.T) {
 	var requestID uuid.UUID
 
 	for _, expected := range expectedEvents {
-		event, err := f.store.Client.AuditEvent.
-			Query().
-			Where(
-				auditevent.WorkspaceIDEQ(f.workspaceID),
-				auditevent.ActionEQ(string(expected.action)),
-				auditevent.ResourceTypeEQ(
-					string(expected.resourceType),
-				),
-				auditevent.ResourceIDEQ(expected.resourceID),
-			).
-			Only(f.ctx)
+		event, err := dbq.Only[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action = ? AND resource_type = ? AND resource_id = ?", f.workspaceID, string(expected.action), string(expected.resourceType), expected.resourceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -435,14 +413,9 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 		0,
 	)
 
-	_, err = f.store.Client.WorkspaceMembership.
-		Update().
-		Where(
-			workspacemembership.UserIDEQ(f.adminID),
-			workspacemembership.WorkspaceIDEQ(f.workspaceID),
-		).
-		SetRole(model.RoleMember).
-		Save(f.ctx)
+	err = f.store.Session().ORM.WithContext(f.ctx).Model(&model.WorkspaceMembership{}).
+		Where("user_id = ? AND workspace_id = ?", f.adminID, f.workspaceID).
+		Updates(map[string]any{"role": model.RoleMember}).Error
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,10 +439,9 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 		0,
 	)
 
-	err = f.store.Client.DeploymentTarget.
-		UpdateOneID(f.targetID).
-		SetArchivedAt(time.Now().UTC()).
-		Exec(f.ctx)
+	err = dbq.Set[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,10 +456,7 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 
 	t.Log("verifying rejected enrollments persisted no agent")
 
-	count, err := f.store.Client.Agent.
-		Query().
-		Where(agent.TargetIDEQ(f.targetID)).
-		Count(f.ctx)
+	count, err := dbq.Count[model.Agent](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ?", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,13 +465,7 @@ func TestAgentEnrollmentRejections(t *testing.T) {
 		t.Fatal("rejected enrollment persisted an agent")
 	}
 
-	count, err = f.store.Client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDEQ(f.targetID),
-			agentenrollmenttoken.ConsumedAtNotNil(),
-		).
-		Count(f.ctx)
+	count, err = dbq.Count[model.AgentEnrollmentToken](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ? AND consumed_at IS NOT NULL", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,17 +7,17 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -68,8 +68,8 @@ func TestTargetChangesAreAtomicAndAnnouncedAfterCommit(t *testing.T) {
 
 	// state is what another connection sees: name, archived and bound.
 	state := func(id uuid.UUID) (string, bool, bool) {
-		target, err := env.Client.DeploymentTarget.Query().Where(deploymenttarget.IDEQ(id)).Only(t.Context())
-		if ent.IsNotFound(err) {
+		target, err := dbq.Only[model.DeploymentTarget](env.Store.Session().ORM.WithContext(t.Context()).Where("id = ?", id))
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return "", false, false
 		}
 
@@ -77,8 +77,7 @@ func TestTargetChangesAreAtomicAndAnnouncedAfterCommit(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		bound, err := env.Client.Environment.Query().
-			Where(environment.DeploymentTargetIDEQ(id)).Exist(t.Context())
+		bound, err := dbq.Exist[model.Environment](env.Store.Session().ORM.WithContext(t.Context()).Where("deployment_target_id = ?", id))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,8 +116,7 @@ func TestTargetChangesAreAtomicAndAnnouncedAfterCommit(t *testing.T) {
 
 	collection := env.Base() + "/targets"
 	exists := func() bool {
-		count, err := env.Client.DeploymentTarget.Query().
-			Where(deploymenttarget.WorkspaceIDEQ(env.WorkspaceID)).Count(t.Context())
+		count, err := dbq.Count[model.DeploymentTarget](env.Store.Session().ORM.WithContext(t.Context()).Where("workspace_id = ?", env.WorkspaceID))
 		if err != nil {
 			t.Fatal(err)
 		}

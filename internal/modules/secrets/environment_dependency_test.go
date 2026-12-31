@@ -6,9 +6,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestEnvironmentSecretDeletionDependency(t *testing.T) {
@@ -81,12 +81,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 			environments.ErrConflict,
 		)
 
-		exists, err := f.client.Environment.
-			Query().
-			Where(
-				environment.IDEQ(scope.EnvironmentID),
-			).
-			Exist(f.ctx)
+		exists, err := dbq.Exist[model.Environment](f.client.WithContext(f.ctx).Where("id = ?", scope.EnvironmentID))
 		requireSecretError(t, err, nil)
 
 		if !exists {
@@ -113,20 +108,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 			[]byte("environment-test-value"),
 		)
 
-		count, err := f.client.AuditEvent.
-			Query().
-			Where(
-				auditevent.WorkspaceIDEQ(
-					scope.WorkspaceID,
-				),
-				auditevent.ResourceIDEQ(
-					scope.EnvironmentID,
-				),
-				auditevent.ActionEQ(
-					string(audit.ActionEnvironmentDeleted),
-				),
-			).
-			Count(f.ctx)
+		count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND action = ?", scope.WorkspaceID, scope.EnvironmentID, string(audit.ActionEnvironmentDeleted)))
 		requireSecretError(t, err, nil)
 
 		if count != 0 {
@@ -206,12 +188,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 		t.Fatal("unexpected environment deletion result")
 	}
 
-	exists, err := f.client.Environment.
-		Query().
-		Where(
-			environment.IDEQ(scope.EnvironmentID),
-		).
-		Exist(f.ctx)
+	exists, err := dbq.Exist[model.Environment](f.client.WithContext(f.ctx).Where("id = ?", scope.EnvironmentID))
 	requireSecretError(t, err, nil)
 
 	if exists {

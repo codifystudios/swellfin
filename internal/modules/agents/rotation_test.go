@@ -11,9 +11,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -140,10 +139,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal("unexpected replacement credential ID")
 	}
 
-	pending, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		rotated.Credential.ID,
-	)
+	pending, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, rotated.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,10 +151,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal("unexpected pending credential state")
 	}
 
-	previous, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		enrollment.Credential.ID,
-	)
+	previous, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,15 +225,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		ErrCredentialRotationPending,
 	)
 
-	count, err := f.store.Client.AgentCredential.
-		Query().
-		Where(
-			agentcredential.AgentIDEQ(
-				enrollment.Identity.AgentID,
-			),
-			agentcredential.StateEQ(model.CredentialStatePending),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCredential](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ? AND state = ?", enrollment.Identity.AgentID, model.CredentialStatePending))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,16 +234,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatalf("expected one pending credential, got %d", count)
 	}
 
-	auditCount, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceIDEQ(rotated.Credential.ID),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentCredentialIssued),
-			),
-		).
-		Count(f.ctx)
+	auditCount, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND action = ?", f.workspaceID, rotated.Credential.ID, string(audit.ActionAgentCredentialIssued)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,10 +269,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal("unexpected rotated session")
 	}
 
-	previous, err = f.store.Client.AgentCredential.Get(
-		f.ctx,
-		enrollment.Credential.ID,
-	)
+	previous, err = dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,10 +279,7 @@ func TestAgentRotationIntegration(t *testing.T) {
 		t.Fatal("old credential was not revoked")
 	}
 
-	current, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		rotated.Credential.ID,
-	)
+	current, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, rotated.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,15 +463,7 @@ func TestAgentRotationConcurrent(t *testing.T) {
 		)
 	}
 
-	count, err := f.store.Client.AgentCredential.
-		Query().
-		Where(
-			agentcredential.AgentIDEQ(
-				enrollment.Identity.AgentID,
-			),
-			agentcredential.StateEQ(model.CredentialStatePending),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCredential](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ? AND state = ?", enrollment.Identity.AgentID, model.CredentialStatePending))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,16 +472,7 @@ func TestAgentRotationConcurrent(t *testing.T) {
 		t.Fatalf("expected one pending credential, got %d", count)
 	}
 
-	auditCount, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceIDEQ(credentialID),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentCredentialIssued),
-			),
-		).
-		Count(f.ctx)
+	auditCount, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND action = ?", f.workspaceID, credentialID, string(audit.ActionAgentCredentialIssued)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,14 +523,7 @@ func TestAgentRotationAuditRollback(t *testing.T) {
 		t.Fatal("expected exactly one injected audit failure")
 	}
 
-	count, err := f.store.Client.AgentCredential.
-		Query().
-		Where(
-			agentcredential.AgentIDEQ(
-				enrollment.Identity.AgentID,
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCredential](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ?", enrollment.Identity.AgentID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -586,10 +532,7 @@ func TestAgentRotationAuditRollback(t *testing.T) {
 		t.Fatal("pending credential was not rolled back")
 	}
 
-	active, err := f.store.Client.AgentCredential.Get(
-		f.ctx,
-		enrollment.Credential.ID,
-	)
+	active, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type cancellationTestProducer struct {
@@ -280,10 +282,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 		t.Fatalf("expected queue unavailable, got %v", err)
 	}
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,10 +400,7 @@ func TestOperationRunningCancellation(t *testing.T) {
 		1,
 	)
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

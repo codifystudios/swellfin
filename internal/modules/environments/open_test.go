@@ -7,15 +7,16 @@ import (
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func openEnvironmentTest(
 	t *testing.T,
-) (context.Context, *database.Store, *ent.Client, string) {
+) (context.Context, *database.Store, *gorm.DB, string) {
 	t.Helper()
 
 	ctx, store, client, hash, _ := openFaultyEnvironmentTest(t)
@@ -26,7 +27,7 @@ func openEnvironmentTest(
 // openFaultyEnvironmentTest also returns the rules that make audit writes fail.
 func openFaultyEnvironmentTest(
 	t *testing.T,
-) (context.Context, *database.Store, *ent.Client, string, *faultdb.Faults) {
+) (context.Context, *database.Store, *gorm.DB, string, *faultdb.Faults) {
 	t.Helper()
 
 	databaseURL := os.Getenv("SWELLFIN_TEST_DATABASE_URL")
@@ -58,5 +59,5 @@ func openFaultyEnvironmentTest(
 		t.Fatal(err)
 	}
 
-	return ctx, store, store.Client, hash, faults
+	return ctx, store, store.Session().ORM, hash, faults
 }

@@ -17,7 +17,7 @@ const (
 	ActorTypeService ActorType = "service"
 )
 
-// Values lists every ActorType; Ent reads it from the type.
+// Values lists every ActorType.
 func (ActorType) Values() []string {
 	return []string{"user", "system", "service"}
 }
@@ -37,7 +37,7 @@ const (
 	OutcomeFailure Outcome = "failure"
 )
 
-// Values lists every Outcome; Ent reads it from the type.
+// Values lists every Outcome.
 func (Outcome) Values() []string {
 	return []string{"success", "denied", "failure"}
 }

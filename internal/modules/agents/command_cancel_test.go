@@ -8,9 +8,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -62,7 +61,7 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 	}
 
 	for _, id := range []struct {
-		record    *ent.AgentCommand
+		record    *model.AgentCommand
 		state     model.CommandState
 		errorCode string
 	}{
@@ -87,15 +86,7 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 	requireCommandAuditCount(t, f.agentFixture, audit.ActionAgentCommandCanceled, 2)
 	requireCommandAuditCount(t, f.agentFixture, audit.ActionAgentCommandExpired, 1)
 
-	byRevoker, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionEQ(string(audit.ActionAgentCommandCanceled)),
-			auditevent.ActorTypeEQ(model.ActorTypeUser),
-			auditevent.ActorIDEQ(f.adminID),
-		).
-		Count(f.ctx)
+	byRevoker, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action = ? AND actor_type = ? AND actor_id = ?", f.workspaceID, string(audit.ActionAgentCommandCanceled), model.ActorTypeUser, f.adminID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +122,7 @@ func TestAgentCommandCancelAuditRollback(t *testing.T) {
 		t.Fatal("commands changed despite rollback")
 	}
 
-	record, err := f.store.Client.Agent.Get(f.ctx, f.identity.AgentID)
+	record, err := dbq.Get[model.Agent](f.ctx, f.store.Session().ORM, f.identity.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}

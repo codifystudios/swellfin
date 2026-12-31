@@ -10,10 +10,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestEnrollmentTokenAuthorization(t *testing.T) {
@@ -126,16 +125,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 		})
 	}
 
-	count, err := f.store.Client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDIn(
-				f.targetID,
-				f.foreignTargetID,
-				f.archivedTargetID,
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentEnrollmentToken](f.store.Session().ORM.WithContext(f.ctx).Where("target_id IN ?", []any{f.targetID, f.foreignTargetID, f.archivedTargetID}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,8 +166,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 
 	t.Log("verifying persisted token hash")
 
-	record, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, first.Metadata.ID)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, first.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,8 +260,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 		t.Fatal("unexpected maximum token lifetime")
 	}
 
-	previous, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, first.Metadata.ID)
+	previous, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, first.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,14 +335,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 		audit.ActionAgentEnrollmentTokenRevoked,
 	)
 
-	remaining, err := f.store.Client.AgentEnrollmentToken.
-		Query().
-		Where(
-			agentenrollmenttoken.TargetIDEQ(f.targetID),
-			agentenrollmenttoken.ConsumedAtIsNil(),
-			agentenrollmenttoken.RevokedAtIsNil(),
-		).
-		Count(f.ctx)
+	remaining, err := dbq.Count[model.AgentEnrollmentToken](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ? AND consumed_at IS NULL AND revoked_at IS NULL", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,8 +382,7 @@ func TestEnrollmentTokenExpiredReplacement(t *testing.T) {
 		t.Fatal("expired token was reused")
 	}
 
-	previous, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, first.Metadata.ID)
+	previous, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, first.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,10 +408,9 @@ func TestEnrollmentTokenConsumedRevocation(t *testing.T) {
 
 	// Simulate token consumption until the enrollment
 	// service itself has been implemented.
-	err = f.store.Client.AgentEnrollmentToken.
-		UpdateOneID(token.Metadata.ID).
-		SetConsumedAt(token.Metadata.CreatedAt).
-		Exec(f.ctx)
+	err = dbq.Set[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID, map[string]any{
+		"consumed_at": token.Metadata.CreatedAt,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,10 +431,10 @@ func TestEnrollmentTokenConsumedRevocation(t *testing.T) {
 func TestEnrollmentTokenAlreadyEnrolledTarget(t *testing.T) {
 	f := newAgentFixture(t)
 
-	err := f.store.Client.Agent.
-		Create().
-		SetTargetID(f.targetID).
-		Exec(f.ctx)
+	err := dbq.Insert(f.ctx, f.store.Session().ORM, &model.Agent{
+		TargetID: f.targetID,
+		ID:       uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,20 +457,10 @@ func findTokenAuditEvent(
 	f agentFixture,
 	tokenID uuid.UUID,
 	action audit.Action,
-) *ent.AuditEvent {
+) *model.AuditEvent {
 	t.Helper()
 
-	event, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceIDEQ(tokenID),
-			auditevent.ActionEQ(string(action)),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceAgentEnrollmentToken),
-			),
-		).
-		Only(f.ctx)
+	event, err := dbq.Only[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND action = ? AND resource_type = ?", f.workspaceID, tokenID, string(action), string(audit.ResourceAgentEnrollmentToken)))
 	if err != nil {
 		t.Fatal(err)
 	}

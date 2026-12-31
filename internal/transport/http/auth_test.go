@@ -13,14 +13,14 @@ import (
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
@@ -76,8 +76,8 @@ func (f auditRecorderFunc) Record(
 
 type authFixture struct {
 	ctx          context.Context
-	client       *ent.Client
-	account      *ent.User
+	client       *gorm.DB
+	account      *model.User
 	service      *auth.Service
 	auditService *audit.Service
 	sessions     *scs.SessionManager
@@ -98,18 +98,20 @@ func newAuthFixture(
 	t.Cleanup(cancel)
 
 	session := rollback.Session(ctx, t, store)
-	txClient := session.Ent
+	txClient := session.ORM
 
 	hash, err := security.HashPassword(authTestPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	account, err := txClient.User.Create().
-		SetEmail(uuid.NewString() + "@example.test").
-		SetDisplayName("Integration Test").
-		SetPasswordHash(hash).
-		Save(ctx)
+	account, err := dbq.Create(ctx, txClient, &model.User{
+		Email:        uuid.NewString() + "@example.test",
+		DisplayName:  "Integration Test",
+		PasswordHash: hash,
+		ID:           uuid.New(),
+		IsActive:     true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +298,7 @@ func (f *authFixture) requireAuditEvent(
 
 	requestID := authRequestID(t, response)
 
-	record, err := f.client.AuditEvent.Query().
-		Where(
-			auditevent.RequestIDEQ(requestID),
-		).
-		Only(f.ctx)
+	record, err := dbq.Only[model.AuditEvent](f.client.WithContext(f.ctx).Where("request_id = ?", requestID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,11 +327,7 @@ func (f *authFixture) requireNoAuditEvent(
 
 	requestID := authRequestID(t, response)
 
-	exists, err := f.client.AuditEvent.Query().
-		Where(
-			auditevent.RequestIDEQ(requestID),
-		).
-		Exist(f.ctx)
+	exists, err := dbq.Exist[model.AuditEvent](f.client.WithContext(f.ctx).Where("request_id = ?", requestID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,11 +343,7 @@ func (f *authFixture) requireAuditCount(
 ) {
 	t.Helper()
 
-	count, err := f.client.AuditEvent.Query().
-		Where(
-			auditevent.ActorIDEQ(f.account.ID),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("actor_id = ?", f.account.ID))
 	if err != nil {
 		t.Fatal(err)
 	}

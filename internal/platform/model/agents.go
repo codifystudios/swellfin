@@ -17,7 +17,7 @@ const (
 	CredentialStateRevoked CredentialState = "revoked"
 )
 
-// Values lists every CredentialState; Ent reads it from the type.
+// Values lists every CredentialState.
 func (CredentialState) Values() []string {
 	return []string{"pending", "active", "revoked"}
 }
@@ -40,7 +40,7 @@ const (
 	CommandStateCanceled  CommandState = "canceled"
 )
 
-// Values lists every CommandState; Ent reads it from the type.
+// Values lists every CommandState.
 func (CommandState) Values() []string {
 	return []string{"queued", "leased", "succeeded", "failed", "expired", "canceled"}
 }
@@ -58,7 +58,7 @@ const (
 	CommandKindNoop CommandKind = "noop"
 )
 
-// Values lists every CommandKind; Ent reads it from the type.
+// Values lists every CommandKind.
 func (CommandKind) Values() []string {
 	return []string{"noop"}
 }

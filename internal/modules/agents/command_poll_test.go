@@ -9,8 +9,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type testCommandPollResult struct {
@@ -109,15 +109,7 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 		1,
 	)
 
-	count, err := f.store.Client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(
-				enrollment.Identity.AgentID,
-			),
-			agentcommand.StateEQ(model.CommandStateLeased),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCommand](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ? AND state = ?", enrollment.Identity.AgentID, model.CommandStateLeased))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,9 +15,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 const newToken = `{"name":"tidefly","role":"member"}`
@@ -51,8 +52,7 @@ func TestTokenIsShownOnceAndStoredAsHash(t *testing.T) {
 		t.Fatal("unexpected token format")
 	}
 
-	record, err := env.Client.ServiceToken.Query().
-		Where(servicetoken.WorkspaceIDEQ(env.WorkspaceID)).Only(t.Context())
+	record, err := dbq.Only[model.ServiceToken](env.Store.Session().ORM.WithContext(t.Context()).Where("workspace_id = ?", env.WorkspaceID))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,8 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type reconciliationTestProducer struct {
@@ -155,10 +157,7 @@ func TestOperationReconciliationIntegration(t *testing.T) {
 				)
 			}
 
-			current, err := f.store.Client.Operation.Get(
-				f.ctx,
-				record.ID,
-			)
+			current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -246,10 +245,7 @@ func TestOperationReconciliationRecovery(t *testing.T) {
 		t.Fatal("expected reconciliation state change")
 	}
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,10 +342,7 @@ func TestOperationReconciliationCancellation(t *testing.T) {
 		t.Fatal("expected cancellation reconciliation")
 	}
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,10 +465,7 @@ func TestOperationReconciliationBatch(t *testing.T) {
 		first.ID,
 		second.ID,
 	} {
-		current, err := f.store.Client.Operation.Get(
-			f.ctx,
-			id,
-		)
+		current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, id)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,6 +12,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func enqueueTestAgentCommand(
@@ -70,10 +71,7 @@ func requireLeasedTestCommand(
 		t.Fatal("expected command delivery")
 	}
 
-	record, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		command.ID,
-	)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, command.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,10 +256,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 
 	t.Log("verifying next queued command remains blocked")
 
-	record, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		second.ID,
-	)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, second.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,10 +300,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		1,
 	)
 
-	exhausted, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		first.ID,
-	)
+	exhausted, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, first.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,10 +376,7 @@ func TestAgentCommandDeliveryExpiration(t *testing.T) {
 		t.Fatal("expired command was redelivered")
 	}
 
-	record, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		command.ID,
-	)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, command.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,10 +456,7 @@ func TestAgentCommandDeliveryIsolation(t *testing.T) {
 		t.Fatalf("expected own command, got %+v", delivery)
 	}
 
-	record, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		foreignCommand.ID,
-	)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, foreignCommand.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

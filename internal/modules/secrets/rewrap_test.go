@@ -12,11 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -111,17 +110,15 @@ func TestSecretKeyRewrap(t *testing.T) {
 
 	t.Log("archiving project and environment before rewrap")
 
-	_, err = f.client.Environment.
-		UpdateOneID(f.environment.EnvironmentID).
-		SetArchivedAt(time.Now().UTC()).
-		Save(f.ctx)
+	_, err = dbq.Update[model.Environment](f.ctx, f.client, f.environment.EnvironmentID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 
 	requireSecretError(t, err, nil)
 
-	_, err = f.client.Project.
-		UpdateOneID(f.environment.ProjectID).
-		SetArchivedAt(time.Now().UTC()).
-		Save(f.ctx)
+	_, err = dbq.Update[model.Project](f.ctx, f.client, f.environment.ProjectID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 
 	requireSecretError(t, err, nil)
 
@@ -169,10 +166,7 @@ func TestSecretKeyRewrap(t *testing.T) {
 			requestID,
 		)
 
-		updated, err := f.client.SecretVersion.Get(
-			f.ctx,
-			original.ID,
-		)
+		updated, err := dbq.Get[model.SecretVersion](f.ctx, f.client, original.ID)
 
 		requireSecretError(t, err, nil)
 
@@ -386,10 +380,7 @@ func TestSecretKeyRewrapProviderMigration(t *testing.T) {
 
 	requireSecretError(t, err, ErrInternal)
 
-	afterFailure, err := f.client.SecretVersion.Get(
-		f.ctx,
-		original.ID,
-	)
+	afterFailure, err := dbq.Get[model.SecretVersion](f.ctx, f.client, original.ID)
 
 	requireSecretError(t, err, nil)
 
@@ -434,10 +425,7 @@ func TestSecretKeyRewrapProviderMigration(t *testing.T) {
 		t.Fatal("provider migration was not persisted")
 	}
 
-	migrated, err := f.client.SecretVersion.Get(
-		f.ctx,
-		original.ID,
-	)
+	migrated, err := dbq.Get[model.SecretVersion](f.ctx, f.client, original.ID)
 
 	requireSecretError(t, err, nil)
 
@@ -529,8 +517,8 @@ func newRotationTestProvider(
 
 func requireUnchangedValueCiphertext(
 	t *testing.T,
-	before *ent.SecretVersion,
-	after *ent.SecretVersion,
+	before *model.SecretVersion,
+	after *model.SecretVersion,
 ) {
 	t.Helper()
 
@@ -554,23 +542,7 @@ func requireRewrapAudit(
 ) {
 	t.Helper()
 
-	count, err := f.client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(workspaceID),
-			auditevent.ResourceIDEQ(versionID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecretVersion),
-			),
-			auditevent.ActorTypeEQ(model.ActorTypeSystem),
-			auditevent.ActorIDIsNil(),
-			auditevent.RequestIDEQ(requestID),
-			auditevent.ActionEQ(
-				string(audit.ActionSecretKeyRewrapped),
-			),
-			auditevent.OutcomeEQ(model.OutcomeSuccess),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND resource_type = ? AND actor_type = ? AND actor_id IS NULL AND request_id = ? AND action = ? AND outcome = ?", workspaceID, versionID, string(audit.ResourceSecretVersion), model.ActorTypeSystem, requestID, string(audit.ActionSecretKeyRewrapped), model.OutcomeSuccess))
 
 	requireSecretError(t, err, nil)
 
@@ -587,18 +559,7 @@ func requireRewrapAuditCount(
 ) {
 	t.Helper()
 
-	count, err := f.client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(versionID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceSecretVersion),
-			),
-			auditevent.ActionEQ(
-				string(audit.ActionSecretKeyRewrapped),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.client.WithContext(f.ctx).Where("resource_id = ? AND resource_type = ? AND action = ?", versionID, string(audit.ResourceSecretVersion), string(audit.ActionSecretKeyRewrapped)))
 
 	requireSecretError(t, err, nil)
 

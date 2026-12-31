@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -112,10 +111,7 @@ func TestAgentEnrollmentConcurrent(t *testing.T) {
 
 	t.Log("verifying exactly one persisted agent")
 
-	count, err := f.store.Client.Agent.
-		Query().
-		Where(agent.TargetIDEQ(f.targetID)).
-		Count(f.ctx)
+	count, err := dbq.Count[model.Agent](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ?", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,14 +120,7 @@ func TestAgentEnrollmentConcurrent(t *testing.T) {
 		t.Fatalf("expected one agent, got %d", count)
 	}
 
-	count, err = f.store.Client.AgentCredential.
-		Query().
-		Where(
-			agentcredential.AgentIDEQ(
-				enrolled.Identity.AgentID,
-			),
-		).
-		Count(f.ctx)
+	count, err = dbq.Count[model.AgentCredential](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ?", enrolled.Identity.AgentID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +129,7 @@ func TestAgentEnrollmentConcurrent(t *testing.T) {
 		t.Fatalf("expected one credential, got %d", count)
 	}
 
-	record, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, token.Metadata.ID)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,8 +213,7 @@ func TestAgentEnrollmentReplacementRace(t *testing.T) {
 	enrollment := <-enrollments
 	replacement := <-replacements
 
-	record, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, token.Metadata.ID)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,10 +321,7 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 
 	t.Log("verifying agent creation was rolled back")
 
-	count, err := f.store.Client.Agent.
-		Query().
-		Where(agent.TargetIDEQ(f.targetID)).
-		Count(f.ctx)
+	count, err := dbq.Count[model.Agent](f.store.Session().ORM.WithContext(f.ctx).Where("target_id = ?", f.targetID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,12 +332,9 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 
 	t.Log("verifying credential creation was rolled back")
 
-	_, err = f.store.Client.AgentCredential.Get(
-		f.ctx,
-		failedCredentialID,
-	)
+	_, err = dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, failedCredentialID)
 
-	if !ent.IsNotFound(err) {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Fatalf(
 			"expected missing credential, got %v",
 			err,
@@ -362,8 +343,7 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 
 	t.Log("verifying token remains unconsumed")
 
-	record, err := f.store.Client.AgentEnrollmentToken.
-		Get(f.ctx, token.Metadata.ID)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,18 +354,7 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 
 	t.Log("verifying enrollment audit events were rolled back")
 
-	count, err = f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionIn(
-				string(audit.ActionAgentEnrollmentTokenConsumed),
-				string(audit.ActionAgentEnrolled),
-				string(audit.ActionAgentCredentialIssued),
-				string(audit.ActionAgentCredentialActivated),
-			),
-		).
-		Count(f.ctx)
+	count, err = dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action IN ?", f.workspaceID, []any{string(audit.ActionAgentEnrollmentTokenConsumed), string(audit.ActionAgentEnrolled), string(audit.ActionAgentCredentialIssued), string(audit.ActionAgentCredentialActivated)}))
 	if err != nil {
 		t.Fatal(err)
 	}

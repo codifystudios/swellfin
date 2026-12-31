@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -66,13 +66,7 @@ func TestProjectDelete(t *testing.T) {
 
 		projectID := lifecycleProjectID(t, archived)
 
-		previousEvents, err := store.Client.AuditEvent.
-			Query().
-			Where(
-				auditevent.ResourceIDEQ(projectID),
-				auditevent.ResourceTypeEQ(string(audit.ResourceProject)),
-			).
-			All(ctx)
+		previousEvents, err := dbq.All[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ? AND resource_type = ?", projectID, string(audit.ResourceProject)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,10 +98,7 @@ func TestProjectDelete(t *testing.T) {
 			t.Fatalf("unexpected deletion result: %+v", result)
 		}
 
-		exists, err := store.Client.Project.
-			Query().
-			Where(project.IDEQ(projectID)).
-			Exist(ctx)
+		exists, err := dbq.Exist[model.Project](store.Session().ORM.WithContext(ctx).Where("id = ?", projectID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +162,7 @@ func TestProjectDelete(t *testing.T) {
 		requireLifecycleAuditEvent(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			fixture.workspaceID,
 			fixture.ownerID,
@@ -180,10 +171,7 @@ func TestProjectDelete(t *testing.T) {
 		)
 
 		for _, previous := range previousEvents {
-			current, err := store.Client.AuditEvent.Get(
-				ctx,
-				previous.ID,
-			)
+			current, err := dbq.Get[model.AuditEvent](ctx, store.Session().ORM, previous.ID)
 			if err != nil {
 				t.Fatalf(
 					"existing audit event was not preserved: %v",
@@ -205,7 +193,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -242,7 +230,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -289,7 +277,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -345,7 +333,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -420,7 +408,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -595,7 +583,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			localID,
 			0,
 		)
@@ -603,7 +591,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			foreignID,
 			0,
 		)
@@ -685,7 +673,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -693,7 +681,7 @@ func TestProjectDelete(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -797,7 +785,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -930,7 +918,7 @@ func TestProjectDelete(t *testing.T) {
 			requireProjectDeletionAuditCount(
 				t,
 				ctx,
-				store.Client,
+				store.Session().ORM,
 				projectID,
 				1,
 			)
@@ -938,7 +926,7 @@ func TestProjectDelete(t *testing.T) {
 			requireLifecycleAuditCount(
 				t,
 				ctx,
-				store.Client,
+				store.Session().ORM,
 				projectID,
 				1,
 			)
@@ -959,7 +947,7 @@ func TestProjectDelete(t *testing.T) {
 		requireProjectDeletionAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			0,
 		)
@@ -967,7 +955,7 @@ func TestProjectDelete(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			2,
 		)
@@ -1016,20 +1004,13 @@ func createArchivedDeletionTestProject(
 func requireProjectDeletionAuditCount(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	projectID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(projectID),
-			auditevent.ResourceTypeEQ(string(audit.ResourceProject)),
-			auditevent.ActionEQ(string(audit.ActionProjectDeleted)),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ? AND action = ?", projectID, string(audit.ResourceProject), string(audit.ActionProjectDeleted)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,9 +13,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -177,15 +177,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		previousEvents, err := client.AuditEvent.
-			Query().
-			Where(
-				auditevent.ResourceIDEQ(id),
-				auditevent.ResourceTypeEQ(
-					string(audit.ResourceEnvironment),
-				),
-			).
-			All(ctx)
+		previousEvents, err := dbq.All[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ?", id, string(audit.ResourceEnvironment)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,10 +214,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			)
 		}
 
-		exists, err := client.Environment.
-			Query().
-			Where(environment.IDEQ(id)).
-			Exist(ctx)
+		exists, err := dbq.Exist[model.Environment](client.WithContext(ctx).Where("id = ?", id))
 		if err != nil || exists {
 			t.Fatalf(
 				"environment was not deleted: %v",
@@ -234,10 +223,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 		}
 
 		for _, previous := range previousEvents {
-			current, err := client.AuditEvent.Get(
-				ctx,
-				previous.ID,
-			)
+			current, err := dbq.Get[model.AuditEvent](ctx, client, previous.ID)
 			if err != nil {
 				t.Fatal("previous audit event was deleted")
 			}
@@ -644,9 +630,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			)
 		}
 
-		err = client.Project.
-			DeleteOneID(f.projectID).
-			Exec(ctx)
+		err = dbq.DeleteByID[model.Project](ctx, client, f.projectID)
 		if !database.IsConstraintError(err) {
 			t.Fatalf(
 				"database did not enforce deletion restriction: %v",
@@ -1097,18 +1081,13 @@ func TestEnvironmentConcurrency(t *testing.T) {
 	t.Run("environment_creation_waits_for_project_mutation", func(t *testing.T) {
 		f := newEnvironmentFixture(t, ctx, store, hash)
 
-		tx, err := client.Tx(ctx)
-		if err != nil {
-			t.Fatal(err)
+		tx := client.WithContext(ctx).Begin()
+		if tx.Error != nil {
+			t.Fatal(tx.Error)
 		}
-		defer func() {
-			_ = tx.Rollback()
-		}()
+		defer tx.Rollback()
 
-		_, err = tx.Project.
-			UpdateOneID(f.projectID).
-			SetArchivedAt(time.Now().UTC()).
-			Save(ctx)
+		err := dbq.Set[model.Project](ctx, tx, f.projectID, map[string]any{"archived_at": time.Now().UTC()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1138,7 +1117,7 @@ func TestEnvironmentConcurrency(t *testing.T) {
 			)
 		}
 
-		if err := tx.Commit(); err != nil {
+		if err := tx.Commit().Error; err != nil {
 			t.Fatal(err)
 		}
 

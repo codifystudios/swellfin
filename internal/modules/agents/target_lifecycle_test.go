@@ -11,8 +11,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -44,10 +45,7 @@ func TestAgentTargetLifecycleActiveAgent(t *testing.T) {
 		t.Fatalf("unexpected archive error: %v", err)
 	}
 
-	record, err := f.store.Client.DeploymentTarget.Get(
-		f.ctx,
-		f.targetID,
-	)
+	record, err := dbq.Get[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,10 +146,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		t.Fatal("target was not archived")
 	}
 
-	record, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		token.Metadata.ID,
-	)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,16 +160,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		t.Fatal("archive and revocation timestamps differ")
 	}
 
-	events, err := f.store.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.RequestIDEQ(requestID),
-			auditevent.ActionIn(
-				string(audit.ActionTargetArchived),
-				string(audit.ActionAgentEnrollmentTokenRevoked),
-			),
-		).
-		All(f.ctx)
+	events, err := dbq.All[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND request_id = ? AND action IN ?", f.workspaceID, requestID, []any{string(audit.ActionTargetArchived), string(audit.ActionAgentEnrollmentTokenRevoked)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,10 +244,9 @@ func TestAgentTargetLifecycleRestoreLegacyToken(t *testing.T) {
 
 	t.Log("simulating archived target with a previously unrevoked token")
 
-	err := f.store.Client.DeploymentTarget.
-		UpdateOneID(f.targetID).
-		SetArchivedAt(time.Now().UTC()).
-		Exec(f.ctx)
+	err := dbq.Set[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID, map[string]any{
+		"archived_at": time.Now().UTC(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,10 +261,7 @@ func TestAgentTargetLifecycleRestoreLegacyToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	record, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		token.Metadata.ID,
-	)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,10 +320,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 		t.Fatal("expected target audit failure")
 	}
 
-	target, err := f.store.Client.DeploymentTarget.Get(
-		f.ctx,
-		f.targetID,
-	)
+	target, err := dbq.Get[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,10 +329,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 		t.Fatal("target archival was not rolled back")
 	}
 
-	record, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		token.Metadata.ID,
-	)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,14 +339,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 		t.Fatal("token revocation was not rolled back")
 	}
 
-	count, err := f.store.Client.AuditEvent.Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentEnrollmentTokenRevoked),
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND action = ?", f.workspaceID, string(audit.ActionAgentEnrollmentTokenRevoked)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,18 +420,12 @@ func TestAgentTargetLifecycleConcurrentEnrollment(t *testing.T) {
 	close(start)
 	wg.Wait()
 
-	target, err := f.store.Client.DeploymentTarget.Get(
-		f.ctx,
-		f.targetID,
-	)
+	target, err := dbq.Get[model.DeploymentTarget](f.ctx, f.store.Session().ORM, f.targetID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	record, err := f.store.Client.AgentEnrollmentToken.Get(
-		f.ctx,
-		token.Metadata.ID,
-	)
+	record, err := dbq.Get[model.AgentEnrollmentToken](f.ctx, f.store.Session().ORM, token.Metadata.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

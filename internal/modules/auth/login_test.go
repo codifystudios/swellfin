@@ -3,6 +3,9 @@ package auth
 import (
 	"errors"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestSetupAccountCanSignIn(t *testing.T) {
@@ -36,7 +39,9 @@ func TestSetupAccountCanSignIn(t *testing.T) {
 		t.Errorf("unknown address: %v", err)
 	}
 
-	if err := store.Client.User.UpdateOneID(account.ID).SetIsActive(false).Exec(ctx); err != nil {
+	if err := dbq.Set[model.User](ctx, store.Session().ORM, account.ID, map[string]any{
+		"is_active": false,
+	}); err != nil {
 		t.Fatal(err)
 	}
 

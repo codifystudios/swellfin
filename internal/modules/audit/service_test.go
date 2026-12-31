@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
@@ -120,7 +120,7 @@ func TestAuditService(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 
 	session := rollback.Session(ctx, t, store)
-	client := session.Ent
+	client := session.ORM
 	service := NewService(session)
 
 	t.Run("persists audit event", func(t *testing.T) {
@@ -130,11 +130,7 @@ func TestAuditService(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		record, err := client.AuditEvent.Query().
-			Where(
-				auditevent.ResourceIDEQ(event.ResourceID),
-			).
-			Only(ctx)
+		record, err := dbq.Only[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ?", event.ResourceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,11 +160,7 @@ func TestAuditService(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		record, err := client.AuditEvent.Query().
-			Where(
-				auditevent.ResourceIDEQ(event.ResourceID),
-			).
-			Only(ctx)
+		record, err := dbq.Only[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ?", event.ResourceID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,11 +180,7 @@ func TestAuditService(t *testing.T) {
 			t.Fatalf("expected invalid audit event, got %v", err)
 		}
 
-		exists, err := client.AuditEvent.Query().
-			Where(
-				auditevent.ResourceIDEQ(event.ResourceID),
-			).
-			Exist(ctx)
+		exists, err := dbq.Exist[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ?", event.ResourceID))
 		if err != nil {
 			t.Fatal(err)
 		}

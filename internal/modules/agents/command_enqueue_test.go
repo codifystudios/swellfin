@@ -10,10 +10,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcommand"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func enrollCommandTestAgent(
@@ -212,15 +211,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 		t.Fatalf("expected revoked agent error, got %v", err)
 	}
 
-	count, err := f.store.Client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDIn(
-				agentID,
-				foreignEnrollment.Identity.AgentID,
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCommand](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id IN ?", []any{agentID, foreignEnrollment.Identity.AgentID}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,10 +277,7 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 
 	t.Log("verifying persisted command")
 
-	record, err := f.store.Client.AgentCommand.Get(
-		f.ctx,
-		result.ID,
-	)
+	record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, result.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,19 +304,7 @@ func TestAgentCommandEnqueueIntegration(t *testing.T) {
 
 	t.Log("verifying transactional audit event")
 
-	event, err := f.store.Client.AuditEvent.
-		Query().
-		Where(
-			auditevent.WorkspaceIDEQ(f.workspaceID),
-			auditevent.ResourceIDEQ(result.ID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceAgentCommand),
-			),
-			auditevent.ActionEQ(
-				string(audit.ActionAgentCommandQueued),
-			),
-		).
-		Only(f.ctx)
+	event, err := dbq.Only[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND resource_type = ? AND action = ?", f.workspaceID, result.ID, string(audit.ResourceAgentCommand), string(audit.ActionAgentCommandQueued)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,15 +372,14 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	t.Log("simulating an exhausted delivery lease")
 
-	if err := f.store.Client.AgentCommand.
-		UpdateOneID(exhausted.ID).
-		SetState(model.CommandStateLeased).
-		SetAttemptCount(1).
-		SetDeliveryID(uuid.New()).
-		SetDeliverySessionID(uuid.New()).
-		SetLeaseExpiresAt(now.Add(time.Second)).
-		SetUpdatedAt(now).
-		Exec(f.ctx); err != nil {
+	if err := dbq.Set[model.AgentCommand](f.ctx, f.store.Session().ORM, exhausted.ID, map[string]any{
+		"state":               model.CommandStateLeased,
+		"attempt_count":       1,
+		"delivery_id":         uuid.New(),
+		"delivery_session_id": uuid.New(),
+		"lease_expires_at":    now.Add(time.Second),
+		"updated_at":          now,
+	}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -439,10 +414,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		record, err := f.store.Client.AgentCommand.Get(
-			f.ctx,
-			test.id,
-		)
+		record, err := dbq.Get[model.AgentCommand](f.ctx, f.store.Session().ORM, test.id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -454,17 +426,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 			t.Fatalf("unexpected reconciled command: %+v", record)
 		}
 
-		event, err := f.store.Client.AuditEvent.
-			Query().
-			Where(
-				auditevent.WorkspaceIDEQ(f.workspaceID),
-				auditevent.ResourceIDEQ(test.id),
-				auditevent.ResourceTypeEQ(
-					string(audit.ResourceAgentCommand),
-				),
-				auditevent.ActionEQ(string(test.action)),
-			).
-			Only(f.ctx)
+		event, err := dbq.Only[model.AuditEvent](f.store.Session().ORM.WithContext(f.ctx).Where("workspace_id = ? AND resource_id = ? AND resource_type = ? AND action = ?", f.workspaceID, test.id, string(audit.ResourceAgentCommand), string(test.action)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -477,16 +439,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 		}
 	}
 
-	count, err := f.store.Client.AgentCommand.
-		Query().
-		Where(
-			agentcommand.AgentIDEQ(agentID),
-			agentcommand.StateIn(
-				model.CommandStateQueued,
-				model.CommandStateLeased,
-			),
-		).
-		Count(f.ctx)
+	count, err := dbq.Count[model.AgentCommand](f.store.Session().ORM.WithContext(f.ctx).Where("agent_id = ? AND state IN ?", agentID, []any{model.CommandStateQueued, model.CommandStateLeased}))
 	if err != nil {
 		t.Fatal(err)
 	}

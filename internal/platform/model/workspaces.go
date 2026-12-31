@@ -18,7 +18,7 @@ const (
 	RoleViewer Role = "viewer"
 )
 
-// Values lists every Role; Ent reads it from the type.
+// Values lists every Role.
 func (Role) Values() []string {
 	return []string{"owner", "admin", "member", "viewer"}
 }

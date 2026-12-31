@@ -9,9 +9,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestSecretServiceStorage(t *testing.T) {
@@ -492,15 +493,7 @@ func TestSecretServiceAuthorization(t *testing.T) {
 
 	t.Log("verifying membership revocation")
 
-	_, err = f.client.WorkspaceMembership.
-		Delete().
-		Where(
-			workspacemembership.UserIDEQ(f.adminID),
-			workspacemembership.WorkspaceIDEQ(
-				f.workspace.WorkspaceID,
-			),
-		).
-		Exec(f.ctx)
+	_, err = dbq.Delete[model.WorkspaceMembership](f.client.WithContext(f.ctx).Where("user_id = ? AND workspace_id = ?", f.adminID, f.workspace.WorkspaceID))
 
 	requireSecretError(t, err, nil)
 

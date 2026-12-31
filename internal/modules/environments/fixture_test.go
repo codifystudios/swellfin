@@ -6,24 +6,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type environmentFixture struct {
-	client         *ent.Client
+	client         *gorm.DB
 	store          *database.Store
 	service        *Service
 	projectService *projects.Service
@@ -50,7 +44,7 @@ func newEnvironmentFixture(
 ) environmentFixture {
 	t.Helper()
 
-	client := store.Client
+	client := store.Session().ORM
 
 	workspaceService := workspaces.NewService(store.Session())
 
@@ -85,7 +79,7 @@ func newEnvironmentFixture(
 	})
 
 	err := store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		txClient := tx.ORM
 
 		users := []struct {
 			id   uuid.UUID
@@ -99,15 +93,14 @@ func newEnvironmentFixture(
 		}
 
 		for _, account := range users {
-			_, err := txClient.User.Create().
-				SetID(account.id).
-				SetEmail(
-					account.name + "-" +
-						account.id.String() + "@example.com",
-				).
-				SetDisplayName(account.name).
-				SetPasswordHash(hash).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.User{
+				ID: account.id,
+				Email: account.name + "-" +
+					account.id.String() + "@example.com",
+				DisplayName:  account.name,
+				PasswordHash: hash,
+				IsActive:     true,
+			})
 			if err != nil {
 				return err
 			}
@@ -117,11 +110,11 @@ func newEnvironmentFixture(
 			fixture.workspaceID,
 			fixture.otherWorkspaceID,
 		} {
-			_, err := txClient.Workspace.Create().
-				SetID(id).
-				SetName("Environment Integration Test").
-				SetSlug("test-" + id.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.Workspace{
+				ID:   id,
+				Name: "Environment Integration Test",
+				Slug: "test-" + id.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -165,12 +158,12 @@ func newEnvironmentFixture(
 		}
 
 		for _, membership := range memberships {
-			_, err := txClient.WorkspaceMembership.
-				Create().
-				SetUserID(membership.userID).
-				SetWorkspaceID(membership.workspaceID).
-				SetRole(membership.role).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.WorkspaceMembership{
+				UserID:      membership.userID,
+				WorkspaceID: membership.workspaceID,
+				Role:        membership.role,
+				ID:          uuid.New(),
+			})
 			if err != nil {
 				return err
 			}
@@ -199,13 +192,13 @@ func newEnvironmentFixture(
 		}
 
 		for _, item := range testProjects {
-			_, err := txClient.Project.Create().
-				SetID(item.id).
-				SetWorkspaceID(item.workspaceID).
-				SetName(item.slug).
-				SetSlug(item.slug).
-				SetDescription("Integration test project").
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.Project{
+				ID:          item.id,
+				WorkspaceID: item.workspaceID,
+				Name:        item.slug,
+				Slug:        item.slug,
+				Description: "Integration test project",
+			})
 			if err != nil {
 				return err
 			}
@@ -254,57 +247,45 @@ func cleanupEnvironmentFixture(
 	}{
 		{
 			name: "audit events",
-			run: client.AuditEvent.Delete().
-				Where(
-					auditevent.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "environments",
-			run: client.Environment.Delete().
-				Where(
-					environment.HasProjectWith(
-						project.WorkspaceIDIn(workspaceIDs...),
-					),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Environment](client.WithContext(ctx).Where("project_id IN (SELECT id FROM projects WHERE workspace_id IN ?)", workspaceIDs))
+			},
 		},
 		{
 			name: "deployment targets",
-			run: client.DeploymentTarget.Delete().
-				Where(
-					deploymenttarget.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.DeploymentTarget](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "projects",
-			run: client.Project.Delete().
-				Where(
-					project.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Project](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "memberships",
-			run: client.WorkspaceMembership.Delete().
-				Where(
-					workspacemembership.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "workspaces",
-			run: client.Workspace.Delete().
-				Where(workspace.IDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](client.WithContext(ctx).Where("id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "users",
-			run: client.User.Delete().
-				Where(user.IDIn(userIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](client.WithContext(ctx).Where("id IN ?", userIDs))
+			},
 		},
 	}
 
@@ -365,21 +346,13 @@ func environmentTestID(
 func requireEnvironmentAuditCount(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	environmentID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(environmentID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceEnvironment),
-			),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ?", environmentID, string(audit.ResourceEnvironment)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +369,7 @@ func requireEnvironmentAuditCount(
 func requireEnvironmentAuditEvent(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	environmentID uuid.UUID,
 	workspaceID uuid.UUID,
 	actorID uuid.UUID,
@@ -405,25 +378,7 @@ func requireEnvironmentAuditEvent(
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(environmentID),
-			auditevent.ResourceTypeEQ(
-				string(audit.ResourceEnvironment),
-			),
-			auditevent.WorkspaceIDEQ(workspaceID),
-			auditevent.ActorIDEQ(actorID),
-			auditevent.ActorTypeEQ(
-				model.ActorTypeUser,
-			),
-			auditevent.ActionEQ(string(action)),
-			auditevent.RequestIDEQ(requestID),
-			auditevent.OutcomeEQ(
-				model.OutcomeSuccess,
-			),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ? AND workspace_id = ? AND actor_id = ? AND actor_type = ? AND action = ? AND request_id = ? AND outcome = ?", environmentID, string(audit.ResourceEnvironment), workspaceID, actorID, model.ActorTypeUser, string(action), requestID, model.OutcomeSuccess))
 	if err != nil {
 		t.Fatal(err)
 	}

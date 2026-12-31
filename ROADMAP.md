@@ -8,7 +8,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 
 ## Foundation — implemented
 
-- Go backend, PostgreSQL, Ent and Atlas migrations.
+- Go backend, PostgreSQL, GORM and Atlas migrations.
 - HTTP authentication, session management and workspace memberships with role-based access control.
 - Project creation, listing, details, editing, archival, restoration and safe permanent deletion.
 - Project-scoped environment management, including the environment lifecycle.
@@ -86,7 +86,7 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
   - See [Secret Management](docs/secret-management.md). The implementation provides the storage foundation; agent token hashing, runtime credential consumption, further transport crypto agility and downstream redaction must be verified with their respective integrations.
   - Future optional HashiCorp Vault provider compatibility remains a separate integration, not current support.
 - [x] [Introduce durable River jobs and worker execution (#34)](https://github.com/codifystudios/swellfin/issues/34)
-  - Versioned River migrations, shared Ent/SQL transactions, persistent workspace-scoped operation state and idempotent enqueueing.
+  - Versioned River migrations, shared ORM/SQL transactions, persistent workspace-scoped operation state and idempotent enqueueing.
   - Separate worker process, bounded concurrency and retries, execution tokens, cancellation, reconciliation, health checks and graceful shutdown.
   - Go integration tests for concurrent execution, duplicate delivery, rollback, cancellation, simulated crash recovery and worker restart. See [Durable Job Execution](docs/job-execution.md).
 - [ ] [Implement secure deployment agent enrollment and protocol (#35)](https://github.com/codifystudios/swellfin/issues/35)
@@ -289,7 +289,7 @@ The initial release is intended to support the following workflow:
 - Persist meaningful Git and target changes and make user actions explicitly authorized. Automation is opt-in and policy-driven.
 - Isolate build execution, caches, secrets and resources. Do not equate rootless execution with complete hostile multi-tenant isolation.
 - Write all automated unit and integration tests in Go. Run formatting, linting and production builds for the web application in CI.
-- Keep database changes reproducible through versioned migrations. Atlas generates them from Ent until [#65](https://github.com/codifystudios/swellfin/issues/65) moves to GORM and plain SQL with goose.
+- Keep database changes reproducible through versioned migrations. Atlas applies them until [#65](https://github.com/codifystudios/swellfin/issues/65) moves to goose.
 - Follow the [style guide](docs/style-guide.md).
 - Verify provider compatibility, dependencies and security properties before advertising support.
 - Avoid committing delivery dates, release versions or production-readiness claims until their prerequisites and release gates are satisfied.

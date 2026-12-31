@@ -5,20 +5,15 @@ import (
 	"database/sql"
 	"time"
 
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
-
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 )
 
 type Store struct {
-	Client *ent.Client
-	db     *sql.DB
-	orm    *gorm.DB
+	db  *sql.DB
+	orm *gorm.DB
 }
 
 func Open(ctx context.Context, databaseURL string) (*Store, error) {
@@ -54,12 +49,9 @@ func New(ctx context.Context, db *sql.DB) (*Store, error) {
 		return nil, err
 	}
 
-	driver := entsql.OpenDB(dialect.Postgres, db)
-
 	return &Store{
-		Client: ent.NewClient(ent.Driver(driver)),
-		db:     db,
-		orm:    orm,
+		db:  db,
+		orm: orm,
 	}, nil
 }
 
@@ -73,7 +65,7 @@ func (s *Store) Ping(ctx context.Context) error {
 }
 
 func (s *Store) Close() error {
-	return s.Client.Close()
+	return s.db.Close()
 }
 
 func (s *Store) SQLDB() *sql.DB {

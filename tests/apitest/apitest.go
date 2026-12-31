@@ -18,12 +18,11 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -51,7 +50,6 @@ func (e *Events) PublishSecretChanged(uuid.UUID) error {
 type Env struct {
 	// Faults makes audit writes fail.
 	Faults  *faultdb.Faults
-	Client  *ent.Client
 	Store   *database.Store
 	Events  *Events
 	handler http.Handler
@@ -81,7 +79,7 @@ func New(t *testing.T, register Register) *Env {
 	store, faults := faultdb.Open(t.Context(), t, databaseURL)
 	t.Cleanup(func() { _ = store.Close() })
 
-	env := &Env{Store: store, Client: store.Client, Events: &Events{}, Faults: faults}
+	env := &Env{Store: store, Events: &Events{}, Faults: faults}
 	env.OwnerID = env.createUser(t)
 	env.AdminID = env.createUser(t)
 	env.MemberID = env.createUser(t)
@@ -192,10 +190,7 @@ func Decode[T any](t *testing.T, data []byte) T {
 func (e *Env) Audit(t *testing.T) []string {
 	t.Helper()
 
-	records, err := e.Client.AuditEvent.Query().
-		Where(auditevent.WorkspaceIDEQ(e.WorkspaceID)).
-		Order(auditevent.ByCreatedAt()).
-		All(t.Context())
+	records, err := dbq.All[model.AuditEvent](e.Store.Session().ORM.WithContext(t.Context()).Where("workspace_id = ?", e.WorkspaceID).Order("created_at"))
 	if err != nil {
 		t.Fatal(err)
 	}

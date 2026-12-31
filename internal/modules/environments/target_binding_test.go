@@ -13,7 +13,9 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func getEnvironmentForTargetTest(
@@ -323,7 +325,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 
 		// Verify that the database also rejects direct deletion while
 		// a reference exists. No production deletion method is exposed.
-		err = client.DeploymentTarget.DeleteOneID(targetID).Exec(ctx)
+		err = dbq.DeleteByID[model.DeploymentTarget](ctx, client, targetID)
 		if !database.IsConstraintError(err) {
 			t.Fatalf("expected foreign-key restriction, got %v", err)
 		}

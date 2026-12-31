@@ -12,8 +12,9 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -82,7 +83,7 @@ func TestTargetArchiveIsAtomicWithTokenRevocation(t *testing.T) {
 
 	f.Call(t, f.OwnerID, http.MethodPost, item+"/archive", "", http.StatusInternalServerError, "internal_error")
 
-	stored, err := f.Client.AgentEnrollmentToken.Get(t.Context(), token.ID)
+	stored, err := dbq.Get[model.AgentEnrollmentToken](t.Context(), f.Store.Session().ORM, token.ID)
 	if err != nil || stored.RevokedAt != nil {
 		t.Fatalf("token after a failed archive: %v, %v", stored.RevokedAt, err)
 	}
@@ -91,7 +92,7 @@ func TestTargetArchiveIsAtomicWithTokenRevocation(t *testing.T) {
 
 	f.Call(t, f.OwnerID, http.MethodPost, item+"/archive", "", http.StatusOK, "")
 
-	stored, err = f.Client.AgentEnrollmentToken.Get(t.Context(), token.ID)
+	stored, err = dbq.Get[model.AgentEnrollmentToken](t.Context(), f.Store.Session().ORM, token.ID)
 	if err != nil || stored.RevokedAt == nil {
 		t.Fatalf("token after the archive: %v, %v", stored.RevokedAt, err)
 	}
@@ -124,17 +125,18 @@ func TestLockForBindingLocksTheTarget(t *testing.T) {
 	}
 }
 
-func enrollmentToken(t *testing.T, f *apitest.Env, targetID uuid.UUID) *ent.AgentEnrollmentToken {
+func enrollmentToken(t *testing.T, f *apitest.Env, targetID uuid.UUID) *model.AgentEnrollmentToken {
 	t.Helper()
 
 	hash := sha256.Sum256(targetID[:])
 
-	token, err := f.Client.AgentEnrollmentToken.Create().
-		SetTargetID(targetID).
-		SetCreatedBy(f.OwnerID).
-		SetTokenHash(hash[:]).
-		SetExpiresAt(time.Now().Add(5 * time.Minute)).
-		Save(t.Context())
+	token, err := dbq.Create(t.Context(), f.Store.Session().ORM, &model.AgentEnrollmentToken{
+		TargetID:  targetID,
+		CreatedBy: f.OwnerID,
+		TokenHash: hash[:],
+		ExpiresAt: time.Now().Add(5 * time.Minute),
+		ID:        uuid.New(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

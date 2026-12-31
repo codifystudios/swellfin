@@ -7,16 +7,14 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -82,18 +80,13 @@ func requireTargetError(t *testing.T, err, want error) {
 func requireTargetAuditCount(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	targetID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.Query().
-		Where(
-			auditevent.ResourceIDEQ(targetID),
-			auditevent.ResourceTypeEQ(string(audit.ResourceTarget)),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ?", targetID, string(audit.ResourceTarget)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +99,7 @@ func requireTargetAuditCount(
 func requireTargetAuditEvent(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	targetID uuid.UUID,
 	workspaceID uuid.UUID,
 	actorID uuid.UUID,
@@ -115,18 +108,7 @@ func requireTargetAuditEvent(
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.Query().
-		Where(
-			auditevent.ResourceIDEQ(targetID),
-			auditevent.ResourceTypeEQ(string(audit.ResourceTarget)),
-			auditevent.WorkspaceIDEQ(workspaceID),
-			auditevent.ActorIDEQ(actorID),
-			auditevent.ActorTypeEQ(model.ActorTypeUser),
-			auditevent.ActionEQ(string(action)),
-			auditevent.RequestIDEQ(requestID),
-			auditevent.OutcomeEQ(model.OutcomeSuccess),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ? AND workspace_id = ? AND actor_id = ? AND actor_type = ? AND action = ? AND request_id = ? AND outcome = ?", targetID, string(audit.ResourceTarget), workspaceID, actorID, model.ActorTypeUser, string(action), requestID, model.OutcomeSuccess))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,12 +241,7 @@ func TestDeploymentTargetService(t *testing.T) {
 			t.Fatal("authorized foreign-workspace read returned wrong target")
 		}
 
-		_, err = client.WorkspaceMembership.Delete().
-			Where(
-				workspacemembership.WorkspaceIDEQ(f.workspaceID),
-				workspacemembership.UserIDEQ(f.viewerID),
-			).
-			Exec(ctx)
+		_, err = dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ? AND user_id = ?", f.workspaceID, f.viewerID))
 		requireTargetError(t, err, nil)
 
 		_, err = service.Get(ctx, asUser(f.viewerID), f.workspaceID, zID)
@@ -546,7 +523,7 @@ func TestDeploymentTargetService(t *testing.T) {
 	})
 }
 
-// installTargetAuditFailure is scoped to the test's own Ent client. It
+// installTargetAuditFailure is scoped to the test's own store. It
 // rejects selected audit creates, while fixture cleanup deletes still work.
 func installTargetAuditFailure(
 	faults *faultdb.Faults,
@@ -581,9 +558,7 @@ func TestDeploymentTargetAuditRollback(t *testing.T) {
 	})
 	requireTargetError(t, err, expectedErr)
 
-	count, err := client.DeploymentTarget.Query().
-		Where(deploymenttarget.WorkspaceIDEQ(f.workspaceID)).
-		Count(ctx)
+	count, err := dbq.Count[model.DeploymentTarget](client.WithContext(ctx).Where("workspace_id = ?", f.workspaceID))
 	requireTargetError(t, err, nil)
 
 	if count != 0 {

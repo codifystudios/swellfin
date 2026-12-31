@@ -6,16 +6,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type projectFixture struct {
@@ -37,7 +33,7 @@ func newProjectFixture(
 ) projectFixture {
 	t.Helper()
 
-	client := store.Client
+	client := store.Session().ORM
 
 	fixture := projectFixture{
 		service: NewService(
@@ -58,7 +54,7 @@ func newProjectFixture(
 	})
 
 	err := store.InTx(ctx, nil, func(tx database.Tx) error {
-		txClient := tx.Ent
+		txClient := tx.ORM
 
 		users := []struct {
 			id   uuid.UUID
@@ -72,15 +68,14 @@ func newProjectFixture(
 		}
 
 		for _, account := range users {
-			_, err := txClient.User.Create().
-				SetID(account.id).
-				SetEmail(
-					account.name + "-" +
-						account.id.String() + "@example.com",
-				).
-				SetDisplayName(account.name).
-				SetPasswordHash(hash).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.User{
+				ID: account.id,
+				Email: account.name + "-" +
+					account.id.String() + "@example.com",
+				DisplayName:  account.name,
+				PasswordHash: hash,
+				IsActive:     true,
+			})
 			if err != nil {
 				return err
 			}
@@ -92,11 +87,11 @@ func newProjectFixture(
 		}
 
 		for _, id := range workspaceIDs {
-			_, err := txClient.Workspace.Create().
-				SetID(id).
-				SetName("Integration Test").
-				SetSlug("test-" + id.String()).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.Workspace{
+				ID:   id,
+				Name: "Integration Test",
+				Slug: "test-" + id.String(),
+			})
 			if err != nil {
 				return err
 			}
@@ -135,12 +130,12 @@ func newProjectFixture(
 		}
 
 		for _, membership := range memberships {
-			_, err := txClient.WorkspaceMembership.
-				Create().
-				SetUserID(membership.userID).
-				SetWorkspaceID(membership.workspaceID).
-				SetRole(membership.role).
-				Save(ctx)
+			_, err := dbq.Create(ctx, txClient, &model.WorkspaceMembership{
+				UserID:      membership.userID,
+				WorkspaceID: membership.workspaceID,
+				Role:        membership.role,
+				ID:          uuid.New(),
+			})
 			if err != nil {
 				return err
 			}
@@ -158,7 +153,7 @@ func newProjectFixture(
 
 func cleanupProjectFixture(
 	t *testing.T,
-	client *ent.Client,
+	client *gorm.DB,
 	fixture projectFixture,
 ) {
 	t.Helper()
@@ -188,35 +183,33 @@ func cleanupProjectFixture(
 	}{
 		{
 			name: "audit events",
-			run: client.AuditEvent.Delete().
-				Where(auditevent.WorkspaceIDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "projects",
-			run: client.Project.Delete().
-				Where(project.WorkspaceIDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Project](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "memberships",
-			run: client.WorkspaceMembership.Delete().
-				Where(
-					workspacemembership.WorkspaceIDIn(workspaceIDs...),
-				).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "workspaces",
-			run: client.Workspace.Delete().
-				Where(workspace.IDIn(workspaceIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.Workspace](client.WithContext(ctx).Where("id IN ?", workspaceIDs))
+			},
 		},
 		{
 			name: "users",
-			run: client.User.Delete().
-				Where(user.IDIn(userIDs...)).
-				Exec,
+			run: func(ctx context.Context) (int, error) {
+				return dbq.Delete[model.User](client.WithContext(ctx).Where("id IN ?", userIDs))
+			},
 		},
 	}
 

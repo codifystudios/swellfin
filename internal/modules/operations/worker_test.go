@@ -15,6 +15,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 type workerTestRetryPolicy struct{}
@@ -156,10 +158,7 @@ func waitForWorkerResult(
 	defer ticker.Stop()
 
 	for {
-		record, err := f.store.Client.Operation.Get(
-			ctx,
-			operationID,
-		)
+		record, err := dbq.Get[model.Operation](ctx, f.store.Session().ORM, operationID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,10 +227,7 @@ func TestOperationWorkerIntegration(t *testing.T) {
 		1,
 	)
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,10 +275,7 @@ func TestOperationWorkerIntegration(t *testing.T) {
 		t.Fatal("completed operation was executed again")
 	}
 
-	current, err = f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err = dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,10 +323,7 @@ func TestOperationWorkerRetryIntegration(t *testing.T) {
 		1,
 	)
 
-	current, err := f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err := dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,10 +359,7 @@ func TestOperationWorkerRetryIntegration(t *testing.T) {
 		2,
 	)
 
-	current, err = f.store.Client.Operation.Get(
-		f.ctx,
-		record.ID,
-	)
+	current, err = dbq.Get[model.Operation](f.ctx, f.store.Session().ORM, record.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,23 +7,24 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/apitest"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 // failingPublisher sees what is committed when it is called and then fails.
 type failingPublisher struct {
 	t         *testing.T
-	client    *ent.Client
+	client    *gorm.DB
 	committed int
 }
 
 func (p *failingPublisher) PublishSecretChanged(workspaceID uuid.UUID) error {
-	count, err := p.client.Secret.Query().Where(secret.WorkspaceIDEQ(workspaceID)).Count(p.t.Context())
+	count, err := dbq.Count[model.Secret](p.client.WithContext(p.t.Context()).Where("workspace_id = ?", workspaceID))
 	if err != nil {
 		p.t.Error(err)
 	}
@@ -36,7 +37,7 @@ func TestSecretIsAnnouncedAfterCommitAndSurvivesFailure(t *testing.T) {
 	publisher := &failingPublisher{t: t}
 	service := newEncryption(t)
 	env := apitest.New(t, func(api huma.API, store *database.Store, _ *apitest.Events) {
-		publisher.client = store.Client
+		publisher.client = store.Session().ORM
 		secrets.RegisterRoutes(api, secrets.NewService(store, service), publisher)
 	})
 

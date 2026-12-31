@@ -16,13 +16,10 @@ import (
 
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/servicetoken"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 const serverTestPassword = "integration-test-password"
@@ -106,30 +103,32 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 	email := userID.String() + "@example.com"
 
 	err = store.InTx(t.Context(), nil, func(tx database.Tx) error {
-		client := tx.Ent
+		client := tx.ORM
 
-		if _, err := client.User.Create().
-			SetID(userID).
-			SetEmail(email).
-			SetDisplayName("Server Test").
-			SetPasswordHash(hash).
-			Save(t.Context()); err != nil {
+		if _, err := dbq.Create(t.Context(), client, &model.User{
+			ID:           userID,
+			Email:        email,
+			DisplayName:  "Server Test",
+			PasswordHash: hash,
+			IsActive:     true,
+		}); err != nil {
 			return err
 		}
 
-		if _, err := client.Workspace.Create().
-			SetID(workspaceID).
-			SetName("Server Test").
-			SetSlug("test-" + workspaceID.String()).
-			Save(t.Context()); err != nil {
+		if _, err := dbq.Create(t.Context(), client, &model.Workspace{
+			ID:   workspaceID,
+			Name: "Server Test",
+			Slug: "test-" + workspaceID.String(),
+		}); err != nil {
 			return err
 		}
 
-		_, err := client.WorkspaceMembership.Create().
-			SetUserID(userID).
-			SetWorkspaceID(workspaceID).
-			SetRole(model.RoleOwner).
-			Save(t.Context())
+		_, err := dbq.Create(t.Context(), client, &model.WorkspaceMembership{
+			UserID:      userID,
+			WorkspaceID: workspaceID,
+			Role:        model.RoleOwner,
+			ID:          uuid.New(),
+		})
 
 		return err
 	})
@@ -139,18 +138,14 @@ func createServerTestUser(t *testing.T, databaseURL string) (string, uuid.UUID) 
 
 	t.Cleanup(func() {
 		ctx := context.Background()
-		client := store.Client
+		client := store.Session().ORM
 
-		_, projectErr := client.Project.Delete().
-			Where(project.WorkspaceIDEQ(workspaceID)).Exec(ctx)
-		_, auditErr := client.AuditEvent.Delete().
-			Where(auditevent.WorkspaceIDEQ(workspaceID)).Exec(ctx)
-		_, tokenErr := client.ServiceToken.Delete().
-			Where(servicetoken.WorkspaceIDEQ(workspaceID)).Exec(ctx)
-		_, memberErr := client.WorkspaceMembership.Delete().
-			Where(workspacemembership.WorkspaceIDEQ(workspaceID)).Exec(ctx)
-		workspaceErr := client.Workspace.DeleteOneID(workspaceID).Exec(ctx)
-		userErr := client.User.DeleteOneID(userID).Exec(ctx)
+		_, projectErr := dbq.Delete[model.Project](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+		_, auditErr := dbq.Delete[model.AuditEvent](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+		_, tokenErr := dbq.Delete[model.ServiceToken](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+		_, memberErr := dbq.Delete[model.WorkspaceMembership](client.WithContext(ctx).Where("workspace_id = ?", workspaceID))
+		workspaceErr := dbq.DeleteByID[model.Workspace](ctx, client, workspaceID)
+		userErr := dbq.DeleteByID[model.User](ctx, client, userID)
 
 		for _, err := range []error{projectErr, auditErr, tokenErr, memberErr, workspaceErr, userErr} {
 			if err != nil {

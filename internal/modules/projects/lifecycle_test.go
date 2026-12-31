@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
+	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
@@ -114,7 +114,7 @@ func TestProjectLifecycle(t *testing.T) {
 				requireLifecycleAuditEvent(
 					t,
 					ctx,
-					store.Client,
+					store.Session().ORM,
 					projectID,
 					fixture.workspaceID,
 					test.userID,
@@ -177,7 +177,7 @@ func TestProjectLifecycle(t *testing.T) {
 				requireLifecycleAuditEvent(
 					t,
 					ctx,
-					store.Client,
+					store.Session().ORM,
 					projectID,
 					fixture.workspaceID,
 					test.userID,
@@ -208,7 +208,7 @@ func TestProjectLifecycle(t *testing.T) {
 				requireLifecycleAuditCount(
 					t,
 					ctx,
-					store.Client,
+					store.Session().ORM,
 					projectID,
 					2,
 				)
@@ -560,7 +560,7 @@ func TestProjectLifecycle(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			localID,
 			0,
 		)
@@ -568,7 +568,7 @@ func TestProjectLifecycle(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			foreignID,
 			0,
 		)
@@ -620,7 +620,7 @@ func TestProjectLifecycle(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			localID,
 			1,
 		)
@@ -745,13 +745,7 @@ func TestProjectLifecycle(t *testing.T) {
 			current,
 		)
 
-		count, err := store.Client.AuditEvent.
-			Query().
-			Where(
-				auditevent.ResourceIDEQ(projectID),
-				auditevent.ActionEQ(string(audit.ActionProjectUpdated)),
-			).
-			Count(ctx)
+		count, err := dbq.Count[model.AuditEvent](store.Session().ORM.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(audit.ActionProjectUpdated)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -890,7 +884,7 @@ func TestProjectLifecycle(t *testing.T) {
 				requireLifecycleAuditCount(
 					t,
 					ctx,
-					store.Client,
+					store.Session().ORM,
 					projectID,
 					expectedCount,
 				)
@@ -990,7 +984,7 @@ func TestProjectLifecycle(t *testing.T) {
 		requireLifecycleAuditCount(
 			t,
 			ctx,
-			store.Client,
+			store.Session().ORM,
 			projectID,
 			1,
 		)
@@ -1109,7 +1103,7 @@ func requireLifecycleState(
 func requireLifecycleAuditEvent(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	projectID uuid.UUID,
 	workspaceID uuid.UUID,
 	actorID uuid.UUID,
@@ -1118,13 +1112,7 @@ func requireLifecycleAuditEvent(
 ) {
 	t.Helper()
 
-	event, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(projectID),
-			auditevent.ActionEQ(string(action)),
-		).
-		Only(ctx)
+	event, err := dbq.Only[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(action)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1149,22 +1137,13 @@ func requireLifecycleAuditEvent(
 func requireLifecycleAuditCount(
 	t *testing.T,
 	ctx context.Context,
-	client *ent.Client,
+	client *gorm.DB,
 	projectID uuid.UUID,
 	expected int,
 ) {
 	t.Helper()
 
-	count, err := client.AuditEvent.
-		Query().
-		Where(
-			auditevent.ResourceIDEQ(projectID),
-			auditevent.ActionIn(
-				string(audit.ActionProjectArchived),
-				string(audit.ActionProjectRestored),
-			),
-		).
-		Count(ctx)
+	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action IN ?", projectID, []any{string(audit.ActionProjectArchived), string(audit.ActionProjectRestored)}))
 	if err != nil {
 		t.Fatal(err)
 	}

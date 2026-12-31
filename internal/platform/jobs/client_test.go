@@ -12,9 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
-	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/model"
+	"github.com/codify-studios/swellfin/tests/dbq"
 )
 
 func TestRiverProducer(t *testing.T) {
@@ -121,11 +123,9 @@ func TestRiverProducer(t *testing.T) {
 					t.Errorf("cleanup jobs: %v", err)
 				}
 
-				err = store.Client.Workspace.
-					DeleteOneID(workspaceID).
-					Exec(cleanupCtx)
+				err = dbq.DeleteByID[model.Workspace](cleanupCtx, store.Session().ORM, workspaceID)
 
-				if err != nil && !ent.IsNotFound(err) {
+				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 					t.Errorf("cleanup workspace: %v", err)
 				}
 			})
@@ -134,13 +134,13 @@ func TestRiverProducer(t *testing.T) {
 				ctx,
 				nil,
 				func(shared database.Tx) error {
-					client, tx := shared.Ent, shared.SQL
+					client, tx := shared.ORM, shared.SQL
 
-					_, err := client.Workspace.Create().
-						SetID(workspaceID).
-						SetName("River Transaction Test").
-						SetSlug("river-test-" + workspaceID.String()).
-						Save(ctx)
+					_, err := dbq.Create(ctx, client, &model.Workspace{
+						ID:   workspaceID,
+						Name: "River Transaction Test",
+						Slug: "river-test-" + workspaceID.String(),
+					})
 					if err != nil {
 						return err
 					}
@@ -226,11 +226,8 @@ func TestRiverProducer(t *testing.T) {
 						)
 					}
 
-					_, err = store.Client.Workspace.Get(
-						ctx,
-						workspaceID,
-					)
-					if !ent.IsNotFound(err) {
+					_, err = dbq.Get[model.Workspace](ctx, store.Session().ORM, workspaceID)
+					if !errors.Is(err, gorm.ErrRecordNotFound) {
 						return fmt.Errorf(
 							"unexpected uncommitted workspace visibility: %v",
 							err,
@@ -249,10 +246,7 @@ func TestRiverProducer(t *testing.T) {
 				)
 			}
 
-			_, workspaceErr := store.Client.Workspace.Get(
-				ctx,
-				workspaceID,
-			)
+			_, workspaceErr := dbq.Get[model.Workspace](ctx, store.Session().ORM, workspaceID)
 
 			_, jobErr := producer.client.JobGet(
 				ctx,
@@ -260,7 +254,7 @@ func TestRiverProducer(t *testing.T) {
 			)
 
 			if test.resultErr != nil {
-				if !ent.IsNotFound(workspaceErr) {
+				if !errors.Is(workspaceErr, gorm.ErrRecordNotFound) {
 					t.Fatalf(
 						"expected rolled back workspace, got %v",
 						workspaceErr,

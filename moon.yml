@@ -66,22 +66,6 @@ tasks:
     options:
       cache: false
 
-  generate:
-    command: 'go generate ./internal/platform/database/ent'
-    inputs:
-      - '@group(backend)'
-    options:
-      cache: false
-
-  migrate-diff:
-    command: 'bash scripts/migrate-diff.sh'
-    inputs:
-      - '@group(backend)'
-      - '@group(migrations)'
-      - 'scripts/migrate-diff.sh'
-    options:
-      cache: false
-
   migrate-apply:
     script: |
       set -a
