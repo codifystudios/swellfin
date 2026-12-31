@@ -1,7 +1,5 @@
 lines 784 apps/web/src/components/environments/project-environments.tsx
 lines 660 apps/web/src/components/ui/sidebar.tsx
-lines 687 internal/app/cli/secret_maintenance_test.go
-lines 513 internal/integrations/openbao/openbao_test.go
 lines 533 internal/modules/agents/agenthttp/codec_test.go
 lines 728 internal/modules/agents/agenthttp/handler_test.go
 lines 696 internal/modules/agents/agenthttp/integration_test.go
@@ -22,3 +20,4 @@ lines 704 internal/modules/secrets/mutation_test.go
 lines 573 internal/modules/secrets/rewrap_test.go
 lines 639 internal/modules/secrets/service_test.go
 lines 597 internal/platform/security/encryption/envelope_test.go
+lines 511 tests/integrations/openbao/openbao_test.go

@@ -1,10 +1,12 @@
-package database
+package database_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/database"
 )
 
 type testSQLStateError struct {
@@ -75,7 +77,7 @@ func TestIsConstraintError(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result := IsConstraintError(test.err)
+			result := database.IsConstraintError(test.err)
 
 			if result != test.expected {
 				t.Fatalf(

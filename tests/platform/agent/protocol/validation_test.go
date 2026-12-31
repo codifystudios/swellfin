@@ -1,4 +1,4 @@
-package protocol
+package protocol_test
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 type validatable interface {
@@ -41,53 +43,53 @@ func runValidationTests(
 }
 
 func TestValidateEnrollment(t *testing.T) {
-	versions := []Version{Version1}
+	versions := []protocol.Version{protocol.Version1}
 	csr := []byte{1, 2, 3}
 
 	runValidationTests(t, []validationCase{
 		{
 			name: "valid enrollment",
-			message: EnrollmentRequest{
+			message: protocol.EnrollmentRequest{
 				SupportedVersions: versions,
 				CSR:               csr,
 			},
 		},
 		{
 			name: "missing CSR",
-			message: EnrollmentRequest{
+			message: protocol.EnrollmentRequest{
 				SupportedVersions: versions,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "maximum CSR size",
-			message: EnrollmentRequest{
+			message: protocol.EnrollmentRequest{
 				SupportedVersions: versions,
-				CSR:               make([]byte, MaxCSRBytes),
+				CSR:               make([]byte, protocol.MaxCSRBytes),
 			},
 		},
 		{
 			name: "oversized CSR",
-			message: EnrollmentRequest{
+			message: protocol.EnrollmentRequest{
 				SupportedVersions: versions,
-				CSR:               make([]byte, MaxCSRBytes+1),
+				CSR:               make([]byte, protocol.MaxCSRBytes+1),
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "unsupported protocol",
-			message: EnrollmentRequest{
-				SupportedVersions: []Version{65535},
+			message: protocol.EnrollmentRequest{
+				SupportedVersions: []protocol.Version{65535},
 				CSR:               csr,
 			},
-			wantErr: ErrUnsupportedVersion,
+			wantErr: protocol.ErrUnsupportedVersion,
 		},
 		{
 			name: "missing protocol versions",
-			message: EnrollmentRequest{
+			message: protocol.EnrollmentRequest{
 				CSR: csr,
 			},
-			wantErr: ErrInvalidVersionOffer,
+			wantErr: protocol.ErrInvalidVersionOffer,
 		},
 	})
 }
@@ -100,7 +102,7 @@ func TestValidateIdentity(t *testing.T) {
 	runValidationTests(t, []validationCase{
 		{
 			name: "valid identity",
-			message: Identity{
+			message: protocol.Identity{
 				AgentID:     agentID,
 				WorkspaceID: workspaceID,
 				TargetID:    targetID,
@@ -108,27 +110,27 @@ func TestValidateIdentity(t *testing.T) {
 		},
 		{
 			name: "missing agent",
-			message: Identity{
+			message: protocol.Identity{
 				WorkspaceID: workspaceID,
 				TargetID:    targetID,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "missing workspace",
-			message: Identity{
+			message: protocol.Identity{
 				AgentID:  agentID,
 				TargetID: targetID,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "missing target",
-			message: Identity{
+			message: protocol.Identity{
 				AgentID:     agentID,
 				WorkspaceID: workspaceID,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 	})
 }
@@ -141,7 +143,7 @@ func TestValidateCredential(t *testing.T) {
 	runValidationTests(t, []validationCase{
 		{
 			name: "valid credential",
-			message: Credential{
+			message: protocol.Credential{
 				ID:               id,
 				CertificateChain: chain,
 				ExpiresAt:        expiresAt,
@@ -149,75 +151,75 @@ func TestValidateCredential(t *testing.T) {
 		},
 		{
 			name: "missing credential ID",
-			message: Credential{
+			message: protocol.Credential{
 				CertificateChain: chain,
 				ExpiresAt:        expiresAt,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "missing expiration",
-			message: Credential{
+			message: protocol.Credential{
 				ID:               id,
 				CertificateChain: chain,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "missing certificate chain",
-			message: Credential{
+			message: protocol.Credential{
 				ID:        id,
 				ExpiresAt: expiresAt,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "empty certificate",
-			message: Credential{
+			message: protocol.Credential{
 				ID:               id,
 				CertificateChain: [][]byte{nil},
 				ExpiresAt:        expiresAt,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "oversized certificate",
-			message: Credential{
+			message: protocol.Credential{
 				ID: id,
 				CertificateChain: [][]byte{
-					make([]byte, MaxCertificateBytes+1),
+					make([]byte, protocol.MaxCertificateBytes+1),
 				},
 				ExpiresAt: expiresAt,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "too many certificates",
-			message: Credential{
+			message: protocol.Credential{
 				ID: id,
 				CertificateChain: make(
 					[][]byte,
-					MaxCertificateChainLength+1,
+					protocol.MaxCertificateChainLength+1,
 				),
 				ExpiresAt: expiresAt,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 	})
 }
 
 func TestValidateHello(t *testing.T) {
-	versions := []Version{Version1}
+	versions := []protocol.Version{protocol.Version1}
 
 	for _, version := range []string{
 		"dev",
 		"1.0.0",
 		"v1.0.0-rc.1",
 		"v1.0.0+build",
-		strings.Repeat("a", MaxAgentVersionLength),
+		strings.Repeat("a", protocol.MaxAgentVersionLength),
 	} {
 		t.Run("valid_"+version, func(t *testing.T) {
-			request := HelloRequest{
+			request := protocol.HelloRequest{
 				SupportedVersions: versions,
 				AgentVersion:      version,
 			}
@@ -234,17 +236,17 @@ func TestValidateHello(t *testing.T) {
 		"version\n",
 		"\x00version",
 		"äöü",
-		strings.Repeat("a", MaxAgentVersionLength+1),
+		strings.Repeat("a", protocol.MaxAgentVersionLength+1),
 	} {
 		t.Run("invalid_"+version, func(t *testing.T) {
-			request := HelloRequest{
+			request := protocol.HelloRequest{
 				SupportedVersions: versions,
 				AgentVersion:      version,
 			}
 
 			if !errors.Is(
 				request.Validate(),
-				ErrInvalidMessage,
+				protocol.ErrInvalidMessage,
 			) {
 				t.Fatal("expected invalid agent version")
 			}
@@ -253,8 +255,8 @@ func TestValidateHello(t *testing.T) {
 }
 
 func TestValidateSession(t *testing.T) {
-	session := SessionRef{
-		Version:   Version1,
+	session := protocol.SessionRef{
+		Version:   protocol.Version1,
 		SessionID: uuid.New(),
 	}
 
@@ -265,28 +267,28 @@ func TestValidateSession(t *testing.T) {
 		},
 		{
 			name: "unsupported version",
-			message: SessionRef{
+			message: protocol.SessionRef{
 				Version:   65535,
 				SessionID: uuid.New(),
 			},
-			wantErr: ErrUnsupportedVersion,
+			wantErr: protocol.ErrUnsupportedVersion,
 		},
 		{
 			name: "missing session ID",
-			message: SessionRef{
-				Version: Version1,
+			message: protocol.SessionRef{
+				Version: protocol.Version1,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "valid heartbeat",
-			message: HeartbeatRequest{
+			message: protocol.HeartbeatRequest{
 				Session: session,
 			},
 		},
 		{
 			name: "valid poll",
-			message: PollRequest{
+			message: protocol.PollRequest{
 				Session: session,
 			},
 		},
@@ -294,11 +296,11 @@ func TestValidateSession(t *testing.T) {
 }
 
 func TestValidateCommand(t *testing.T) {
-	command := Command{
+	command := protocol.Command{
 		ID:             uuid.New(),
 		DeliveryID:     uuid.New(),
-		Kind:           CommandNoop,
-		LeaseExpiresAt: time.Now().Add(CommandLease),
+		Kind:           protocol.CommandNoop,
+		LeaseExpiresAt: time.Now().Add(protocol.CommandLease),
 	}
 
 	unsupported := command
@@ -321,100 +323,100 @@ func TestValidateCommand(t *testing.T) {
 		{
 			name:    "reject arbitrary shell command",
 			message: unsupported,
-			wantErr: ErrUnsupportedCommand,
+			wantErr: protocol.ErrUnsupportedCommand,
 		},
 		{
 			name:    "missing command ID",
 			message: missingID,
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "missing delivery ID",
 			message: missingDelivery,
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "missing expiration",
 			message: missingExpiration,
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "empty poll response",
-			message: PollResponse{},
+			message: protocol.PollResponse{},
 		},
 		{
 			name: "poll response with valid command",
-			message: PollResponse{
+			message: protocol.PollResponse{
 				Command: &command,
 			},
 		},
 		{
 			name: "poll response with unsupported command",
-			message: PollResponse{
+			message: protocol.PollResponse{
 				Command: &unsupported,
 			},
-			wantErr: ErrUnsupportedCommand,
+			wantErr: protocol.ErrUnsupportedCommand,
 		},
 	})
 }
 
 func TestValidateCommandResult(t *testing.T) {
-	base := CommandResultRequest{
-		Session: SessionRef{
-			Version:   Version1,
+	base := protocol.CommandResultRequest{
+		Session: protocol.SessionRef{
+			Version:   protocol.Version1,
 			SessionID: uuid.New(),
 		},
 		CommandID:  uuid.New(),
 		DeliveryID: uuid.New(),
-		Outcome:    CommandSucceeded,
+		Outcome:    protocol.CommandSucceeded,
 	}
 
 	tests := []struct {
 		name    string
-		outcome CommandOutcome
-		code    CommandErrorCode
+		outcome protocol.CommandOutcome
+		code    protocol.CommandErrorCode
 		wantErr error
 	}{
 		{
 			name:    "successful command",
-			outcome: CommandSucceeded,
+			outcome: protocol.CommandSucceeded,
 		},
 		{
 			name:    "failed command",
-			outcome: CommandFailed,
-			code:    CommandErrorExecutionFailed,
+			outcome: protocol.CommandFailed,
+			code:    protocol.CommandErrorExecutionFailed,
 		},
 		{
 			name:    "unsupported command",
-			outcome: CommandFailed,
-			code:    CommandErrorUnsupported,
+			outcome: protocol.CommandFailed,
+			code:    protocol.CommandErrorUnsupported,
 		},
 		{
 			name:    "expired command",
-			outcome: CommandFailed,
-			code:    CommandErrorExpired,
+			outcome: protocol.CommandFailed,
+			code:    protocol.CommandErrorExpired,
 		},
 		{
 			name:    "success with error",
-			outcome: CommandSucceeded,
-			code:    CommandErrorExecutionFailed,
-			wantErr: ErrInvalidMessage,
+			outcome: protocol.CommandSucceeded,
+			code:    protocol.CommandErrorExecutionFailed,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "failure without error",
-			outcome: CommandFailed,
-			wantErr: ErrInvalidMessage,
+			outcome: protocol.CommandFailed,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "unknown error code",
-			outcome: CommandFailed,
+			outcome: protocol.CommandFailed,
 			code:    "arbitrary error message",
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name:    "unknown outcome",
 			outcome: "unknown",
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 	}
 
@@ -442,47 +444,47 @@ func TestValidateCommandResult(t *testing.T) {
 
 	if !errors.Is(
 		missingDelivery.Validate(),
-		ErrInvalidMessage,
+		protocol.ErrInvalidMessage,
 	) {
 		t.Fatal("expected missing delivery to be rejected")
 	}
 }
 
 func TestValidateCredentialRotation(t *testing.T) {
-	session := SessionRef{
-		Version:   Version1,
+	session := protocol.SessionRef{
+		Version:   protocol.Version1,
 		SessionID: uuid.New(),
 	}
 
 	runValidationTests(t, []validationCase{
 		{
 			name: "valid rotation",
-			message: RotateCredentialRequest{
+			message: protocol.RotateCredentialRequest{
 				Session: session,
 				CSR:     []byte{1, 2, 3},
 			},
 		},
 		{
 			name: "missing CSR",
-			message: RotateCredentialRequest{
+			message: protocol.RotateCredentialRequest{
 				Session: session,
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "oversized CSR",
-			message: RotateCredentialRequest{
+			message: protocol.RotateCredentialRequest{
 				Session: session,
-				CSR:     make([]byte, MaxCSRBytes+1),
+				CSR:     make([]byte, protocol.MaxCSRBytes+1),
 			},
-			wantErr: ErrInvalidMessage,
+			wantErr: protocol.ErrInvalidMessage,
 		},
 		{
 			name: "missing session",
-			message: RotateCredentialRequest{
+			message: protocol.RotateCredentialRequest{
 				CSR: []byte{1, 2, 3},
 			},
-			wantErr: ErrUnsupportedVersion,
+			wantErr: protocol.ErrUnsupportedVersion,
 		},
 	})
 }

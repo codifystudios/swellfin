@@ -1,4 +1,4 @@
-package openbao
+package openbao_test
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/integrations/openbao"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
@@ -262,7 +263,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := Config{
+	cfg := openbao.Config{
 		Address:    server.URL,
 		InstanceID: "test",
 		Mount:      "transit",
@@ -275,7 +276,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 
 	t.Log("initializing TLS-protected Transit provider")
 
-	provider, err := New(
+	provider, err := openbao.New(
 		ctx,
 		cfg,
 	)
@@ -489,10 +490,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		1,
 	)
 
-	_, err = New(
-		ctx,
-		invalid,
-	)
+	_, err = openbao.New(ctx, invalid)
 
 	if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 		t.Fatal("insecure transport accepted")
@@ -502,7 +500,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 
 	wrongType.Store(true)
 
-	_, err = New(
+	_, err = openbao.New(
 		ctx,
 		cfg,
 	)

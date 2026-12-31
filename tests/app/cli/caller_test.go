@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"github.com/google/uuid"

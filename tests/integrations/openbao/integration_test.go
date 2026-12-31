@@ -1,10 +1,12 @@
-package openbao
+package openbao_test
 
 import (
 	"bytes"
 	"context"
 	"os"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/integrations/openbao"
 )
 
 // TestOpenBaoIntegration runs only against an explicitly
@@ -20,7 +22,7 @@ func TestOpenBaoIntegration(t *testing.T) {
 		)
 	}
 
-	cfg := Config{
+	cfg := openbao.Config{
 		Address:    address,
 		InstanceID: "integration",
 
@@ -47,7 +49,7 @@ func TestOpenBaoIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	provider, err := New(
+	provider, err := openbao.New(
 		ctx,
 		cfg,
 	)

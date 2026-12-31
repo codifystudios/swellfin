@@ -1,4 +1,4 @@
-package keyproviders
+package keyproviders_test
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/app/keyproviders"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -44,7 +45,7 @@ func TestOpenActiveAndHistoricalReader(t *testing.T) {
 
 	t.Log("encrypting historical secret with previous provider")
 
-	oldService, closeOld, err := Open(
+	oldService, closeOld, err := keyproviders.Open(
 		ctx,
 		config.SecretsConfig{
 			Provider:    encryption.ProviderLocal,
@@ -86,7 +87,7 @@ func TestOpenActiveAndHistoricalReader(t *testing.T) {
 		},
 	}
 
-	service, cleanup, err := Open(ctx, cfg)
+	service, cleanup, err := keyproviders.Open(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestOpenActiveAndHistoricalReader(t *testing.T) {
 
 	cfg.Reader = nil
 
-	activeOnly, closeActiveOnly, err := Open(
+	activeOnly, closeActiveOnly, err := keyproviders.Open(
 		ctx,
 		cfg,
 	)
@@ -196,7 +197,7 @@ func TestOpenRejectsDuplicateProviderIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, cleanup, err := Open(
+	service, cleanup, err := keyproviders.Open(
 		context.Background(),
 		config.SecretsConfig{
 			Provider:    encryption.ProviderLocal,
@@ -240,7 +241,7 @@ func TestOpenRejectsUnavailableReader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, cleanup, err := Open(
+	service, cleanup, err := keyproviders.Open(
 		context.Background(),
 		config.SecretsConfig{
 			Provider:    encryption.ProviderLocal,
@@ -268,7 +269,7 @@ func TestOpenCanceledContext(t *testing.T) {
 
 	cancel()
 
-	service, cleanup, err := Open(
+	service, cleanup, err := keyproviders.Open(
 		ctx,
 		config.SecretsConfig{},
 	)

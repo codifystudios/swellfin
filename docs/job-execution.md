@@ -298,7 +298,7 @@ set +a
 : "${SWELLFIN_TEST_DATABASE_URL:?Test database URL missing}"
 
 go test -count=1 -v \
-  ./internal/platform/database \
+  ./tests/platform/database \
   ./internal/platform/jobs \
   ./internal/modules/operations \
   ./internal/app
@@ -308,7 +308,7 @@ Run concurrency-sensitive tests with the race detector:
 
 ```sh
 go test -race -count=1 -v \
-  ./internal/platform/database \
+  ./tests/platform/database \
   ./internal/platform/jobs \
   ./internal/modules/operations \
   ./internal/app

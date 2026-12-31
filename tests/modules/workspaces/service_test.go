@@ -1,4 +1,4 @@
-package workspaces
+package workspaces_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -38,7 +39,7 @@ func TestWorkspaceService(t *testing.T) {
 
 	session := rollback.Session(ctx, t, store)
 	client := session.ORM
-	service := NewService(session)
+	service := workspaces.NewService(session)
 
 	suffix := uuid.NewString()
 
@@ -129,7 +130,7 @@ func TestWorkspaceService(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		expected := []Summary{
+		expected := []workspaces.Summary{
 			{
 				ID:   alpha.ID.String(),
 				Name: alpha.Name,
@@ -155,7 +156,7 @@ func TestWorkspaceService(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		expected := []Summary{
+		expected := []workspaces.Summary{
 			{
 				ID:   private.ID.String(),
 				Name: private.Name,
@@ -237,7 +238,7 @@ func TestWorkspaceService(t *testing.T) {
 					return
 				}
 
-				if !errors.Is(err, ErrAccessDenied) {
+				if !errors.Is(err, workspaces.ErrAccessDenied) {
 					t.Fatalf("expected access denied, got %v", err)
 				}
 			})
@@ -251,7 +252,7 @@ func TestWorkspaceService(t *testing.T) {
 			alpha.ID,
 		)
 
-		if !errors.Is(err, ErrAccessDenied) {
+		if !errors.Is(err, workspaces.ErrAccessDenied) {
 			t.Fatalf("expected access denied, got %v", err)
 		}
 	})
