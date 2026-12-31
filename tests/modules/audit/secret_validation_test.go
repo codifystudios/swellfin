@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"errors"
@@ -6,39 +6,40 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateSecretAuditEvents(t *testing.T) {
 	tests := []struct {
-		action   Action
-		resource ResourceType
+		action   audit.Action
+		resource audit.ResourceType
 	}{
 		{
-			ActionSecretCreated,
-			ResourceSecret,
+			audit.ActionSecretCreated,
+			audit.ResourceSecret,
 		},
 		{
-			ActionSecretValueUpdated,
-			ResourceSecret,
+			audit.ActionSecretValueUpdated,
+			audit.ResourceSecret,
 		},
 		{
-			ActionSecretDisabled,
-			ResourceSecret,
+			audit.ActionSecretDisabled,
+			audit.ResourceSecret,
 		},
 		{
-			ActionSecretEnabled,
-			ResourceSecret,
+			audit.ActionSecretEnabled,
+			audit.ResourceSecret,
 		},
 		{
-			ActionSecretKeyRewrapped,
-			ResourceSecretVersion,
+			audit.ActionSecretKeyRewrapped,
+			audit.ResourceSecretVersion,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(string(tt.action), func(t *testing.T) {
-			valid := Event{
+			valid := audit.Event{
 				WorkspaceID:  uuid.New(),
 				ActorType:    model.ActorTypeUser,
 				ActorID:      uuid.New(),
@@ -49,7 +50,7 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 				RequestID:    uuid.New(),
 			}
 
-			if err := validateEvent(valid); err != nil {
+			if err := valid.Validate(); err != nil {
 				t.Fatalf(
 					"valid audit event rejected: %v",
 					err,
@@ -58,47 +59,47 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 
 			invalid := []struct {
 				name   string
-				mutate func(*Event)
+				mutate func(*audit.Event)
 			}{
 				{
 					"missing workspace",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.WorkspaceID = uuid.Nil
 					},
 				},
 				{
 					"missing actor",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.ActorID = uuid.Nil
 					},
 				},
 				{
 					"missing resource",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.ResourceID = uuid.Nil
 					},
 				},
 				{
 					"missing request ID",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.RequestID = uuid.Nil
 					},
 				},
 				{
 					"wrong resource type",
-					func(e *Event) {
-						e.ResourceType = ResourceProject
+					func(e *audit.Event) {
+						e.ResourceType = audit.ResourceProject
 					},
 				},
 				{
 					"system actor",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.ActorType = model.ActorTypeSystem
 					},
 				},
 				{
 					"invalid outcome",
-					func(e *Event) {
+					func(e *audit.Event) {
 						e.Outcome = ""
 					},
 				},
@@ -110,9 +111,9 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 
 					test.mutate(&event)
 
-					err := validateEvent(event)
+					err := event.Validate()
 
-					if !errors.Is(err, ErrInvalidEvent) {
+					if !errors.Is(err, audit.ErrInvalidEvent) {
 						t.Fatalf(
 							"expected ErrInvalidEvent, got %v",
 							err,
@@ -125,32 +126,32 @@ func TestValidateSecretAuditEvents(t *testing.T) {
 }
 
 func TestSecretAuditResourceBoundaries(t *testing.T) {
-	event := Event{
+	event := audit.Event{
 		WorkspaceID:  uuid.New(),
 		ActorType:    model.ActorTypeUser,
 		ActorID:      uuid.New(),
-		Action:       ActionSecretKeyRewrapped,
-		ResourceType: ResourceSecret,
+		Action:       audit.ActionSecretKeyRewrapped,
+		ResourceType: audit.ResourceSecret,
 		ResourceID:   uuid.New(),
 		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 
-	if err := validateEvent(event); !errors.Is(
+	if err := event.Validate(); !errors.Is(
 		err,
-		ErrInvalidEvent,
+		audit.ErrInvalidEvent,
 	) {
 		t.Fatal(
 			"key rewrap must reference a secret version",
 		)
 	}
 
-	event.Action = ActionSecretCreated
-	event.ResourceType = ResourceSecretVersion
+	event.Action = audit.ActionSecretCreated
+	event.ResourceType = audit.ResourceSecretVersion
 
-	if err := validateEvent(event); !errors.Is(
+	if err := event.Validate(); !errors.Is(
 		err,
-		ErrInvalidEvent,
+		audit.ErrInvalidEvent,
 	) {
 		t.Fatal(
 			"secret creation must reference the secret",

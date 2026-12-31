@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"errors"
@@ -6,69 +6,70 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateSystemSecretRewrapEvent(t *testing.T) {
-	valid := Event{
+	valid := audit.Event{
 		WorkspaceID:  uuid.New(),
 		ActorType:    model.ActorTypeSystem,
-		Action:       ActionSecretKeyRewrapped,
-		ResourceType: ResourceSecretVersion,
+		Action:       audit.ActionSecretKeyRewrapped,
+		ResourceType: audit.ResourceSecretVersion,
 		ResourceID:   uuid.New(),
 		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 
-	if err := validateEvent(valid); err != nil {
+	if err := valid.Validate(); err != nil {
 		t.Fatal(err)
 	}
 
 	tests := []struct {
 		name   string
-		mutate func(*Event)
+		mutate func(*audit.Event)
 	}{
 		{
 			"system actor with user ID",
-			func(e *Event) {
+			func(e *audit.Event) {
 				e.ActorID = uuid.New()
 			},
 		},
 		{
 			"missing workspace",
-			func(e *Event) {
+			func(e *audit.Event) {
 				e.WorkspaceID = uuid.Nil
 			},
 		},
 		{
 			"missing request ID",
-			func(e *Event) {
+			func(e *audit.Event) {
 				e.RequestID = uuid.Nil
 			},
 		},
 		{
 			"missing resource",
-			func(e *Event) {
+			func(e *audit.Event) {
 				e.ResourceID = uuid.Nil
 			},
 		},
 		{
 			"wrong resource type",
-			func(e *Event) {
-				e.ResourceType = ResourceSecret
+			func(e *audit.Event) {
+				e.ResourceType = audit.ResourceSecret
 			},
 		},
 		{
 			"invalid outcome",
-			func(e *Event) {
+			func(e *audit.Event) {
 				e.Outcome = ""
 			},
 		},
 		{
 			"system cannot create ordinary secret",
-			func(e *Event) {
-				e.Action = ActionSecretCreated
-				e.ResourceType = ResourceSecret
+			func(e *audit.Event) {
+				e.Action = audit.ActionSecretCreated
+				e.ResourceType = audit.ResourceSecret
 			},
 		},
 	}
@@ -78,9 +79,9 @@ func TestValidateSystemSecretRewrapEvent(t *testing.T) {
 			event := valid
 			tt.mutate(&event)
 
-			err := validateEvent(event)
+			err := event.Validate()
 
-			if !errors.Is(err, ErrInvalidEvent) {
+			if !errors.Is(err, audit.ErrInvalidEvent) {
 				t.Fatalf(
 					"expected invalid audit event, got %v",
 					err,

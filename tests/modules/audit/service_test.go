@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"context"
@@ -9,19 +9,20 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 	"github.com/codify-studios/swellfin/tests/rollback"
 )
 
-func validProjectEvent() Event {
-	return Event{
+func validProjectEvent() audit.Event {
+	return audit.Event{
 		WorkspaceID:  uuid.New(),
 		ActorType:    model.ActorTypeUser,
 		ActorID:      uuid.New(),
-		Action:       ActionProjectCreated,
-		ResourceType: ResourceProject,
+		Action:       audit.ActionProjectCreated,
+		ResourceType: audit.ResourceProject,
 		ResourceID:   uuid.New(),
 		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
@@ -30,7 +31,7 @@ func validProjectEvent() Event {
 
 func TestValidateEvent(t *testing.T) {
 	t.Run("accepts valid project event", func(t *testing.T) {
-		err := validateEvent(validProjectEvent())
+		err := validProjectEvent().Validate()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,47 +39,47 @@ func TestValidateEvent(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		mutate func(*Event)
+		mutate func(*audit.Event)
 	}{
 		{
 			name: "unsupported action",
-			mutate: func(event *Event) {
-				event.Action = Action("unknown")
+			mutate: func(event *audit.Event) {
+				event.Action = audit.Action("unknown")
 			},
 		},
 		{
 			name: "missing workspace",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.WorkspaceID = uuid.Nil
 			},
 		},
 		{
 			name: "missing actor",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ActorID = uuid.Nil
 			},
 		},
 		{
 			name: "missing resource",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ResourceID = uuid.Nil
 			},
 		},
 		{
 			name: "invalid actor type",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ActorType = model.ActorTypeSystem
 			},
 		},
 		{
 			name: "invalid resource type",
-			mutate: func(event *Event) {
-				event.ResourceType = ResourceType("unknown")
+			mutate: func(event *audit.Event) {
+				event.ResourceType = audit.ResourceType("unknown")
 			},
 		},
 		{
 			name: "invalid outcome",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.Outcome = model.OutcomeFailure
 			},
 		},
@@ -89,9 +90,9 @@ func TestValidateEvent(t *testing.T) {
 			event := validProjectEvent()
 			test.mutate(&event)
 
-			err := validateEvent(event)
+			err := event.Validate()
 
-			if !errors.Is(err, ErrInvalidEvent) {
+			if !errors.Is(err, audit.ErrInvalidEvent) {
 				t.Fatalf(
 					"expected invalid audit event, got %v",
 					err,
@@ -121,7 +122,7 @@ func TestAuditService(t *testing.T) {
 
 	session := rollback.Session(ctx, t, store)
 	client := session.ORM
-	service := NewService(session)
+	service := audit.NewService(session)
 
 	t.Run("persists audit event", func(t *testing.T) {
 		event := validProjectEvent()
@@ -176,7 +177,7 @@ func TestAuditService(t *testing.T) {
 
 		err := service.Record(ctx, event)
 
-		if !errors.Is(err, ErrInvalidEvent) {
+		if !errors.Is(err, audit.ErrInvalidEvent) {
 			t.Fatalf("expected invalid audit event, got %v", err)
 		}
 

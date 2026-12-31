@@ -36,7 +36,7 @@ func LockForBinding(
 		return fmt.Errorf("%w: target is archived", ErrConflict)
 	}
 
-	if !isSupportedProvider(Provider(record.Provider)) {
+	if !SupportedProvider(Provider(record.Provider)) {
 		return fmt.Errorf("%w: target provider is unsupported", ErrConflict)
 	}
 
