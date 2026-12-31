@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 func TestNormalizeCommandInput(t *testing.T) {

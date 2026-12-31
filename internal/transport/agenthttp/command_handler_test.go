@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 func (s *testAgentService) Poll(

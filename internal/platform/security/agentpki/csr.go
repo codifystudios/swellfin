@@ -7,7 +7,7 @@ import (
 	"crypto/x509"
 	"errors"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 var (

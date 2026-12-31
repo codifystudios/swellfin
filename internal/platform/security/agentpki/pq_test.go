@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/codify-studios/swellfin/internal/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
 func newTestKey(t *testing.T, parameters mldsa.Parameters) *mldsa.PrivateKey {
