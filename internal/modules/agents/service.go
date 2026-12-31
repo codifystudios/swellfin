@@ -3,11 +3,12 @@ package agents
 import (
 	"context"
 	"crypto/tls"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents/access"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
-	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
@@ -19,11 +20,28 @@ type Service struct {
 	commands *commands.Service
 }
 
+// Option changes how NewService builds a Service.
+type Option func(*access.Guard)
+
+// WithClock replaces time.Now as the clock of the service. A nil clock keeps it.
+func WithClock(now func() time.Time) Option {
+	return func(guard *access.Guard) {
+		if now != nil {
+			guard.Now = now
+		}
+	}
+}
+
+// NewService returns the service of the module on the given database and authority.
 func NewService(
 	store *database.Store,
 	authority *agentpki.Authority,
+	options ...Option,
 ) *Service {
 	guard := access.NewGuard(store, authority)
+	for _, option := range options {
+		option(guard)
+	}
 
 	return &Service{
 		guard:    guard,

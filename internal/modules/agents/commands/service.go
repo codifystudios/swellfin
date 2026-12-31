@@ -1,7 +1,7 @@
 // Package commands queues, delivers and finishes the commands of agents.
 package commands
 
-import "github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
+import "github.com/codify-studios/swellfin/internal/modules/agents/access"
 
 // Service handles the command queue of enrolled agents.
 type Service struct {

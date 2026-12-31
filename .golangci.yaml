@@ -35,6 +35,15 @@ linters:
               desc: "imports point one way: app, modules, integrations, platform"
             - pkg: github.com/codify-studios/swellfin/internal/app
               desc: "imports point one way: app, modules, integrations, platform"
+        # Only the agents module uses its locking and authentication.
+        agent-access:
+          files:
+            - "$all"
+            - "!**/internal/modules/agents/**"
+            - "!**/tests/modules/agents/**"
+          deny:
+            - pkg: github.com/codify-studios/swellfin/internal/modules/agents/access
+              desc: "only the agents module uses its access package"
         modules:
           files:
             - "**/internal/modules/**"
