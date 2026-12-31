@@ -20,7 +20,8 @@ type Worker struct {
 	river.WorkerDefaults[jobs.OperationArgs]
 
 	service *Service
-	execute func(context.Context, Execution) error
+	// Execute runs the work of one attempt. NewWorker sets it.
+	Execute func(context.Context, Execution) error
 }
 
 func NewWorker(service *Service) (*Worker, error) {
@@ -30,7 +31,7 @@ func NewWorker(service *Service) (*Worker, error) {
 
 	return &Worker{
 		service: service,
-		execute: executeOperation,
+		Execute: executeOperation,
 	}, nil
 }
 
@@ -148,7 +149,7 @@ func (w *Worker) runAttempt(
 		}
 	}()
 
-	err := w.execute(workCtx, execution)
+	err := w.Execute(workCtx, execution)
 
 	switch {
 	case errors.Is(

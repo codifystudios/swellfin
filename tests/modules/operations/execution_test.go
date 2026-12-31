@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 )
@@ -22,8 +23,8 @@ func createExecutionTestOperation(
 		f.ctx,
 		f.ownerID,
 		f.workspaceID,
-		CreateInput{
-			Kind:           KindNoop,
+		operations.CreateInput{
+			Kind:           operations.KindNoop,
 			IdempotencyKey: "execution-" + uuid.NewString(),
 		},
 	)
@@ -56,7 +57,7 @@ func TestOperationExecutionSuccess(t *testing.T) {
 		record.RiverJobID+1,
 		1,
 	)
-	if !errors.Is(err, ErrStaleExecution) {
+	if !errors.Is(err, operations.ErrStaleExecution) {
 		t.Fatalf("expected stale execution, got %v", err)
 	}
 
@@ -88,7 +89,7 @@ func TestOperationExecutionSuccess(t *testing.T) {
 		record.RiverJobID,
 		1,
 	)
-	if !errors.Is(err, ErrStaleExecution) {
+	if !errors.Is(err, operations.ErrStaleExecution) {
 		t.Fatalf("expected stale execution, got %v", err)
 	}
 
@@ -97,13 +98,13 @@ func TestOperationExecutionSuccess(t *testing.T) {
 	status, err := f.service.FinishExecution(
 		f.ctx,
 		execution,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusSucceeded {
+	if status != operations.StatusSucceeded {
 		t.Fatalf("unexpected status: %s", status)
 	}
 
@@ -133,7 +134,7 @@ func TestOperationExecutionSuccess(t *testing.T) {
 	}
 
 	if repeated.ShouldRun() ||
-		repeated.Status != StatusSucceeded {
+		repeated.Status != operations.StatusSucceeded {
 		t.Fatal("completed operation became runnable again")
 	}
 }
@@ -162,7 +163,7 @@ func TestOperationExecutionRetries(t *testing.T) {
 		status, err := f.service.FinishExecution(
 			f.ctx,
 			execution,
-			OutcomeTimeout,
+			operations.OutcomeTimeout,
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -174,7 +175,7 @@ func TestOperationExecutionRetries(t *testing.T) {
 		}
 
 		if result.AttemptCount != attempt ||
-			result.ErrorCode != ErrorCodeTimeout ||
+			result.ErrorCode != operations.ErrorCodeTimeout ||
 			result.RunToken != nil ||
 			result.StartedAt == nil {
 			t.Fatal("unexpected execution attempt state")
@@ -187,7 +188,7 @@ func TestOperationExecutionRetries(t *testing.T) {
 		}
 
 		if attempt < record.MaxAttempts {
-			if status != StatusRetrying ||
+			if status != operations.StatusRetrying ||
 				result.FinishedAt != nil {
 				t.Fatal("expected retrying operation")
 			}
@@ -195,7 +196,7 @@ func TestOperationExecutionRetries(t *testing.T) {
 			continue
 		}
 
-		if status != StatusFailed ||
+		if status != operations.StatusFailed ||
 			result.FinishedAt == nil {
 			t.Fatal("expected terminal failed operation")
 		}
@@ -239,9 +240,9 @@ func TestOperationExecutionRecovery(t *testing.T) {
 	_, err = f.service.FinishExecution(
 		f.ctx,
 		first,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
-	if !errors.Is(err, ErrStaleExecution) {
+	if !errors.Is(err, operations.ErrStaleExecution) {
 		t.Fatalf("expected stale execution, got %v", err)
 	}
 
@@ -250,13 +251,13 @@ func TestOperationExecutionRecovery(t *testing.T) {
 	status, err := f.service.FinishExecution(
 		f.ctx,
 		second,
-		OutcomeInterrupted,
+		operations.OutcomeInterrupted,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusRetrying {
+	if status != operations.StatusRetrying {
 		t.Fatal("interrupted operation should remain retryable")
 	}
 
@@ -280,22 +281,22 @@ func TestOperationExecutionRecovery(t *testing.T) {
 	_, err = f.service.FinishExecution(
 		f.ctx,
 		second,
-		OutcomeFailed,
+		operations.OutcomeFailed,
 	)
-	if !errors.Is(err, ErrStaleExecution) {
+	if !errors.Is(err, operations.ErrStaleExecution) {
 		t.Fatalf("expected stale execution, got %v", err)
 	}
 
 	status, err = f.service.FinishExecution(
 		f.ctx,
 		resumed,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusSucceeded {
+	if status != operations.StatusSucceeded {
 		t.Fatal("recovered execution did not succeed")
 	}
 }
@@ -305,7 +306,7 @@ func TestOperationConcurrentExecution(t *testing.T) {
 	record := createExecutionTestOperation(t, f)
 
 	type response struct {
-		execution Execution
+		execution operations.Execution
 		err       error
 	}
 
@@ -340,7 +341,7 @@ func TestOperationConcurrentExecution(t *testing.T) {
 	wg.Wait()
 	close(responses)
 
-	var winner Execution
+	var winner operations.Execution
 
 	successes := 0
 	rejections := 0
@@ -351,7 +352,7 @@ func TestOperationConcurrentExecution(t *testing.T) {
 			successes++
 			winner = response.execution
 
-		case errors.Is(response.err, ErrStaleExecution):
+		case errors.Is(response.err, operations.ErrStaleExecution):
 			rejections++
 
 		default:
@@ -368,13 +369,13 @@ func TestOperationConcurrentExecution(t *testing.T) {
 	status, err := f.service.FinishExecution(
 		f.ctx,
 		winner,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusSucceeded {
+	if status != operations.StatusSucceeded {
 		t.Fatal("winning execution did not succeed")
 	}
 }
@@ -408,13 +409,13 @@ func TestOperationExecutionCancellation(t *testing.T) {
 	status, err := f.service.FinishExecution(
 		f.ctx,
 		execution,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusCanceled {
+	if status != operations.StatusCanceled {
 		t.Fatalf("unexpected cancellation status: %s", status)
 	}
 
