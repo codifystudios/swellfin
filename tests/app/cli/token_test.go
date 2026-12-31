@@ -15,10 +15,10 @@ import (
 	"github.com/spf13/cobra"
 	"gorm.io/gorm"
 
+	"github.com/codify-studios/swellfin/internal/app/cli"
 	"github.com/codify-studios/swellfin/internal/modules/servicetokens"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
-	"github.com/codify-studios/swellfin/internal/transport/cli"
 	"github.com/codify-studios/swellfin/tests/dbq"
 )
 

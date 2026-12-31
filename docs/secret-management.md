@@ -460,7 +460,7 @@ go test -count=1 -v \
   ./internal/app/keyproviders \
   ./internal/modules/secrets \
   ./internal/modules/audit \
-  ./internal/transport/cli
+  ./internal/app/cli
 
 go test -count=1 -v ./tests/modules/secrets ./tests/platform/realtime/events
 ```
