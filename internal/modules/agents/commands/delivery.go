@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
+	"github.com/codify-studios/swellfin/internal/modules/agents/access"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"

@@ -1,7 +1,7 @@
 package commands
 
 import (
-	"github.com/codify-studios/swellfin/internal/modules/agents/internal/access"
+	"github.com/codify-studios/swellfin/internal/modules/agents/access"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 

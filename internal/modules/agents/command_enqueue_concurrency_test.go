@@ -80,11 +80,8 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 			service := NewService(
 				f.store,
 				f.authority,
+				WithClock(func() time.Time { return initialNow }),
 			)
-
-			service.guard.Now = func() time.Time {
-				return initialNow
-			}
 
 			<-start
 
