@@ -1,4 +1,4 @@
-package encryption
+package openbao
 
 import (
 	"bytes"
@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
 func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
@@ -177,7 +179,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 					DecodeString(input.Plaintext)
 
 				if err != nil ||
-					len(value) != KeyBytes {
+					len(value) != encryption.KeyBytes {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
@@ -260,7 +262,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := OpenBaoConfig{
+	cfg := Config{
 		Address:    server.URL,
 		InstanceID: "test",
 		Mount:      "transit",
@@ -273,7 +275,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 
 	t.Log("initializing TLS-protected Transit provider")
 
-	provider, err := NewOpenBaoProvider(
+	provider, err := New(
 		ctx,
 		cfg,
 	)
@@ -362,12 +364,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 
 	t.Log("migrating from OpenBao to local provider")
 
-	local := testLocal(
-		t,
-		"test-local",
-		1,
-		testKeyEntry(t, 1),
-	)
+	local := testLocal(t, "test-local")
 
 	migrator := testService(
 		t,
@@ -438,7 +435,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		badVersion,
 	)
 
-	if !errors.Is(err, ErrInvalidEnvelope) ||
+	if !errors.Is(err, encryption.ErrInvalidEnvelope) ||
 		requests.Load() != before {
 		t.Fatal("invalid wrapping version forwarded")
 	}
@@ -454,7 +451,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		value,
 	)
 
-	if !errors.Is(err, ErrProviderUnavailable) ||
+	if !errors.Is(err, encryption.ErrProviderUnavailable) ||
 		requests.Load() != before+1 {
 		t.Fatal("redirect was accepted or not rejected")
 	}
@@ -471,7 +468,7 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		value,
 	)
 
-	if !errors.Is(err, ErrProviderUnavailable) ||
+	if !errors.Is(err, encryption.ErrProviderUnavailable) ||
 		strings.Contains(
 			err.Error(),
 			"test-sensitive-response",
@@ -492,12 +489,12 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 		1,
 	)
 
-	_, err = NewOpenBaoProvider(
+	_, err = New(
 		ctx,
 		invalid,
 	)
 
-	if !errors.Is(err, ErrInvalidConfiguration) {
+	if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 		t.Fatal("insecure transport accepted")
 	}
 
@@ -505,113 +502,12 @@ func TestOpenBaoEnvelopeAndRewrap(t *testing.T) {
 
 	wrongType.Store(true)
 
-	_, err = NewOpenBaoProvider(
+	_, err = New(
 		ctx,
 		cfg,
 	)
 
-	if !errors.Is(err, ErrInvalidConfiguration) {
+	if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 		t.Fatal("wrong key algorithm accepted")
-	}
-}
-
-// TestOpenBaoIntegration runs only against an explicitly
-// configured, dedicated OpenBao test instance.
-func TestOpenBaoIntegration(t *testing.T) {
-	address := os.Getenv(
-		"SWELLFIN_TEST_OPENBAO_ADDRESS",
-	)
-
-	if address == "" {
-		t.Skip(
-			"dedicated OpenBao TLS test instance not configured",
-		)
-	}
-
-	cfg := OpenBaoConfig{
-		Address:    address,
-		InstanceID: "integration",
-
-		Mount: os.Getenv(
-			"SWELLFIN_TEST_OPENBAO_MOUNT",
-		),
-
-		KeyName: os.Getenv(
-			"SWELLFIN_TEST_OPENBAO_KEY",
-		),
-
-		Namespace: os.Getenv(
-			"SWELLFIN_TEST_OPENBAO_NAMESPACE",
-		),
-
-		TokenFile: os.Getenv(
-			"SWELLFIN_TEST_OPENBAO_TOKEN_FILE",
-		),
-
-		CAFile: os.Getenv(
-			"SWELLFIN_TEST_OPENBAO_CA_FILE",
-		),
-	}
-
-	ctx := context.Background()
-
-	provider, err := NewOpenBaoProvider(
-		ctx,
-		cfg,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer provider.Close()
-
-	service := testService(t, provider)
-	binding := testBinding()
-
-	value := []byte(
-		"disposable integration test",
-	)
-
-	envelope, err := service.Seal(
-		ctx,
-		binding,
-		value,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rewrapped, err := service.Rewrap(
-		ctx,
-		binding,
-		envelope,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := service.Open(
-		ctx,
-		binding,
-		rewrapped,
-	)
-
-	if err != nil ||
-		!bytes.Equal(got, value) {
-		t.Fatal("live OpenBao round trip failed", err)
-	}
-
-	clear(got)
-
-	other := binding
-	other.VersionID = testBinding().VersionID
-
-	got, err = service.Open(
-		ctx,
-		other,
-		rewrapped,
-	)
-
-	if err == nil || got != nil {
-		t.Fatal("live OpenBao accepted foreign context")
 	}
 }

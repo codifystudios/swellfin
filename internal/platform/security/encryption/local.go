@@ -23,6 +23,11 @@ var pathSegment = regexp.MustCompile(
 	`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`,
 )
 
+// ValidName reports whether a string can name a key or be part of a path.
+func ValidName(name string) bool {
+	return pathSegment.MatchString(name)
+}
+
 type Keyring struct {
 	FormatVersion int            `json:"formatVersion"`
 	KeyID         string         `json:"keyId"`
@@ -47,7 +52,7 @@ var _ KeyProvider = (*LocalProvider)(nil)
 func LoadLocalProvider(
 	path string,
 ) (*LocalProvider, error) {
-	data, err := readPrivateFile(
+	data, err := ReadPrivateFile(
 		path,
 		keyringMaxBytes,
 	)
@@ -87,7 +92,7 @@ func ParseLocalProvider(
 	}
 
 	if keyring.FormatVersion != 1 ||
-		!pathSegment.MatchString(keyring.KeyID) ||
+		!ValidName(keyring.KeyID) ||
 		keyring.ActiveVersion == 0 ||
 		len(keyring.Keys) == 0 ||
 		len(keyring.Keys) > maxKeyVersions {
@@ -197,7 +202,7 @@ func (p *LocalProvider) Unwrap(
 	}
 
 	if wrapped.Ref != p.ref ||
-		len(wrapped.Ciphertext) != KeyBytes+gcmOverhead ||
+		len(wrapped.Ciphertext) != KeyBytes+GCMOverhead ||
 		len(binding) == 0 {
 		return nil, ErrInvalidEnvelope
 	}
@@ -291,7 +296,9 @@ func (p *LocalProvider) derive(
 	return key, aad, nil
 }
 
-func readPrivateFile(
+// ReadPrivateFile reads a regular file of at most limit bytes that only its owner
+// can access.
+func ReadPrivateFile(
 	path string,
 	limit int64,
 ) ([]byte, error) {

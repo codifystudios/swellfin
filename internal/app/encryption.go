@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 
+	"github.com/codify-studios/swellfin/internal/app/keyproviders"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
-	"github.com/codify-studios/swellfin/internal/platform/security/keyproviders"
 )
 
 func newSecretEncryption(

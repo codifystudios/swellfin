@@ -6,6 +6,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/codify-studios/swellfin/internal/integrations/openbao"
 	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -102,10 +103,10 @@ func openProvider(
 
 		return provider, func() {}, nil
 
-	case encryption.ProviderOpenBao:
-		provider, err := encryption.NewOpenBaoProvider(
+	case openbao.ProviderName:
+		provider, err := openbao.New(
 			ctx,
-			encryption.OpenBaoConfig{
+			openbao.Config{
 				Address:    cfg.OpenBao.Address,
 				InstanceID: cfg.OpenBao.InstanceID,
 				Mount:      cfg.OpenBao.Mount,

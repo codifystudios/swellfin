@@ -456,7 +456,8 @@ described in [Local Development](development.md):
 ```bash
 go test -count=1 -v \
   ./internal/platform/security/encryption \
-  ./internal/platform/security/keyproviders \
+  ./internal/integrations/openbao \
+  ./internal/app/keyproviders \
   ./internal/modules/secrets \
   ./internal/modules/audit \
   ./internal/transport/cli

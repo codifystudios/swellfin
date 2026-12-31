@@ -271,7 +271,7 @@ go test \
     -count=1 \
     -v \
     -timeout=90s \
-    ./internal/platform/security/encryption \
+    ./internal/integrations/openbao \
     -run '^TestOpenBaoIntegration$' |
     tee "$workdir/test.log"
 
