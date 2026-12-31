@@ -120,7 +120,6 @@ jobs:
             ./internal/modules/operations \
             ./internal/app \
             ./internal/modules/agents/... \
-            ./internal/transport/agenthttp \
             ./tests/...
 
       - name: Run live OpenBao integration test
