@@ -27,7 +27,6 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/security/apitls"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 	"github.com/codify-studios/swellfin/internal/platform/session"
-	httptransport "github.com/codify-studios/swellfin/internal/transport/http"
 )
 
 // serverResources are opened and closed by RunServer, not by Fx: a failing
@@ -135,7 +134,7 @@ func newDashboard(
 			hub, eventAccess(authenticate, workspaceService), events.DefaultOptions(),
 		),
 		endStreams: hub.Close,
-		login:      httptransport.NewAuthHandler(authService, sessions, auditService),
+		login:      auth.NewHandler(authService, sessions, auditService),
 	}, nil
 }
 

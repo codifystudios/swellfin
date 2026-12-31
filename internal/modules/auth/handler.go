@@ -1,4 +1,4 @@
-package httptransport
+package auth
 
 import (
 	"context"
@@ -16,7 +16,6 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/session"
@@ -26,8 +25,9 @@ type auditRecorder interface {
 	Record(context.Context, audit.Event) error
 }
 
-type AuthHandler struct {
-	service    *auth.Service
+// Handler serves login, logout and the current user under /api/auth.
+type Handler struct {
+	service    *Service
 	sessions   *scs.SessionManager
 	audit      auditRecorder
 	limiter    *rate.Limiter
@@ -45,12 +45,13 @@ type userResponse struct {
 	DisplayName string `json:"displayName"`
 }
 
-func NewAuthHandler(
-	service *auth.Service,
+// NewHandler protects its routes against cross-origin requests.
+func NewHandler(
+	service *Service,
 	sessions *scs.SessionManager,
 	auditService auditRecorder,
 ) http.Handler {
-	handler := &AuthHandler{
+	handler := &Handler{
 		service:  service,
 		sessions: sessions,
 		audit:    auditService,
@@ -97,7 +98,7 @@ func NewAuthHandler(
 	return router
 }
 
-func (h *AuthHandler) login(
+func (h *Handler) login(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
@@ -170,7 +171,7 @@ func (h *AuthHandler) login(
 		input.Password,
 	)
 
-	if errors.Is(err, auth.ErrInvalidCredentials) {
+	if errors.Is(err, ErrInvalidCredentials) {
 		slog.WarnContext(
 			ctx,
 			"login denied",
@@ -298,7 +299,7 @@ func (h *AuthHandler) login(
 	writeUser(w, account)
 }
 
-func (h *AuthHandler) logout(
+func (h *Handler) logout(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
@@ -349,7 +350,7 @@ func (h *AuthHandler) logout(
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *AuthHandler) me(
+func (h *Handler) me(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
@@ -374,7 +375,7 @@ func (h *AuthHandler) me(
 		userID,
 	)
 
-	if errors.Is(err, auth.ErrInvalidCredentials) {
+	if errors.Is(err, ErrInvalidCredentials) {
 		httpapi.WriteStatus(
 			w,
 			http.StatusUnauthorized,
@@ -400,7 +401,7 @@ func (h *AuthHandler) me(
 	writeUser(w, account)
 }
 
-func (h *AuthHandler) recordAuthEvent(
+func (h *Handler) recordAuthEvent(
 	ctx context.Context,
 	userID uuid.UUID,
 	action audit.Action,
@@ -424,7 +425,7 @@ func (h *AuthHandler) recordAuthEvent(
 	)
 }
 
-func (h *AuthHandler) discardSession(ctx context.Context) {
+func (h *Handler) discardSession(ctx context.Context) {
 	cleanupCtx, cancel := context.WithTimeout(
 		context.WithoutCancel(ctx),
 		3*time.Second,
@@ -439,7 +440,7 @@ func (h *AuthHandler) discardSession(ctx context.Context) {
 	}
 }
 
-func writeUser(w http.ResponseWriter, account auth.Account) {
+func writeUser(w http.ResponseWriter, account Account) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 

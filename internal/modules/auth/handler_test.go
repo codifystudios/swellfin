@@ -1,4 +1,4 @@
-package httptransport
+package auth
 
 import (
 	"bytes"
@@ -16,7 +16,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
-	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/httpapi"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -79,7 +78,7 @@ type authFixture struct {
 	ctx          context.Context
 	client       *gorm.DB
 	account      *model.User
-	service      *auth.Service
+	service      *Service
 	auditService *audit.Service
 	sessions     *scs.SessionManager
 	sessionStore *testSessionStore
@@ -117,7 +116,7 @@ func newAuthFixture(
 		t.Fatal(err)
 	}
 
-	service, err := auth.NewService(session)
+	service, err := NewService(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +153,7 @@ func (f *authFixture) setAuditRecorder(
 			return nil
 		},
 		nil,
-		NewAuthHandler(f.service, f.sessions, recorder), nil,
+		NewHandler(f.service, f.sessions, recorder), nil,
 	)
 }
 
