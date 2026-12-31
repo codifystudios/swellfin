@@ -62,7 +62,7 @@ func Load() (Config, error) {
 		DatabaseURL:         os.Getenv("SWELLFIN_DATABASE_URL"),
 		SessionCookieSecure: true,
 		Logging:             loggingFromEnv(),
-		Secrets:             secretsFromEnv(os.Getenv),
+		Secrets:             SecretsFromEnv(os.Getenv),
 		TLSCertFile:         os.Getenv("SWELLFIN_TLS_CERT_FILE"),
 		TLSKeyFile:          os.Getenv("SWELLFIN_TLS_KEY_FILE"),
 	}

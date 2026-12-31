@@ -455,7 +455,7 @@ described in [Local Development](development.md):
 
 ```bash
 go test -count=1 -v \
-  ./internal/platform/security/encryption \
+  ./tests/platform/security/encryption \
   ./tests/integrations/openbao \
   ./tests/app/keyproviders \
   ./internal/modules/secrets \

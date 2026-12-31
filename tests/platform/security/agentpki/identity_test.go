@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"crypto/x509"
@@ -11,10 +11,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
-func testCertificateIdentity() CertificateIdentity {
-	return CertificateIdentity{
+func testCertificateIdentity() agentpki.CertificateIdentity {
+	return agentpki.CertificateIdentity{
 		Identity: protocol.Identity{
 			WorkspaceID: uuid.MustParse(
 				"550e8400-e29b-41d4-a716-446655440001",
@@ -53,7 +54,7 @@ func TestCertificateIdentityRoundTrip(t *testing.T) {
 		)
 	}
 
-	parsed, err := ParseIdentityURI(uri)
+	parsed, err := agentpki.ParseIdentityURI(uri)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,29 +67,29 @@ func TestCertificateIdentityRoundTrip(t *testing.T) {
 func TestCertificateIdentityValidation(t *testing.T) {
 	tests := []struct {
 		name   string
-		mutate func(*CertificateIdentity)
+		mutate func(*agentpki.CertificateIdentity)
 	}{
 		{
 			name: "missing workspace",
-			mutate: func(i *CertificateIdentity) {
+			mutate: func(i *agentpki.CertificateIdentity) {
 				i.Identity.WorkspaceID = uuid.Nil
 			},
 		},
 		{
 			name: "missing target",
-			mutate: func(i *CertificateIdentity) {
+			mutate: func(i *agentpki.CertificateIdentity) {
 				i.Identity.TargetID = uuid.Nil
 			},
 		},
 		{
 			name: "missing agent",
-			mutate: func(i *CertificateIdentity) {
+			mutate: func(i *agentpki.CertificateIdentity) {
 				i.Identity.AgentID = uuid.Nil
 			},
 		},
 		{
 			name: "missing credential",
-			mutate: func(i *CertificateIdentity) {
+			mutate: func(i *agentpki.CertificateIdentity) {
 				i.CredentialID = uuid.Nil
 			},
 		},
@@ -103,7 +104,7 @@ func TestCertificateIdentityValidation(t *testing.T) {
 
 			if !errors.Is(
 				err,
-				ErrInvalidCertificateIdentity,
+				agentpki.ErrInvalidCertificateIdentity,
 			) {
 				t.Fatal("expected invalid identity error")
 			}
@@ -260,11 +261,11 @@ func TestParseIdentityURIValidation(t *testing.T) {
 			uri := *valid
 			tt.mutate(&uri)
 
-			parsed, err := ParseIdentityURI(&uri)
+			parsed, err := agentpki.ParseIdentityURI(&uri)
 
 			if !errors.Is(
 				err,
-				ErrInvalidCertificateIdentity,
+				agentpki.ErrInvalidCertificateIdentity,
 			) {
 				t.Fatalf(
 					"expected invalid identity error, got %v",
@@ -272,7 +273,7 @@ func TestParseIdentityURIValidation(t *testing.T) {
 				)
 			}
 
-			if parsed != (CertificateIdentity{}) {
+			if parsed != (agentpki.CertificateIdentity{}) {
 				t.Fatal("invalid URI returned an identity")
 			}
 		})
@@ -292,7 +293,7 @@ func TestIdentityFromCertificate(t *testing.T) {
 			URIs: []*url.URL{uri},
 		}
 
-		parsed, err := IdentityFromCertificate(
+		parsed, err := agentpki.IdentityFromCertificate(
 			certificate,
 		)
 		if err != nil {
@@ -361,13 +362,13 @@ func TestIdentityFromCertificate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed, err := IdentityFromCertificate(
+			parsed, err := agentpki.IdentityFromCertificate(
 				tt.certificate,
 			)
 
 			if !errors.Is(
 				err,
-				ErrInvalidCertificateIdentity,
+				agentpki.ErrInvalidCertificateIdentity,
 			) {
 				t.Fatalf(
 					"expected invalid identity error, got %v",
@@ -375,7 +376,7 @@ func TestIdentityFromCertificate(t *testing.T) {
 				)
 			}
 
-			if parsed != (CertificateIdentity{}) {
+			if parsed != (agentpki.CertificateIdentity{}) {
 				t.Fatal("invalid certificate returned identity")
 			}
 		})

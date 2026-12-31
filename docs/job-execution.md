@@ -299,7 +299,7 @@ set +a
 
 go test -count=1 -v \
   ./tests/platform/database \
-  ./internal/platform/jobs \
+  ./tests/platform/jobs \
   ./internal/modules/operations \
   ./internal/app
 ```
@@ -309,7 +309,7 @@ Run concurrency-sensitive tests with the race detector:
 ```sh
 go test -race -count=1 -v \
   ./tests/platform/database \
-  ./internal/platform/jobs \
+  ./tests/platform/jobs \
   ./internal/modules/operations \
   ./internal/app
 ```

@@ -1,12 +1,15 @@
-package encryption
+package encryption_test
 
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
 func TestKeyringLifecycle(t *testing.T) {
@@ -31,7 +34,7 @@ func TestKeyringLifecycle(t *testing.T) {
 
 	t.Log("creating initial keyring")
 
-	if err := CreateKeyring(
+	if err := encryption.CreateKeyring(
 		initialPath,
 		"swellfin",
 	); err != nil {
@@ -55,22 +58,22 @@ func TestKeyringLifecycle(t *testing.T) {
 
 	t.Log("preventing accidental keyring overwrite")
 
-	err = CreateKeyring(
+	err = encryption.CreateKeyring(
 		initialPath,
 		"swellfin",
 	)
 
-	if !errors.Is(err, ErrKeyringExists) {
+	if !errors.Is(err, encryption.ErrKeyringExists) {
 		t.Fatal("existing keyring was not protected")
 	}
 
-	initial, err := LoadLocalProvider(initialPath)
+	initial, err := encryption.LoadLocalProvider(initialPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if initial.active != 1 ||
-		len(initial.keys) != 1 {
+	if readKeyring(t, initialPath).ActiveVersion != 1 ||
+		len(readKeyring(t, initialPath).Keys) != 1 {
 		t.Fatal("invalid initial keyring")
 	}
 
@@ -93,7 +96,7 @@ func TestKeyringLifecycle(t *testing.T) {
 
 	t.Log("staging a new wrapping key version")
 
-	version, err := StageKeyringVersion(
+	version, err := encryption.StageKeyringVersion(
 		initialPath,
 		stagedPath,
 	)
@@ -105,24 +108,24 @@ func TestKeyringLifecycle(t *testing.T) {
 		t.Fatal("unexpected staged key version")
 	}
 
-	staged, err := LoadLocalProvider(stagedPath)
+	staged, err := encryption.LoadLocalProvider(stagedPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if staged.active != 1 {
+	if readKeyring(t, stagedPath).ActiveVersion != 1 {
 		t.Fatal("staging changed the active key")
 	}
 
-	if len(staged.keys) != 2 {
+	if len(readKeyring(t, stagedPath).Keys) != 2 {
 		t.Fatal("staged keyring is missing a key")
 	}
 
-	if initial.keys[1] != staged.keys[1] {
+	if keyOfVersion(t, initialPath, 1) != keyOfVersion(t, stagedPath, 1) {
 		t.Fatal("staging changed historical key material")
 	}
 
-	if staged.keys[1] == staged.keys[2] {
+	if keyOfVersion(t, stagedPath, 1) == keyOfVersion(t, stagedPath, 2) {
 		t.Fatal("staging reused existing key material")
 	}
 
@@ -160,7 +163,7 @@ func TestKeyringLifecycle(t *testing.T) {
 
 	t.Log("activating the new key version")
 
-	if err := ActivateKeyringVersion(
+	if err := encryption.ActivateKeyringVersion(
 		stagedPath,
 		activePath,
 		2,
@@ -168,17 +171,17 @@ func TestKeyringLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	active, err := LoadLocalProvider(activePath)
+	active, err := encryption.LoadLocalProvider(activePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if active.active != 2 ||
-		len(active.keys) != 2 {
+	if readKeyring(t, activePath).ActiveVersion != 2 ||
+		len(readKeyring(t, activePath).Keys) != 2 {
 		t.Fatal("invalid activated keyring")
 	}
 
-	if active.keys[1] != initial.keys[1] {
+	if keyOfVersion(t, activePath, 1) != keyOfVersion(t, initialPath, 1) {
 		t.Fatal("activation changed historical key")
 	}
 
@@ -239,36 +242,36 @@ func TestKeyringLifecycle(t *testing.T) {
 
 	t.Log("rejecting activation of unknown key version")
 
-	err = ActivateKeyringVersion(
+	err = encryption.ActivateKeyringVersion(
 		activePath,
 		filepath.Join(directory, "unknown.json"),
 		3,
 	)
 
-	if !errors.Is(err, ErrInvalidKeyringVersion) {
+	if !errors.Is(err, encryption.ErrInvalidKeyringVersion) {
 		t.Fatal("unknown version was accepted")
 	}
 
 	t.Log("rejecting accidental key version downgrade")
 
-	err = ActivateKeyringVersion(
+	err = encryption.ActivateKeyringVersion(
 		activePath,
 		filepath.Join(directory, "downgrade.json"),
 		1,
 	)
 
-	if !errors.Is(err, ErrInvalidKeyringVersion) {
+	if !errors.Is(err, encryption.ErrInvalidKeyringVersion) {
 		t.Fatal("key version downgrade was accepted")
 	}
 
 	t.Log("preventing in-place staging")
 
-	_, err = StageKeyringVersion(
+	_, err = encryption.StageKeyringVersion(
 		activePath,
 		activePath,
 	)
 
-	if !errors.Is(err, ErrKeyringExists) {
+	if !errors.Is(err, encryption.ErrKeyringExists) {
 		t.Fatal("in-place keyring replacement accepted")
 	}
 }
@@ -277,23 +280,23 @@ func TestKeyringRejectsInvalidConfiguration(t *testing.T) {
 	directory := t.TempDir()
 
 	t.Run("invalid keyring identifier", func(t *testing.T) {
-		err := CreateKeyring(
+		err := encryption.CreateKeyring(
 			filepath.Join(directory, "invalid.json"),
 			"../invalid",
 		)
 
-		if !errors.Is(err, ErrInvalidConfiguration) {
+		if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 			t.Fatal("invalid key identifier accepted")
 		}
 	})
 
 	t.Run("missing source", func(t *testing.T) {
-		_, err := StageKeyringVersion(
+		_, err := encryption.StageKeyringVersion(
 			filepath.Join(directory, "missing.json"),
 			filepath.Join(directory, "staged.json"),
 		)
 
-		if !errors.Is(err, ErrInvalidConfiguration) {
+		if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 			t.Fatal("missing source accepted")
 		}
 	})
@@ -312,12 +315,12 @@ func TestKeyringRejectsInvalidConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_, err := StageKeyringVersion(
+		_, err := encryption.StageKeyringVersion(
 			path,
 			filepath.Join(directory, "corrupted-staged.json"),
 		)
 
-		if !errors.Is(err, ErrInvalidConfiguration) {
+		if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 			t.Fatal("corrupted keyring accepted")
 		}
 	})
@@ -350,12 +353,12 @@ func TestKeyringRejectsInvalidConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		err := CreateKeyring(
+		err := encryption.CreateKeyring(
 			link,
 			"swellfin",
 		)
 
-		if !errors.Is(err, ErrKeyringExists) {
+		if !errors.Is(err, encryption.ErrKeyringExists) {
 			t.Fatal("destination symlink accepted")
 		}
 
@@ -383,13 +386,44 @@ func TestKeyringRejectsInvalidConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		err := CreateKeyring(
+		err := encryption.CreateKeyring(
 			filepath.Join(path, "keyring.json"),
 			"swellfin",
 		)
 
-		if !errors.Is(err, ErrInvalidConfiguration) {
+		if !errors.Is(err, encryption.ErrInvalidConfiguration) {
 			t.Fatal("insecure directory accepted")
 		}
 	})
+}
+
+func readKeyring(t *testing.T, path string) encryption.Keyring {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clear(data)
+
+	var keyring encryption.Keyring
+	if err := json.Unmarshal(data, &keyring); err != nil {
+		t.Fatal(err)
+	}
+
+	return keyring
+}
+
+func keyOfVersion(t *testing.T, path string, version uint32) string {
+	t.Helper()
+
+	for _, entry := range readKeyring(t, path).Keys {
+		if entry.Version == version {
+			return entry.Key
+		}
+	}
+
+	t.Fatalf("keyring has no version %d", version)
+
+	return ""
 }

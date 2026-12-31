@@ -1,8 +1,9 @@
-package config
+package config_test
 
 import (
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/platform/config"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 )
 
@@ -11,7 +12,7 @@ func TestWorkerConfigDefaults(t *testing.T) {
 		"SWELLFIN_DATABASE_URL": "postgres://localhost/swellfin",
 	}
 
-	cfg, err := workerConfigFromEnv(
+	cfg, err := config.WorkerFromEnv(
 		func(key string) string {
 			return env[key]
 		},
@@ -48,7 +49,7 @@ func TestWorkerConfigOverrides(t *testing.T) {
 		"SWELLFIN_LOG_FORMAT":         "json",
 	}
 
-	cfg, err := workerConfigFromEnv(
+	cfg, err := config.WorkerFromEnv(
 		func(key string) string {
 			return env[key]
 		},
@@ -134,7 +135,7 @@ func TestWorkerConfigValidation(t *testing.T) {
 
 			env[tt.key] = tt.value
 
-			_, err := workerConfigFromEnv(
+			_, err := config.WorkerFromEnv(
 				func(key string) string {
 					return env[key]
 				},

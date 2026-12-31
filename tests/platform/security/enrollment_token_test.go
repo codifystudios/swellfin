@@ -1,4 +1,4 @@
-package security
+package security_test
 
 import (
 	"bytes"
@@ -10,25 +10,27 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/security"
 )
 
 func TestGenerateEnrollmentToken(t *testing.T) {
 	seen := make(map[string]struct{})
 
 	for range 100 {
-		token, digest := GenerateEnrollmentToken()
+		token, digest := security.GenerateEnrollmentToken()
 		value := token.Reveal()
 
 		if !strings.HasPrefix(
 			value,
-			EnrollmentTokenPrefix,
+			security.EnrollmentTokenPrefix,
 		) {
 			t.Fatal("invalid token prefix")
 		}
 
 		encoded := strings.TrimPrefix(
 			value,
-			EnrollmentTokenPrefix,
+			security.EnrollmentTokenPrefix,
 		)
 
 		decoded, err := base64.RawURLEncoding.
@@ -38,7 +40,7 @@ func TestGenerateEnrollmentToken(t *testing.T) {
 			t.Fatal("invalid token encoding")
 		}
 
-		if len(decoded) != EnrollmentTokenBytes {
+		if len(decoded) != security.EnrollmentTokenBytes {
 			t.Fatal("invalid token length")
 		}
 
@@ -50,7 +52,7 @@ func TestGenerateEnrollmentToken(t *testing.T) {
 			t.Fatal("unexpected token digest")
 		}
 
-		calculated, err := HashEnrollmentToken(value)
+		calculated, err := security.HashEnrollmentToken(value)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,10 +71,10 @@ func TestGenerateEnrollmentToken(t *testing.T) {
 
 func TestHashEnrollmentTokenValidation(t *testing.T) {
 	encoded := base64.RawURLEncoding.EncodeToString(
-		make([]byte, EnrollmentTokenBytes),
+		make([]byte, security.EnrollmentTokenBytes),
 	)
 
-	valid := EnrollmentTokenPrefix + encoded
+	valid := security.EnrollmentTokenPrefix + encoded
 
 	tests := []struct {
 		name  string
@@ -91,7 +93,7 @@ func TestHashEnrollmentTokenValidation(t *testing.T) {
 		},
 		{
 			name:  "missing token value",
-			value: EnrollmentTokenPrefix,
+			value: security.EnrollmentTokenPrefix,
 		},
 		{
 			name:  "short token",
@@ -119,33 +121,33 @@ func TestHashEnrollmentTokenValidation(t *testing.T) {
 		},
 		{
 			name: "invalid alphabet",
-			value: EnrollmentTokenPrefix +
+			value: security.EnrollmentTokenPrefix +
 				"/" + encoded[1:],
 		},
 		{
 			name: "embedded newline",
-			value: EnrollmentTokenPrefix +
+			value: security.EnrollmentTokenPrefix +
 				"\n" + encoded[1:],
 		},
 		{
 			name: "null byte",
-			value: EnrollmentTokenPrefix +
+			value: security.EnrollmentTokenPrefix +
 				"\x00" + encoded[1:],
 		},
 		{
 			name: "noncanonical trailing bits",
-			value: EnrollmentTokenPrefix +
+			value: security.EnrollmentTokenPrefix +
 				encoded[:len(encoded)-1] + "B",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			digest, err := HashEnrollmentToken(tt.value)
+			digest, err := security.HashEnrollmentToken(tt.value)
 
 			if !errors.Is(
 				err,
-				ErrInvalidEnrollmentToken,
+				security.ErrInvalidEnrollmentToken,
 			) {
 				t.Fatal("expected invalid token error")
 			}
@@ -154,7 +156,7 @@ func TestHashEnrollmentTokenValidation(t *testing.T) {
 				t.Fatal("invalid token returned a digest")
 			}
 
-			if err.Error() != ErrInvalidEnrollmentToken.Error() {
+			if err.Error() != security.ErrInvalidEnrollmentToken.Error() {
 				t.Fatal("unexpected error details")
 			}
 		})
@@ -162,7 +164,7 @@ func TestHashEnrollmentTokenValidation(t *testing.T) {
 }
 
 func TestEnrollmentTokenRedaction(t *testing.T) {
-	token, _ := GenerateEnrollmentToken()
+	token, _ := security.GenerateEnrollmentToken()
 	plaintext := token.Reveal()
 
 	for _, format := range []string{
@@ -181,7 +183,7 @@ func TestEnrollmentTokenRedaction(t *testing.T) {
 
 			if !strings.Contains(
 				output,
-				redactedToken,
+				"[REDACTED]",
 			) {
 				t.Fatal("missing redaction marker")
 			}
@@ -209,7 +211,7 @@ func TestEnrollmentTokenRedaction(t *testing.T) {
 
 		if !strings.Contains(
 			output.String(),
-			redactedToken,
+			"[REDACTED]",
 		) {
 			t.Fatal("missing logging redaction")
 		}

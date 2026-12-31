@@ -238,7 +238,7 @@ Run it from the repository root with Bash or Zsh. The example port `55433` must 
 
   go test -race -count=1 -v \
     ./tests/platform/database \
-    ./internal/platform/jobs \
+    ./tests/platform/jobs \
     ./internal/modules/operations \
     ./internal/app
 )

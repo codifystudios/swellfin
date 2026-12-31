@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"crypto/mldsa"
@@ -10,6 +10,8 @@ import (
 	"math/big"
 	"testing"
 	"time"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 func createTestCA(
@@ -70,27 +72,38 @@ func createTestCA(
 	return der, privateKey
 }
 
-func newTestAuthority(t *testing.T) *Authority {
+func newTestAuthority(t *testing.T) *agentpki.Authority {
+	t.Helper()
+
+	authority, _, _ := newTestCA(t)
+
+	return authority
+}
+
+// newTestCA also returns what a test needs to sign certificates of its own.
+func newTestCA(t *testing.T) (*agentpki.Authority, *x509.Certificate, *mldsa.PrivateKey) {
 	t.Helper()
 
 	der, privateKey := createTestCA(t, nil)
 
-	authority, err := NewAuthority(
-		der,
-		privateKey,
-	)
+	authority, err := agentpki.NewAuthority(der, privateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return authority
+	certificate, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return authority, certificate, privateKey
 }
 
 func TestAuthorityIssue(t *testing.T) {
 	authority := newTestAuthority(t)
 	identity := testCertificateIdentity()
 
-	privateKey, csr, err := GenerateKeyAndCSR()
+	privateKey, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +128,7 @@ func TestAuthorityIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parsedIdentity, err := IdentityFromCertificate(
+	parsedIdentity, err := agentpki.IdentityFromCertificate(
 		certificate,
 	)
 	if err != nil {
@@ -162,14 +175,14 @@ func TestAuthorityIssue(t *testing.T) {
 	}
 
 	if !issued.NotBefore.Equal(
-		now.Add(-CredentialClockSkew),
+		now.Add(-agentpki.CredentialClockSkew),
 	) {
 		t.Fatal("unexpected validity start")
 	}
 
 	if issued.ExpiresAt.Sub(
 		issued.NotBefore,
-	) != CredentialLifetime {
+	) != agentpki.CredentialLifetime {
 		t.Fatal("unexpected certificate lifetime")
 	}
 
@@ -268,28 +281,28 @@ func TestNewAuthorityValidation(t *testing.T) {
 				c.IsCA = false
 				c.MaxPathLenZero = false
 			},
-			wantErr: ErrInvalidAuthority,
+			wantErr: agentpki.ErrInvalidAuthority,
 		},
 		{
 			name: "missing signing permission",
 			configure: func(c *x509.Certificate) {
 				c.KeyUsage = x509.KeyUsageDigitalSignature
 			},
-			wantErr: ErrInvalidAuthority,
+			wantErr: agentpki.ErrInvalidAuthority,
 		},
 		{
 			name: "unrestricted CA path length",
 			configure: func(c *x509.Certificate) {
 				c.MaxPathLenZero = false
 			},
-			wantErr: ErrInvalidAuthority,
+			wantErr: agentpki.ErrInvalidAuthority,
 		},
 		{
 			name: "missing extended key usage",
 			configure: func(c *x509.Certificate) {
 				c.ExtKeyUsage = nil
 			},
-			wantErr: ErrInvalidAuthority,
+			wantErr: agentpki.ErrInvalidAuthority,
 		},
 		{
 			name: "server authentication authority",
@@ -298,7 +311,7 @@ func TestNewAuthorityValidation(t *testing.T) {
 					x509.ExtKeyUsageServerAuth,
 				}
 			},
-			wantErr: ErrInvalidAuthority,
+			wantErr: agentpki.ErrInvalidAuthority,
 		},
 		{
 			name: "expired authority",
@@ -306,14 +319,14 @@ func TestNewAuthorityValidation(t *testing.T) {
 				c.NotBefore = time.Now().Add(-24 * time.Hour)
 				c.NotAfter = time.Now().Add(-time.Hour)
 			},
-			wantErr: ErrAuthorityUnavailable,
+			wantErr: agentpki.ErrAuthorityUnavailable,
 		},
 		{
 			name: "not yet valid authority",
 			configure: func(c *x509.Certificate) {
 				c.NotBefore = time.Now().Add(time.Hour)
 			},
-			wantErr: ErrAuthorityUnavailable,
+			wantErr: agentpki.ErrAuthorityUnavailable,
 		},
 	}
 
@@ -324,7 +337,7 @@ func TestNewAuthorityValidation(t *testing.T) {
 				tt.configure,
 			)
 
-			authority, err := NewAuthority(
+			authority, err := agentpki.NewAuthority(
 				der,
 				privateKey,
 			)
@@ -380,14 +393,14 @@ func TestAuthorityKeyMismatch(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			authority, err := NewAuthority(
+			authority, err := agentpki.NewAuthority(
 				tt.der,
 				tt.key,
 			)
 
 			if !errors.Is(
 				err,
-				ErrInvalidAuthority,
+				agentpki.ErrInvalidAuthority,
 			) {
 				t.Fatal("expected invalid authority error")
 			}
@@ -400,9 +413,9 @@ func TestAuthorityKeyMismatch(t *testing.T) {
 }
 
 func TestAuthorityIssueRejection(t *testing.T) {
-	authority := newTestAuthority(t)
+	authority, certificate, _ := newTestCA(t)
 
-	_, csr, err := GenerateKeyAndCSR()
+	_, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,9 +426,9 @@ func TestAuthorityIssueRejection(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		authority *Authority
+		authority *agentpki.Authority
 		csr       []byte
-		identity  CertificateIdentity
+		identity  agentpki.CertificateIdentity
 		now       time.Time
 		wantErr   error
 	}{
@@ -424,7 +437,7 @@ func TestAuthorityIssueRejection(t *testing.T) {
 			csr:      csr,
 			identity: identity,
 			now:      now,
-			wantErr:  ErrAuthorityUnavailable,
+			wantErr:  agentpki.ErrAuthorityUnavailable,
 		},
 		{
 			name:      "invalid CSR",
@@ -432,31 +445,31 @@ func TestAuthorityIssueRejection(t *testing.T) {
 			csr:       []byte{1, 2, 3},
 			identity:  identity,
 			now:       now,
-			wantErr:   ErrInvalidCSR,
+			wantErr:   agentpki.ErrInvalidCSR,
 		},
 		{
 			name:      "invalid machine identity",
 			authority: authority,
 			csr:       csr,
 			now:       now,
-			wantErr:   ErrInvalidCertificateIdentity,
+			wantErr:   agentpki.ErrInvalidCertificateIdentity,
 		},
 		{
 			name:      "missing server time",
 			authority: authority,
 			csr:       csr,
 			identity:  identity,
-			wantErr:   ErrAuthorityUnavailable,
+			wantErr:   agentpki.ErrAuthorityUnavailable,
 		},
 		{
 			name:      "authority expires before credential",
 			authority: authority,
 			csr:       csr,
 			identity:  identity,
-			now: authority.certificate.NotAfter.Add(
+			now: certificate.NotAfter.Add(
 				-time.Hour,
 			),
-			wantErr: ErrAuthorityUnavailable,
+			wantErr: agentpki.ErrAuthorityUnavailable,
 		},
 	}
 

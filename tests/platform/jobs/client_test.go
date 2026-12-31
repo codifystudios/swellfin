@@ -1,4 +1,4 @@
-package jobs
+package jobs_test
 
 import (
 	"context"
@@ -12,9 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
+	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 )
@@ -42,7 +44,12 @@ func TestRiverProducer(t *testing.T) {
 	}
 	defer store.Close()
 
-	producer, err := NewProducer(ctx, store.SQLDB())
+	producer, err := jobs.NewProducer(ctx, store.SQLDB())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	inspect, err := river.NewClient(riverdatabasesql.New(store.SQLDB()), &river.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +123,7 @@ func TestRiverProducer(t *testing.T) {
 					`DELETE FROM public.river_job
 					WHERE kind = $1
 					AND args->>'operationId' = $2`,
-					OperationArgs{}.Kind(),
+					jobs.OperationArgs{}.Kind(),
 					operationID.String(),
 				)
 				if err != nil {
@@ -158,7 +165,7 @@ func TestRiverProducer(t *testing.T) {
 						return errors.New("invalid River job ID")
 					}
 
-					job, err := producer.client.JobGetTx(
+					job, err := inspect.JobGetTx(
 						ctx,
 						tx,
 						jobID,
@@ -167,21 +174,21 @@ func TestRiverProducer(t *testing.T) {
 						return err
 					}
 
-					if job.Kind != (OperationArgs{}).Kind() {
+					if job.Kind != (jobs.OperationArgs{}).Kind() {
 						return fmt.Errorf(
 							"unexpected job kind: %s",
 							job.Kind,
 						)
 					}
 
-					if job.Queue != OperationQueue {
+					if job.Queue != jobs.OperationQueue {
 						return fmt.Errorf(
 							"unexpected queue: %s",
 							job.Queue,
 						)
 					}
 
-					if job.MaxAttempts != OperationMaxAttempts {
+					if job.MaxAttempts != jobs.OperationMaxAttempts {
 						return fmt.Errorf(
 							"unexpected maximum attempts: %d",
 							job.MaxAttempts,
@@ -215,7 +222,7 @@ func TestRiverProducer(t *testing.T) {
 						return errors.New("duplicate job created")
 					}
 
-					_, err = producer.client.JobGet(
+					_, err = inspect.JobGet(
 						ctx,
 						jobID,
 					)
@@ -248,7 +255,7 @@ func TestRiverProducer(t *testing.T) {
 
 			_, workspaceErr := dbq.Get[model.Workspace](ctx, store.Session().ORM, workspaceID)
 
-			_, jobErr := producer.client.JobGet(
+			_, jobErr := inspect.JobGet(
 				ctx,
 				jobID,
 			)

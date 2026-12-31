@@ -115,7 +115,6 @@ jobs:
       - name: Test worker concurrency and transactions
         run: |
           go test -race -count=1 -v \
-            ./internal/platform/jobs \
             ./internal/modules/operations \
             ./internal/app \
             ./internal/modules/agents/... \

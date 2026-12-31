@@ -1,13 +1,15 @@
-package config
+package config_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/platform/config"
 )
 
 func TestSecretsHistoricalReader(t *testing.T) {
 	t.Run("reader disabled by default", func(t *testing.T) {
-		cfg := secretsFromEnv(func(key string) string {
+		cfg := config.SecretsFromEnv(func(key string) string {
 			if key == "SWELLFIN_SECRETS_KEYRING_FILE" {
 				return "/etc/swellfin/keyring.json"
 			}
@@ -33,7 +35,7 @@ func TestSecretsHistoricalReader(t *testing.T) {
 			"SWELLFIN_SECRETS_READER_KEYRING_FILE": "/etc/swellfin/previous.json",
 		}
 
-		cfg := secretsFromEnv(func(key string) string {
+		cfg := config.SecretsFromEnv(func(key string) string {
 			return values[key]
 		})
 
@@ -57,7 +59,7 @@ func TestSecretsHistoricalReader(t *testing.T) {
 			"SWELLFIN_SECRETS_READER_OPENBAO_TOKEN_FILE":  "/etc/swellfin/openbao-token",
 		}
 
-		cfg := secretsFromEnv(func(key string) string {
+		cfg := config.SecretsFromEnv(func(key string) string {
 			return values[key]
 		})
 
@@ -121,7 +123,7 @@ func TestSecretsHistoricalReaderValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := secretsFromEnv(func(key string) string {
+			cfg := config.SecretsFromEnv(func(key string) string {
 				switch key {
 				case "SWELLFIN_SECRETS_PROVIDER":
 					return "local"
@@ -161,7 +163,7 @@ func TestLoadSecretMaintenance(t *testing.T) {
 		"/etc/swellfin/keyring.json",
 	)
 
-	cfg, err := LoadSecretMaintenance()
+	cfg, err := config.LoadSecretMaintenance()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +179,7 @@ func TestLoadSecretMaintenance(t *testing.T) {
 func TestLoadSecretMaintenanceRequiresDatabase(t *testing.T) {
 	t.Setenv("SWELLFIN_DATABASE_URL", "")
 
-	if _, err := LoadSecretMaintenance(); err == nil {
+	if _, err := config.LoadSecretMaintenance(); err == nil {
 		t.Fatal("maintenance must require a database URL")
 	}
 }

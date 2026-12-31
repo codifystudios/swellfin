@@ -1,4 +1,4 @@
-package encryption
+package encryption_test
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
 
 func TestLegacySecretBindingCompatibility(t *testing.T) {
@@ -29,7 +31,7 @@ func TestLegacySecretBindingCompatibility(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			binding := Binding{
+			binding := encryption.Binding{
 				WorkspaceID:   workspaceID,
 				EnvironmentID: tt.environmentID,
 				SecretID:      secretID,
@@ -45,10 +47,13 @@ func TestLegacySecretBindingCompatibility(t *testing.T) {
 			expected = append(expected, secretID[:]...)
 			expected = append(expected, versionID[:]...)
 
-			actual, err := binding.bytes()
-			if err != nil {
+			// Every provider is handed the context that a secret is bound to.
+			recorder := &bindingRecorder{KeyProvider: testLocal(t, "binding-key", 1, testKeyEntry(t, 1))}
+			if _, err := testService(t, recorder).Seal(context.Background(), binding, []byte("value")); err != nil {
 				t.Fatal(err)
 			}
+
+			actual := recorder.binding
 
 			if !bytes.Equal(actual, expected) {
 				t.Fatal("legacy encryption context changed")
@@ -69,7 +74,7 @@ func TestProjectEnvelopeBinding(t *testing.T) {
 
 	service := testService(t, provider)
 
-	binding := Binding{
+	binding := encryption.Binding{
 		WorkspaceID: uuid.New(),
 		ProjectID:   uuid.New(),
 		SecretID:    uuid.New(),
@@ -101,42 +106,42 @@ func TestProjectEnvelopeBinding(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		modify func(*Binding)
+		modify func(*encryption.Binding)
 	}{
 		{
 			name: "foreign workspace",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.WorkspaceID = uuid.New()
 			},
 		},
 		{
 			name: "foreign project",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.ProjectID = uuid.New()
 			},
 		},
 		{
 			name: "workspace scope",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.ProjectID = uuid.Nil
 			},
 		},
 		{
 			name: "environment scope with identical resource ID",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.EnvironmentID = b.ProjectID
 				b.ProjectID = uuid.Nil
 			},
 		},
 		{
 			name: "foreign secret",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.SecretID = uuid.New()
 			},
 		},
 		{
 			name: "foreign version",
-			modify: func(b *Binding) {
+			modify: func(b *encryption.Binding) {
 				b.VersionID = uuid.New()
 			},
 		},
@@ -180,7 +185,7 @@ func TestProjectEnvelopeBinding(t *testing.T) {
 			value,
 		)
 
-		if !errors.Is(err, ErrInvalidContext) {
+		if !errors.Is(err, encryption.ErrInvalidContext) {
 			t.Fatal("ambiguous scope accepted")
 		}
 
@@ -190,7 +195,7 @@ func TestProjectEnvelopeBinding(t *testing.T) {
 			envelope,
 		)
 
-		if !errors.Is(err, ErrInvalidContext) {
+		if !errors.Is(err, encryption.ErrInvalidContext) {
 			t.Fatal("ambiguous scope accepted during decryption")
 		}
 	})
@@ -202,7 +207,7 @@ func TestProjectEnvelopeKeyRotation(t *testing.T) {
 	oldKey := testKeyEntry(t, 1)
 	newKey := testKeyEntry(t, 2)
 
-	binding := Binding{
+	binding := encryption.Binding{
 		WorkspaceID: uuid.New(),
 		ProjectID:   uuid.New(),
 		SecretID:    uuid.New(),
@@ -288,7 +293,19 @@ func TestProjectEnvelopeKeyRotation(t *testing.T) {
 		original,
 	)
 
-	if !errors.Is(err, ErrKeyUnavailable) {
+	if !errors.Is(err, encryption.ErrKeyUnavailable) {
 		t.Fatal("historical wrapping key unexpectedly available")
 	}
+}
+
+type bindingRecorder struct {
+	encryption.KeyProvider
+
+	binding []byte
+}
+
+func (r *bindingRecorder) Wrap(ctx context.Context, dek, binding []byte) (encryption.WrappedKey, error) {
+	r.binding = bytes.Clone(binding)
+
+	return r.KeyProvider.Wrap(ctx, dek, binding)
 }

@@ -1,7 +1,8 @@
-package jobs
+package jobs_test
 
 import (
 	"context"
+	"database/sql"
 	"net/url"
 	"os"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/codify-studios/swellfin/internal/platform/database"
+	"github.com/codify-studios/swellfin/internal/platform/jobs"
 )
 
 func TestRiverMigrations(t *testing.T) {
@@ -42,46 +44,43 @@ func TestRiverMigrations(t *testing.T) {
 		}
 	})
 
-	db := store.SQLDB()
+	// The migrations use the public schema, so the test gets a database of its own.
+	name := "river_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	identifier := pgx.Identifier{name}.Sanitize()
 
-	schema := "river_test_" +
-		strings.ReplaceAll(uuid.NewString(), "-", "")
-
-	identifier := pgx.Identifier{schema}.Sanitize()
-
-	_, err = db.ExecContext(
-		ctx,
-		"CREATE SCHEMA "+identifier,
-	)
-	if err != nil {
+	if _, err := store.SQLDB().ExecContext(ctx, "CREATE DATABASE "+identifier); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(
-			context.Background(),
-			10*time.Second,
-		)
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		_, err := db.ExecContext(
-			cleanupCtx,
-			"DROP SCHEMA "+identifier+" CASCADE",
-		)
-		if err != nil {
-			t.Errorf("cleanup migration schema: %v", err)
+		if _, err := store.SQLDB().ExecContext(cleanupCtx, "DROP DATABASE "+identifier+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop database: %v", err)
 		}
 	})
 
+	ownURL := *parsedURL
+	ownURL.Path = "/" + name
+
+	db, err := sql.Open("pgx", ownURL.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Closed before the database is dropped.
+	t.Cleanup(func() { _ = db.Close() })
+
 	t.Log("rejecting missing migrations")
 
-	if err := checkMigrations(ctx, db, schema); err == nil {
+	if err := jobs.CheckMigrations(ctx, db); err == nil {
 		t.Fatal("expected missing migration error")
 	}
 
 	t.Log("applying River migrations to an empty schema")
 
-	applied, err := migrateUp(ctx, db, schema)
+	applied, err := jobs.MigrateUp(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +91,7 @@ func TestRiverMigrations(t *testing.T) {
 
 	t.Log("validating applied migrations")
 
-	if err := checkMigrations(ctx, db, schema); err != nil {
+	if err := jobs.CheckMigrations(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 
@@ -109,10 +108,9 @@ func TestRiverMigrations(t *testing.T) {
 			`SELECT EXISTS (
 				SELECT 1
 				FROM information_schema.tables
-				WHERE table_schema = $1
-				AND table_name = $2
+				WHERE table_schema = 'public'
+				AND table_name = $1
 			)`,
-			schema,
 			table,
 		).Scan(&exists)
 		if err != nil {
@@ -126,7 +124,7 @@ func TestRiverMigrations(t *testing.T) {
 
 	t.Log("verifying migration idempotency")
 
-	applied, err = migrateUp(ctx, db, schema)
+	applied, err = jobs.MigrateUp(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +136,7 @@ func TestRiverMigrations(t *testing.T) {
 		)
 	}
 
-	if err := checkMigrations(ctx, db, schema); err != nil {
+	if err := jobs.CheckMigrations(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 }

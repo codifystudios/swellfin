@@ -1,4 +1,4 @@
-package agentpki
+package agentpki_test
 
 import (
 	"crypto/mldsa"
@@ -12,15 +12,16 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
+	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 )
 
 func TestVerifyClientCertificate(t *testing.T) {
-	authority, err := GenerateAuthority()
+	authority, err := agentpki.GenerateAuthority()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, csr, err := GenerateKeyAndCSR()
+	_, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,17 +69,17 @@ func TestVerifyClientCertificate(t *testing.T) {
 }
 
 func TestVerifyClientCertificateRejection(t *testing.T) {
-	authority, err := GenerateAuthority()
+	authority, err := agentpki.GenerateAuthority()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	foreignAuthority, err := GenerateAuthority()
+	foreignAuthority, err := agentpki.GenerateAuthority()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, csr, err := GenerateKeyAndCSR()
+	_, csr, err := agentpki.GenerateKeyAndCSR()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestVerifyClientCertificateRejection(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		authority *Authority
+		authority *agentpki.Authority
 		der       []byte
 		now       time.Time
 	}{
@@ -192,11 +193,11 @@ func TestVerifyClientCertificateRejection(t *testing.T) {
 					test.now,
 				)
 
-			if !errors.Is(err, ErrInvalidClientCertificate) {
+			if !errors.Is(err, agentpki.ErrInvalidClientCertificate) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			if verified != (VerifiedCredential{}) {
+			if verified != (agentpki.VerifiedCredential{}) {
 				t.Fatal("rejected certificate returned a credential")
 			}
 		})
@@ -204,10 +205,7 @@ func TestVerifyClientCertificateRejection(t *testing.T) {
 }
 
 func TestVerifyClientCertificateProfile(t *testing.T) {
-	authority, err := GenerateAuthority()
-	if err != nil {
-		t.Fatal(err)
-	}
+	authority, caCertificate, caKey := newTestCA(t)
 
 	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
@@ -307,39 +305,53 @@ func TestVerifyClientCertificateProfile(t *testing.T) {
 			"excessive lifetime",
 			func(cert *x509.Certificate) {
 				cert.NotAfter = cert.NotBefore.
-					Add(CredentialLifetime + time.Second)
+					Add(agentpki.CredentialLifetime + time.Second)
 			},
 		},
 	}
 
+	profile := func() *x509.Certificate {
+		notBefore := now.Add(-time.Minute)
+
+		return &x509.Certificate{
+			SerialNumber: new(big.Int).SetBytes(
+				identity.CredentialID[:],
+			),
+			SignatureAlgorithm:    x509.MLDSA65,
+			NotBefore:             notBefore,
+			NotAfter:              notBefore.Add(agentpki.CredentialLifetime),
+			BasicConstraintsValid: true,
+			KeyUsage:              x509.KeyUsageDigitalSignature,
+			ExtKeyUsage: []x509.ExtKeyUsage{
+				x509.ExtKeyUsageClientAuth,
+			},
+			URIs: []*url.URL{identityURI},
+		}
+	}
+
+	sign := func(t *testing.T, template *x509.Certificate) []byte {
+		t.Helper()
+
+		der, err := x509.CreateCertificate(rand.Reader, template, caCertificate, publicKey, caKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return der
+	}
+
+	// The rejections below mean something only if the unchanged profile passes.
+	if _, err := authority.VerifyClientCertificate(sign(t, profile()), now); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			notBefore := now.Add(-time.Minute)
-
-			template := &x509.Certificate{
-				SerialNumber: new(big.Int).SetBytes(
-					identity.CredentialID[:],
-				),
-				SignatureAlgorithm:    x509.MLDSA65,
-				NotBefore:             notBefore,
-				NotAfter:              notBefore.Add(CredentialLifetime),
-				BasicConstraintsValid: true,
-				KeyUsage:              x509.KeyUsageDigitalSignature,
-				ExtKeyUsage: []x509.ExtKeyUsage{
-					x509.ExtKeyUsageClientAuth,
-				},
-				URIs: []*url.URL{identityURI},
-			}
+			template := profile()
 
 			test.configure(template)
 
-			der, err := x509.CreateCertificate(
-				rand.Reader,
-				template,
-				authority.certificate,
-				publicKey,
-				authority.privateKey,
-			)
+			der := sign(t, template)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -349,11 +361,11 @@ func TestVerifyClientCertificateProfile(t *testing.T) {
 				now,
 			)
 
-			if !errors.Is(err, ErrInvalidClientCertificate) {
+			if !errors.Is(err, agentpki.ErrInvalidClientCertificate) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			if verified != (VerifiedCredential{}) {
+			if verified != (agentpki.VerifiedCredential{}) {
 				t.Fatal("rejected certificate returned a credential")
 			}
 		})
