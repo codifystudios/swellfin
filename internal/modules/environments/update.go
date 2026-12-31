@@ -51,9 +51,7 @@ func (s *Service) Update(
 				)
 			}
 
-			validated, err := validateCreateInput(
-				CreateInput(input),
-			)
+			validated, err := CreateInput(input).Normalize()
 			if err != nil {
 				return err
 			}

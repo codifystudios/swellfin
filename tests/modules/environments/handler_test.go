@@ -68,7 +68,7 @@ func (f fixture) environmentAudit(t *testing.T) []string {
 	})
 }
 
-func TestEnvironmentLifecycle(t *testing.T) {
+func TestEnvironmentLifecycleOverHTTP(t *testing.T) {
 	f := newFixture(t)
 
 	created := apitest.Decode[environments.Summary](t,

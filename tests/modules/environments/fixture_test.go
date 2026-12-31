@@ -1,4 +1,4 @@
-package environments
+package environments_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -19,7 +20,7 @@ import (
 type environmentFixture struct {
 	client         *gorm.DB
 	store          *database.Store
-	service        *Service
+	service        *environments.Service
 	projectService *projects.Service
 
 	workspaceID      uuid.UUID
@@ -51,7 +52,7 @@ func newEnvironmentFixture(
 	fixture := environmentFixture{
 		client: client,
 		store:  store,
-		service: NewService(
+		service: environments.NewService(
 			store,
 			workspaceService,
 		),
@@ -308,7 +309,7 @@ func createTestEnvironment(
 	workspaceID uuid.UUID,
 	projectID uuid.UUID,
 	slug string,
-) Summary {
+) environments.Summary {
 	t.Helper()
 
 	result, err := fixture.service.Create(
@@ -316,7 +317,7 @@ func createTestEnvironment(
 		asUser(actorID),
 		workspaceID,
 		projectID,
-		CreateInput{
+		environments.CreateInput{
 			Name:        slug,
 			Slug:        slug,
 			Description: "Integration test environment",
@@ -331,7 +332,7 @@ func createTestEnvironment(
 
 func environmentTestID(
 	t *testing.T,
-	item Summary,
+	item environments.Summary,
 ) uuid.UUID {
 	t.Helper()
 
@@ -394,8 +395,8 @@ func requireEnvironmentAuditEvent(
 
 func requireEnvironmentState(
 	t *testing.T,
-	expected Summary,
-	actual Summary,
+	expected environments.Summary,
+	actual environments.Summary,
 ) {
 	t.Helper()
 

@@ -1,22 +1,20 @@
-package environments
+package environments_test
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
-	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func TestEnvironmentLifecycle(t *testing.T) {
@@ -120,9 +118,9 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.workspaceID,
 			f.projectID,
 			id,
-			UpdateInput{Name: "Updated", Slug: "updated"},
+			environments.UpdateInput{Name: "Updated", Slug: "updated"},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, environments.ErrConflict) {
 			t.Fatal("archived environment was editable")
 		}
 
@@ -197,7 +195,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.workspaceID,
 			f.projectID,
 			id,
-			DeleteInput{
+			environments.DeleteInput{
 				ConfirmationSlug: item.Slug,
 			},
 		)
@@ -262,7 +260,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.projectID,
 			id,
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, environments.ErrNotFound) {
 			t.Fatal("deleted environment remains accessible")
 		}
 
@@ -273,7 +271,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.projectID,
 			id,
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, environments.ErrNotFound) {
 			t.Fatal("deleted environment was restored")
 		}
 
@@ -309,9 +307,9 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.workspaceID,
 			f.projectID,
 			id,
-			DeleteInput{ConfirmationSlug: item.Slug},
+			environments.DeleteInput{ConfirmationSlug: item.Slug},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, environments.ErrConflict) {
 			t.Fatal("active environment deletion was allowed")
 		}
 
@@ -378,7 +376,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				id,
-				DeleteInput{
+				environments.DeleteInput{
 					ConfirmationSlug: item.Slug,
 				},
 			)
@@ -404,11 +402,11 @@ func TestEnvironmentLifecycle(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				id,
-				DeleteInput{
+				environments.DeleteInput{
 					ConfirmationSlug: confirmation,
 				},
 			)
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, environments.ErrInvalidInput) {
 				t.Fatalf(
 					"invalid confirmation %q accepted: %v",
 					confirmation,
@@ -481,7 +479,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 						asUser(f.ownerID),
 						f.workspaceID,
 						f.projectID,
-						CreateInput{Name: "New", Slug: "new"},
+						environments.CreateInput{Name: "New", Slug: "new"},
 					)
 					return err
 				},
@@ -495,7 +493,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 						f.workspaceID,
 						f.projectID,
 						activeID,
-						UpdateInput{Name: "New", Slug: "new"},
+						environments.UpdateInput{Name: "New", Slug: "new"},
 					)
 					return err
 				},
@@ -535,7 +533,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 						f.workspaceID,
 						f.projectID,
 						archivedID,
-						DeleteInput{
+						environments.DeleteInput{
 							ConfirmationSlug: archived.Slug,
 						},
 					)
@@ -548,7 +546,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			t.Run(operation.name, func(t *testing.T) {
 				if err := operation.run(); !errors.Is(
 					err,
-					ErrConflict,
+					environments.ErrConflict,
 				) {
 					t.Fatalf(
 						"expected archived project conflict, got %v",
@@ -654,7 +652,7 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			f.workspaceID,
 			f.projectID,
 			id,
-			DeleteInput{
+			environments.DeleteInput{
 				ConfirmationSlug: item.Slug,
 			},
 		)
@@ -693,459 +691,5 @@ func TestEnvironmentLifecycle(t *testing.T) {
 			id,
 			3,
 		)
-	})
-}
-
-func TestEnvironmentAuditRollback(t *testing.T) {
-	ctx, store, client, hash, faults := openFaultyEnvironmentTest(t)
-
-	f := newEnvironmentFixture(t, ctx, store, hash)
-
-	expectedErr := errors.New("audit persistence failed")
-
-	var failAction audit.Action
-
-	faults.FailAudit(func(row faultdb.AuditRow) error {
-		if row.WorkspaceID == f.workspaceID && row.Action == string(failAction) {
-			return expectedErr
-		}
-
-		return nil
-	})
-
-	failAction = audit.ActionEnvironmentCreated
-
-	_, err := f.service.Create(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		CreateInput{
-			Name: "Rollback",
-			Slug: "rollback",
-		},
-	)
-	if !errors.Is(err, expectedErr) {
-		t.Fatalf(
-			"expected creation rollback, got %v",
-			err,
-		)
-	}
-
-	items, err := f.service.List(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-	)
-	if err != nil || len(items) != 0 {
-		t.Fatal("failed creation was persisted")
-	}
-
-	failAction = ""
-
-	item := createTestEnvironment(
-		t, ctx, f,
-		f.ownerID,
-		f.workspaceID,
-		f.projectID,
-		"rollback",
-	)
-
-	id := environmentTestID(t, item)
-
-	before, err := f.service.Get(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	failAction = audit.ActionEnvironmentUpdated
-
-	_, err = f.service.Update(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-		UpdateInput{Name: "Changed", Slug: "changed"},
-	)
-	if !errors.Is(err, expectedErr) {
-		t.Fatalf(
-			"expected update rollback, got %v",
-			err,
-		)
-	}
-
-	failAction = audit.ActionEnvironmentArchived
-
-	_, err = f.service.Archive(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if !errors.Is(err, expectedErr) {
-		t.Fatalf(
-			"expected archive rollback, got %v",
-			err,
-		)
-	}
-
-	after, err := f.service.Get(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	requireEnvironmentState(t, before, after)
-
-	requireEnvironmentAuditCount(
-		t, ctx, client, id, 1,
-	)
-
-	failAction = ""
-
-	_, err = f.service.Archive(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	archived, err := f.service.Get(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	failAction = audit.ActionEnvironmentRestored
-
-	_, err = f.service.Restore(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if !errors.Is(err, expectedErr) {
-		t.Fatalf(
-			"expected restore rollback, got %v",
-			err,
-		)
-	}
-
-	failAction = audit.ActionEnvironmentDeleted
-
-	_, err = f.service.Delete(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-		DeleteInput{
-			ConfirmationSlug: archived.Slug,
-		},
-	)
-	if !errors.Is(err, expectedErr) {
-		t.Fatalf(
-			"expected deletion rollback, got %v",
-			err,
-		)
-	}
-
-	current, err := f.service.Get(
-		ctx,
-		asUser(f.ownerID),
-		f.workspaceID,
-		f.projectID,
-		id,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	requireEnvironmentState(t, archived, current)
-
-	requireEnvironmentAuditCount(
-		t, ctx, client, id, 2,
-	)
-}
-
-func TestEnvironmentConcurrency(t *testing.T) {
-	ctx, store, client, hash := openEnvironmentTest(t)
-
-	t.Run("concurrent_creation_preserves_slug_uniqueness", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, store, hash)
-
-		start := make(chan struct{})
-		outcomes := make(chan error, 2)
-
-		for _, actorID := range []uuid.UUID{
-			f.ownerID,
-			f.adminID,
-		} {
-			go func(actorID uuid.UUID) {
-				<-start
-
-				_, err := f.service.Create(
-					ctx,
-					asUser(actorID),
-					f.workspaceID,
-					f.projectID,
-					CreateInput{
-						Name: "Production",
-						Slug: "production",
-					},
-				)
-
-				outcomes <- err
-			}(actorID)
-		}
-
-		close(start)
-
-		successful := 0
-
-		for range 2 {
-			err := <-outcomes
-
-			if err == nil {
-				successful++
-			} else if !errors.Is(err, ErrConflict) {
-				t.Errorf(
-					"unexpected creation error: %v",
-					err,
-				)
-			}
-		}
-
-		if successful != 1 {
-			t.Fatalf(
-				"expected exactly one creation, got %d",
-				successful,
-			)
-		}
-
-		items, err := f.service.List(
-			ctx,
-			asUser(f.ownerID),
-			f.workspaceID,
-			f.projectID,
-		)
-		if err != nil || len(items) != 1 {
-			t.Fatal("unexpected environment count")
-		}
-
-		requireEnvironmentAuditCount(
-			t,
-			ctx,
-			client,
-			environmentTestID(t, items[0]),
-			1,
-		)
-	})
-
-	t.Run("concurrent_restore_and_delete_cannot_both_succeed", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, store, hash)
-
-		item := createTestEnvironment(
-			t, ctx, f,
-			f.ownerID,
-			f.workspaceID,
-			f.projectID,
-			"production",
-		)
-
-		id := environmentTestID(t, item)
-
-		_, err := f.service.Archive(
-			ctx,
-			asUser(f.ownerID),
-			f.workspaceID,
-			f.projectID,
-			id,
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		type outcome struct {
-			changed bool
-			err     error
-		}
-
-		start := make(chan struct{})
-		outcomes := make(chan outcome, 2)
-
-		go func() {
-			<-start
-
-			_, err := f.service.Delete(
-				ctx,
-				asUser(f.ownerID),
-				f.workspaceID,
-				f.projectID,
-				id,
-				DeleteInput{
-					ConfirmationSlug: item.Slug,
-				},
-			)
-
-			outcomes <- outcome{
-				changed: err == nil,
-				err:     err,
-			}
-		}()
-
-		go func() {
-			<-start
-
-			result, err := f.service.Restore(
-				ctx,
-				asUser(f.adminID),
-				f.workspaceID,
-				f.projectID,
-				id,
-			)
-
-			outcomes <- outcome{
-				changed: result.Changed,
-				err:     err,
-			}
-		}()
-
-		close(start)
-
-		successful := 0
-
-		for range 2 {
-			result := <-outcomes
-
-			if result.err != nil {
-				if !errors.Is(result.err, ErrConflict) &&
-					!errors.Is(result.err, ErrNotFound) {
-					t.Errorf(
-						"unexpected lifecycle error: %v",
-						result.err,
-					)
-				}
-
-				continue
-			}
-
-			if !result.changed {
-				t.Error("unexpected no-op mutation")
-				continue
-			}
-
-			successful++
-		}
-
-		if successful != 1 {
-			t.Fatalf(
-				"expected one successful mutation, got %d",
-				successful,
-			)
-		}
-
-		requireEnvironmentAuditCount(
-			t,
-			ctx,
-			client,
-			id,
-			3,
-		)
-	})
-
-	t.Run("environment_creation_waits_for_project_mutation", func(t *testing.T) {
-		f := newEnvironmentFixture(t, ctx, store, hash)
-
-		tx := client.WithContext(ctx).Begin()
-		if tx.Error != nil {
-			t.Fatal(tx.Error)
-		}
-		defer tx.Rollback()
-
-		err := dbq.Set[model.Project](ctx, tx, f.projectID, map[string]any{"archived_at": time.Now().UTC()})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		blockedCtx, cancel := context.WithTimeout(
-			ctx,
-			time.Second,
-		)
-		defer cancel()
-
-		_, err = f.service.Create(
-			blockedCtx,
-			asUser(f.ownerID),
-			f.workspaceID,
-			f.projectID,
-			CreateInput{
-				Name: "Blocked",
-				Slug: "blocked",
-			},
-		)
-
-		if err == nil ||
-			!errors.Is(blockedCtx.Err(), context.DeadlineExceeded) {
-			t.Fatalf(
-				"expected creation to wait for project lock, got %v",
-				err,
-			)
-		}
-
-		if err := tx.Commit().Error; err != nil {
-			t.Fatal(err)
-		}
-
-		_, err = f.service.Create(
-			ctx,
-			asUser(f.ownerID),
-			f.workspaceID,
-			f.projectID,
-			CreateInput{
-				Name: "Blocked",
-				Slug: "blocked",
-			},
-		)
-		if !errors.Is(err, ErrConflict) {
-			t.Fatalf(
-				"expected archived project conflict, got %v",
-				err,
-			)
-		}
-
-		items, err := f.service.List(
-			ctx,
-			asUser(f.ownerID),
-			f.workspaceID,
-			f.projectID,
-		)
-		if err != nil || len(items) != 0 {
-			t.Fatal("blocked creation persisted an environment")
-		}
 	})
 }

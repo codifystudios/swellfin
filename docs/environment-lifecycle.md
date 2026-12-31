@@ -315,7 +315,7 @@ in [Local Development](development.md).
 Environment service tests:
 
 ```bash
-go test -count=1 -v ./internal/modules/environments
+go test -count=1 -v ./tests/modules/environments
 ```
 
 API tests:

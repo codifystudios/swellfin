@@ -187,7 +187,7 @@ Configure the isolated PostgreSQL test service as described
 in [Local Development](development.md), then run:
 
 ```bash
-go test -count=1 -v ./internal/modules/environments \
+go test -count=1 -v ./tests/modules/environments \
   -run '^(TestDeploymentTarget|TestEnvironmentTargetBinding)'
 
 go test -count=1 -v ./tests/modules/targets ./tests/platform/realtime/events

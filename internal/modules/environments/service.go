@@ -172,7 +172,7 @@ func (s *Service) Create(
 			model.RoleMember,
 		},
 		func(tx database.Tx) error {
-			validated, err := validateCreateInput(input)
+			validated, err := input.Normalize()
 			if err != nil {
 				return err
 			}
