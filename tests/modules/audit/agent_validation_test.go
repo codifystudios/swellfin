@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"errors"
@@ -6,55 +6,56 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateAgentEvents(t *testing.T) {
 	tests := []struct {
-		action      Action
-		resource    ResourceType
+		action      audit.Action
+		resource    audit.ResourceType
 		allowUser   bool
 		allowSystem bool
 	}{
 		{
-			action:    ActionAgentEnrollmentTokenCreated,
-			resource:  ResourceAgentEnrollmentToken,
+			action:    audit.ActionAgentEnrollmentTokenCreated,
+			resource:  audit.ResourceAgentEnrollmentToken,
 			allowUser: true,
 		},
 		{
-			action:      ActionAgentEnrollmentTokenRevoked,
-			resource:    ResourceAgentEnrollmentToken,
+			action:      audit.ActionAgentEnrollmentTokenRevoked,
+			resource:    audit.ResourceAgentEnrollmentToken,
 			allowUser:   true,
 			allowSystem: true,
 		},
 		{
-			action:      ActionAgentEnrollmentTokenConsumed,
-			resource:    ResourceAgentEnrollmentToken,
+			action:      audit.ActionAgentEnrollmentTokenConsumed,
+			resource:    audit.ResourceAgentEnrollmentToken,
 			allowSystem: true,
 		},
 		{
-			action:      ActionAgentEnrolled,
-			resource:    ResourceAgent,
+			action:      audit.ActionAgentEnrolled,
+			resource:    audit.ResourceAgent,
 			allowSystem: true,
 		},
 		{
-			action:    ActionAgentRevoked,
-			resource:  ResourceAgent,
+			action:    audit.ActionAgentRevoked,
+			resource:  audit.ResourceAgent,
 			allowUser: true,
 		},
 		{
-			action:      ActionAgentCredentialIssued,
-			resource:    ResourceAgentCredential,
+			action:      audit.ActionAgentCredentialIssued,
+			resource:    audit.ResourceAgentCredential,
 			allowSystem: true,
 		},
 		{
-			action:      ActionAgentCredentialActivated,
-			resource:    ResourceAgentCredential,
+			action:      audit.ActionAgentCredentialActivated,
+			resource:    audit.ResourceAgentCredential,
 			allowSystem: true,
 		},
 		{
-			action:      ActionAgentCredentialRevoked,
-			resource:    ResourceAgentCredential,
+			action:      audit.ActionAgentCredentialRevoked,
+			resource:    audit.ResourceAgentCredential,
 			allowUser:   true,
 			allowSystem: true,
 		},
@@ -62,7 +63,7 @@ func TestValidateAgentEvents(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(string(test.action), func(t *testing.T) {
-			event := Event{
+			event := audit.Event{
 				WorkspaceID:  uuid.New(),
 				Action:       test.action,
 				ResourceType: test.resource,
@@ -110,7 +111,7 @@ func TestValidateAgentEvents(t *testing.T) {
 					candidate.ActorType = actor.actorType
 					candidate.ActorID = actor.actorID
 
-					err := validateEvent(candidate)
+					err := candidate.Validate()
 
 					if actor.allowed {
 						if err != nil {
@@ -125,7 +126,7 @@ func TestValidateAgentEvents(t *testing.T) {
 						return
 					}
 
-					if !errors.Is(err, ErrInvalidEvent) {
+					if !errors.Is(err, audit.ErrInvalidEvent) {
 						t.Fatalf(
 							"expected invalid audit event, got %v",
 							err,
@@ -139,54 +140,54 @@ func TestValidateAgentEvents(t *testing.T) {
 
 func testInvalidAgentEventFields(
 	t *testing.T,
-	event Event,
+	event audit.Event,
 ) {
 	t.Helper()
 
 	tests := []struct {
 		name   string
-		mutate func(*Event)
+		mutate func(*audit.Event)
 	}{
 		{
 			name: "missing_workspace",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.WorkspaceID = uuid.Nil
 			},
 		},
 		{
 			name: "missing_resource",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ResourceID = uuid.Nil
 			},
 		},
 		{
 			name: "wrong_resource_type",
-			mutate: func(event *Event) {
-				event.ResourceType = ResourceProject
+			mutate: func(event *audit.Event) {
+				event.ResourceType = audit.ResourceProject
 			},
 		},
 		{
 			name: "missing_request_id",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.RequestID = uuid.Nil
 			},
 		},
 		{
 			name: "denied_outcome",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.Outcome = model.OutcomeDenied
 			},
 		},
 		{
 			name: "failed_outcome",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.Outcome = model.OutcomeFailure
 			},
 		},
 		{
 			name: "unsupported_action",
-			mutate: func(event *Event) {
-				event.Action = Action("agent.unknown")
+			mutate: func(event *audit.Event) {
+				event.Action = audit.Action("agent.unknown")
 			},
 		},
 	}
@@ -197,9 +198,9 @@ func testInvalidAgentEventFields(
 
 			test.mutate(&candidate)
 
-			err := validateEvent(candidate)
+			err := candidate.Validate()
 
-			if !errors.Is(err, ErrInvalidEvent) {
+			if !errors.Is(err, audit.ErrInvalidEvent) {
 				t.Fatalf(
 					"expected invalid audit event, got %v",
 					err,

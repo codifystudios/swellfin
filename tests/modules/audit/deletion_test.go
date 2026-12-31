@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"errors"
@@ -6,23 +6,24 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestValidateProjectDeletedEvent(t *testing.T) {
-	validEvent := Event{
+	validEvent := audit.Event{
 		WorkspaceID:  uuid.New(),
 		ActorType:    model.ActorTypeUser,
 		ActorID:      uuid.New(),
-		Action:       ActionProjectDeleted,
-		ResourceType: ResourceProject,
+		Action:       audit.ActionProjectDeleted,
+		ResourceType: audit.ResourceProject,
 		ResourceID:   uuid.New(),
 		Outcome:      model.OutcomeSuccess,
 		RequestID:    uuid.New(),
 	}
 
 	t.Run("accepts valid deletion event", func(t *testing.T) {
-		if err := validateEvent(validEvent); err != nil {
+		if err := validEvent.Validate(); err != nil {
 			t.Fatalf(
 				"expected valid project deletion event, got %v",
 				err,
@@ -34,7 +35,7 @@ func TestValidateProjectDeletedEvent(t *testing.T) {
 		event := validEvent
 		event.RequestID = uuid.Nil
 
-		if err := validateEvent(event); err != nil {
+		if err := event.Validate(); err != nil {
 			t.Fatalf(
 				"expected valid deletion event without request ID, got %v",
 				err,
@@ -44,41 +45,41 @@ func TestValidateProjectDeletedEvent(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		mutate func(*Event)
+		mutate func(*audit.Event)
 	}{
 		{
 			name: "missing workspace",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.WorkspaceID = uuid.Nil
 			},
 		},
 		{
 			name: "missing actor",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ActorID = uuid.Nil
 			},
 		},
 		{
 			name: "missing resource",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ResourceID = uuid.Nil
 			},
 		},
 		{
 			name: "invalid actor type",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.ActorType = model.ActorTypeSystem
 			},
 		},
 		{
 			name: "invalid resource type",
-			mutate: func(event *Event) {
-				event.ResourceType = ResourceUser
+			mutate: func(event *audit.Event) {
+				event.ResourceType = audit.ResourceUser
 			},
 		},
 		{
 			name: "invalid outcome",
-			mutate: func(event *Event) {
+			mutate: func(event *audit.Event) {
 				event.Outcome = model.Outcome("invalid")
 			},
 		},
@@ -90,9 +91,9 @@ func TestValidateProjectDeletedEvent(t *testing.T) {
 
 			test.mutate(&event)
 
-			err := validateEvent(event)
+			err := event.Validate()
 
-			if !errors.Is(err, ErrInvalidEvent) {
+			if !errors.Is(err, audit.ErrInvalidEvent) {
 				t.Fatalf(
 					"expected invalid audit event, got %v",
 					err,

@@ -1,4 +1,4 @@
-package auth
+package auth_test
 
 import (
 	"context"
@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/modules/auth"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/gorm"
 
@@ -122,8 +125,8 @@ func newSetupTestClient(
 	return ctx, store, faults
 }
 
-func testSetupInput() SetupInput {
-	return SetupInput{
+func testSetupInput() auth.SetupInput {
+	return auth.SetupInput{
 		Email:         "owner@example.test",
 		DisplayName:   "Test Owner",
 		Password:      "integration-test-password",
@@ -197,7 +200,7 @@ func TestSetupAudit(t *testing.T) {
 
 		input := testSetupInput()
 
-		if err := Setup(ctx, store, input); err != nil {
+		if err := auth.Setup(ctx, store, input); err != nil {
 			t.Fatal(err)
 		}
 
@@ -249,7 +252,7 @@ func TestSetupAudit(t *testing.T) {
 		ctx, store, _ := newSetupTestClient(t)
 		client := store.Session().ORM
 
-		if err := Setup(
+		if err := auth.Setup(
 			ctx,
 			store,
 			testSetupInput(),
@@ -274,13 +277,13 @@ func TestSetupAudit(t *testing.T) {
 
 		input := testSetupInput()
 
-		if err := Setup(ctx, store, input); err != nil {
+		if err := auth.Setup(ctx, store, input); err != nil {
 			t.Fatal(err)
 		}
 
 		input.Email = "another-owner@example.test"
 
-		if err := Setup(ctx, store, input); err == nil {
+		if err := auth.Setup(ctx, store, input); err == nil {
 			t.Fatal("repeated initialization was accepted")
 		}
 
@@ -297,7 +300,7 @@ func TestSetupAudit(t *testing.T) {
 			return auditError
 		})
 
-		err := Setup(
+		err := auth.Setup(
 			ctx,
 			store,
 			testSetupInput(),
@@ -320,7 +323,7 @@ func TestSetupAudit(t *testing.T) {
 		input := testSetupInput()
 		input.Email = "invalid-email"
 
-		if err := Setup(ctx, store, input); err == nil {
+		if err := auth.Setup(ctx, store, input); err == nil {
 			t.Fatal("invalid setup was accepted")
 		}
 

@@ -32,7 +32,7 @@ func (s *Service) Record(
 		event.RequestID = requestID
 	}
 
-	if err := validateEvent(event); err != nil {
+	if err := event.Validate(); err != nil {
 		return err
 	}
 
@@ -67,7 +67,8 @@ func optional(id uuid.UUID) *uuid.UUID {
 	return &id
 }
 
-func validateEvent(event Event) error {
+// Validate reports whether the event is one that Record accepts.
+func (event Event) Validate() error {
 	switch event.Action {
 	case ActionProjectCreated,
 		ActionProjectUpdated,

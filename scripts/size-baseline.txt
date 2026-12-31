@@ -8,7 +8,6 @@ lines 574 internal/modules/agents/enrollment_test.go
 lines 531 internal/modules/agents/revocation_test.go
 lines 561 internal/modules/agents/rotation_test.go
 lines 568 internal/modules/agents/session_test.go
-lines 744 internal/modules/auth/handler_test.go
 lines 1151 internal/modules/environments/lifecycle_test.go
 lines 716 internal/modules/environments/service_test.go
 lines 599 internal/modules/environments/target_service_test.go

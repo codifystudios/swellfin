@@ -11,17 +11,18 @@ var slugPattern = regexp.MustCompile(
 	`^[a-z0-9]+(-[a-z0-9]+)*$`,
 )
 
-func validateCreateInput(input CreateInput) (CreateInput, error) {
-	metadata, err := validateUpdateInput(UpdateInput{
+// Normalize trims the input and checks it against the rules for a new target.
+func (input CreateInput) Normalize() (CreateInput, error) {
+	metadata, err := UpdateInput{
 		Name:        input.Name,
 		Slug:        input.Slug,
 		Description: input.Description,
-	})
+	}.Normalize()
 	if err != nil {
 		return CreateInput{}, err
 	}
 
-	if !isSupportedProvider(input.Provider) {
+	if !SupportedProvider(input.Provider) {
 		return CreateInput{}, fmt.Errorf(
 			"%w: unsupported provider",
 			ErrInvalidInput,
@@ -36,7 +37,8 @@ func validateCreateInput(input CreateInput) (CreateInput, error) {
 	}, nil
 }
 
-func validateUpdateInput(input UpdateInput) (UpdateInput, error) {
+// Normalize trims the input and checks it against the rules for a target.
+func (input UpdateInput) Normalize() (UpdateInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Slug = strings.ToLower(strings.TrimSpace(input.Slug))
 	input.Description = strings.TrimSpace(input.Description)

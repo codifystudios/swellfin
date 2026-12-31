@@ -1,4 +1,4 @@
-package audit
+package audit_test
 
 import (
 	"errors"
@@ -6,43 +6,44 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 )
 
 func TestAgentCommandAuditValidation(t *testing.T) {
 	tests := []struct {
-		action    Action
+		action    audit.Action
 		actorType model.ActorType
 	}{
 		{
-			ActionAgentCommandQueued,
+			audit.ActionAgentCommandQueued,
 			model.ActorTypeUser,
 		},
 		{
-			ActionAgentCommandSucceeded,
+			audit.ActionAgentCommandSucceeded,
 			model.ActorTypeSystem,
 		},
 		{
-			ActionAgentCommandFailed,
+			audit.ActionAgentCommandFailed,
 			model.ActorTypeSystem,
 		},
 		{
-			ActionAgentCommandExpired,
+			audit.ActionAgentCommandExpired,
 			model.ActorTypeSystem,
 		},
 		{
-			ActionAgentCommandCanceled,
+			audit.ActionAgentCommandCanceled,
 			model.ActorTypeUser,
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(string(test.action), func(t *testing.T) {
-			event := Event{
+			event := audit.Event{
 				WorkspaceID:  uuid.New(),
 				ActorType:    test.actorType,
 				Action:       test.action,
-				ResourceType: ResourceAgentCommand,
+				ResourceType: audit.ResourceAgentCommand,
 				ResourceID:   uuid.New(),
 				Outcome:      model.OutcomeSuccess,
 				RequestID:    uuid.New(),
@@ -52,47 +53,47 @@ func TestAgentCommandAuditValidation(t *testing.T) {
 				event.ActorID = uuid.New()
 			}
 
-			if err := validateEvent(event); err != nil {
+			if err := event.Validate(); err != nil {
 				t.Fatalf("valid command event rejected: %v", err)
 			}
 
 			rejections := []struct {
 				name   string
-				mutate func(*Event)
+				mutate func(*audit.Event)
 			}{
 				{
 					name: "missing workspace",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						event.WorkspaceID = uuid.Nil
 					},
 				},
 				{
 					name: "missing resource",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						event.ResourceID = uuid.Nil
 					},
 				},
 				{
 					name: "missing request ID",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						event.RequestID = uuid.Nil
 					},
 				},
 				{
 					name: "incorrect resource type",
-					mutate: func(event *Event) {
-						event.ResourceType = ResourceAgent
+					mutate: func(event *audit.Event) {
+						event.ResourceType = audit.ResourceAgent
 					},
 				},
 				{
 					name: "incorrect outcome",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						event.Outcome = model.Outcome("failure")
 					},
 				},
 				{
 					name: "incorrect actor type",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						if event.ActorType == model.ActorTypeUser {
 							event.ActorType = model.ActorTypeSystem
 							event.ActorID = uuid.Nil
@@ -105,7 +106,7 @@ func TestAgentCommandAuditValidation(t *testing.T) {
 				},
 				{
 					name: "inconsistent actor identity",
-					mutate: func(event *Event) {
+					mutate: func(event *audit.Event) {
 						if event.ActorType == model.ActorTypeUser {
 							event.ActorID = uuid.Nil
 							return
@@ -122,8 +123,8 @@ func TestAgentCommandAuditValidation(t *testing.T) {
 
 					rejection.mutate(&invalid)
 
-					err := validateEvent(invalid)
-					if !errors.Is(err, ErrInvalidEvent) {
+					err := invalid.Validate()
+					if !errors.Is(err, audit.ErrInvalidEvent) {
 						t.Fatalf(
 							"expected invalid audit event, got %v",
 							err,

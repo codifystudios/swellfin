@@ -71,7 +71,8 @@ type ListResponse struct {
 	Targets []Summary `json:"targets"`
 }
 
-func providerCatalog() []ProviderDefinition {
+// Providers lists the providers a target can use.
+func Providers() []ProviderDefinition {
 	return []ProviderDefinition{
 		{
 			ID:          ProviderDocker,
@@ -86,8 +87,9 @@ func providerCatalog() []ProviderDefinition {
 	}
 }
 
-func isSupportedProvider(provider Provider) bool {
-	for _, definition := range providerCatalog() {
+// SupportedProvider reports whether targets can use the provider.
+func SupportedProvider(provider Provider) bool {
+	for _, definition := range Providers() {
 		if definition.ID == provider {
 			return true
 		}
@@ -105,5 +107,5 @@ func (s *Service) ListProviders(
 		return nil, err
 	}
 
-	return providerCatalog(), nil
+	return Providers(), nil
 }

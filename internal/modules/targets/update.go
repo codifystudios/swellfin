@@ -44,7 +44,7 @@ func (s *Service) Update(
 				return fmt.Errorf("%w: target is archived", ErrConflict)
 			}
 
-			validated, err := validateUpdateInput(input)
+			validated, err := input.Normalize()
 			if err != nil {
 				return err
 			}

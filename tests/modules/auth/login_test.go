@@ -1,9 +1,10 @@
-package auth
+package auth_test
 
 import (
 	"errors"
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
 )
@@ -12,11 +13,11 @@ func TestSetupAccountCanSignIn(t *testing.T) {
 	ctx, store, _ := newSetupTestClient(t)
 	input := testSetupInput()
 
-	if err := Setup(ctx, store, input); err != nil {
+	if err := auth.Setup(ctx, store, input); err != nil {
 		t.Fatal(err)
 	}
 
-	service, err := NewService(store.Session())
+	service, err := auth.NewService(store.Session())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,11 +32,11 @@ func TestSetupAccountCanSignIn(t *testing.T) {
 		t.Fatalf("current user: %v, %v", current.ID, err)
 	}
 
-	if _, err := service.Authenticate(ctx, input.Email, "another-password"); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := service.Authenticate(ctx, input.Email, "another-password"); !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Errorf("wrong password: %v", err)
 	}
 
-	if _, err := service.Authenticate(ctx, "nobody@example.test", input.Password); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := service.Authenticate(ctx, "nobody@example.test", input.Password); !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Errorf("unknown address: %v", err)
 	}
 
@@ -45,11 +46,11 @@ func TestSetupAccountCanSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := service.Authenticate(ctx, input.Email, input.Password); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := service.Authenticate(ctx, input.Email, input.Password); !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Errorf("inactive user signed in: %v", err)
 	}
 
-	if _, err := service.CurrentUser(ctx, account.ID.String()); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := service.CurrentUser(ctx, account.ID.String()); !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Errorf("inactive user kept the session: %v", err)
 	}
 }

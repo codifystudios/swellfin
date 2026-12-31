@@ -122,7 +122,7 @@ func (s *Service) Create(
 		caller,
 		workspaceID,
 		func(tx database.Tx) error {
-			validated, err := validateCreateInput(input)
+			validated, err := input.Normalize()
 			if err != nil {
 				return err
 			}

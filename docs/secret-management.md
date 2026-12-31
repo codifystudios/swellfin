@@ -459,7 +459,7 @@ go test -count=1 -v \
   ./tests/integrations/openbao \
   ./tests/app/keyproviders \
   ./internal/modules/secrets \
-  ./internal/modules/audit \
+  ./tests/modules/audit \
   ./tests/app/cli
 
 go test -count=1 -v ./tests/modules/secrets ./tests/platform/realtime/events
