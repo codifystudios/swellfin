@@ -89,7 +89,7 @@ cmd/             Server, worker, administration CLI and migration entry points
 db/migrations/   Versioned database migrations
 deploy/compose/  Local infrastructure configuration
 docs/            Project documentation
-internal/        Backend modules, platform services and transports
+internal/        Application wiring, feature modules, integrations and platform
 scripts/         Development and maintenance scripts
 ```
 

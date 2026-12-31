@@ -116,6 +116,7 @@ Libraries depend on the standard library where they can and are licensed Apache-
 | Rule | Check |
 | --- | --- |
 | Go lint and formatting | `moon run backend:lint`, configured in [.golangci.yaml](../.golangci.yaml) |
+| Import direction | `depguard` in `moon run backend:lint` |
 | 500 lines per file, 8 non-test Go files per folder | `moon run backend:check-size` |
 
 Older code that breaks a size limit is listed in
