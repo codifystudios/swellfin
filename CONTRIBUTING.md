@@ -27,7 +27,7 @@ The main branch is protected. Pull requests must pass the Backend, Web and Depen
 
 ### Backend
 
-- Follow the [style guide](docs/style-guide.md) for layout, size limits and code. Domain logic lives in `internal/modules/`, shared infrastructure in `internal/platform/`; `internal/transport/` is being folded into the modules ([#65](https://github.com/codifystudios/swellfin/issues/65)).
+- Follow the [style guide](docs/style-guide.md) for layout, size limits and code. Domain logic lives in `internal/modules/`, shared infrastructure in `internal/platform/`; `internal/app/` puts the server, worker and CLI together.
 - Enforce session validation, workspace isolation and role-based permissions on the server. Never trust a client-supplied actor identity or frontend permission check.
 - Use context-aware operations and structured logging; avoid logging credentials, tokens or secret values.
 - Persist required audit events in the same transaction as the corresponding state change.
