@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
@@ -30,7 +31,7 @@ func (workerTestRetryPolicy) NextRetry(
 func newTestWorkerClient(
 	t *testing.T,
 	f operationFixture,
-	worker *Worker,
+	worker *operations.Worker,
 ) *river.Client[*sql.Tx] {
 	t.Helper()
 
@@ -42,7 +43,7 @@ func newTestWorkerClient(
 
 	// Redirect only jobs created by this fixture.
 	// The queue change is part of the enqueue transaction.
-	f.service.producer = operationEnqueueFunc(
+	useProducer(t, f, operationEnqueueFunc(
 		func(
 			ctx context.Context,
 			tx *sql.Tx,
@@ -71,7 +72,7 @@ func newTestWorkerClient(
 
 			return jobID, nil
 		},
-	)
+	))
 
 	workers := river.NewWorkers()
 
@@ -142,7 +143,7 @@ func waitForWorkerResult(
 	client *river.Client[*sql.Tx],
 	operationID uuid.UUID,
 	jobID int64,
-	expectedStatus Status,
+	expectedStatus operations.Status,
 	expectedJobState rivertype.JobState,
 	expectedJobAttempt int,
 ) {
@@ -168,7 +169,7 @@ func waitForWorkerResult(
 			t.Fatal(err)
 		}
 
-		if Status(record.Status) == expectedStatus &&
+		if operations.Status(record.Status) == expectedStatus &&
 			job.State == expectedJobState &&
 			job.Attempt == expectedJobAttempt {
 			return
@@ -194,20 +195,21 @@ func waitForWorkerResult(
 func TestOperationWorkerIntegration(t *testing.T) {
 	f := newOperationFixture(t)
 
-	worker, err := NewWorker(f.service)
+	worker, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var executions atomic.Int32
 
-	worker.execute = func(
+	run := worker.Execute
+	worker.Execute = func(
 		ctx context.Context,
-		execution Execution,
+		execution operations.Execution,
 	) error {
 		executions.Add(1)
 
-		return executeOperation(ctx, execution)
+		return run(ctx, execution)
 	}
 
 	client := newTestWorkerClient(t, f, worker)
@@ -222,7 +224,7 @@ func TestOperationWorkerIntegration(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusSucceeded,
+		operations.StatusSucceeded,
 		rivertype.JobStateCompleted,
 		1,
 	)
@@ -266,7 +268,7 @@ func TestOperationWorkerIntegration(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusSucceeded,
+		operations.StatusSucceeded,
 		rivertype.JobStateCompleted,
 		2,
 	)
@@ -288,22 +290,23 @@ func TestOperationWorkerIntegration(t *testing.T) {
 func TestOperationWorkerRetryIntegration(t *testing.T) {
 	f := newOperationFixture(t)
 
-	worker, err := NewWorker(f.service)
+	worker, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var executions atomic.Int32
 
-	worker.execute = func(
+	run := worker.Execute
+	worker.Execute = func(
 		ctx context.Context,
-		execution Execution,
+		execution operations.Execution,
 	) error {
 		if executions.Add(1) == 1 {
 			return errors.New("simulated transient failure")
 		}
 
-		return executeOperation(ctx, execution)
+		return run(ctx, execution)
 	}
 
 	client := newTestWorkerClient(t, f, worker)
@@ -318,7 +321,7 @@ func TestOperationWorkerRetryIntegration(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusRetrying,
+		operations.StatusRetrying,
 		rivertype.JobStateRetryable,
 		1,
 	)
@@ -328,7 +331,7 @@ func TestOperationWorkerRetryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if current.ErrorCode != ErrorCodeExecutionFailed {
+	if current.ErrorCode != operations.ErrorCodeExecutionFailed {
 		t.Fatalf(
 			"unexpected error code: %s",
 			current.ErrorCode,
@@ -354,7 +357,7 @@ func TestOperationWorkerRetryIntegration(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusSucceeded,
+		operations.StatusSucceeded,
 		rivertype.JobStateCompleted,
 		2,
 	)

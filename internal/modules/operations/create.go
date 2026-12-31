@@ -24,10 +24,7 @@ func (s *Service) Create(
 	workspaceID uuid.UUID,
 	input CreateInput,
 ) (CreateResult, error) {
-	policy, err := validateCreateInput(
-		workspaceID,
-		input,
-	)
+	policy, err := input.Validate(workspaceID)
 	if err != nil {
 		return CreateResult{}, sanitizeOperationError(err)
 	}
@@ -118,8 +115,8 @@ func (s *Service) Create(
 			IdempotencyKey: input.IdempotencyKey,
 			Status:         model.OperationStatusQueued,
 			RiverJobID:     jobID,
-			MaxAttempts:    policy.maxAttempts,
-			TimeoutSeconds: int(policy.timeout / time.Second),
+			MaxAttempts:    policy.MaxAttempts,
+			TimeoutSeconds: int(policy.Timeout / time.Second),
 		}
 
 		err = orm.Create(&record).Error
@@ -161,42 +158,41 @@ var idempotencyKeyPattern = regexp.MustCompile(
 	`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`,
 )
 
-type executionPolicy struct {
-	maxAttempts int
-	timeout     time.Duration
+// ExecutionPolicy limits how an operation of a kind is run.
+type ExecutionPolicy struct {
+	MaxAttempts int
+	Timeout     time.Duration
 }
 
 func policyForKind(
 	kind Kind,
-) (executionPolicy, error) {
+) (ExecutionPolicy, error) {
 	switch kind {
 	case KindNoop:
-		return executionPolicy{
-			maxAttempts: jobs.OperationMaxAttempts,
-			timeout:     30 * time.Second,
+		return ExecutionPolicy{
+			MaxAttempts: jobs.OperationMaxAttempts,
+			Timeout:     30 * time.Second,
 		}, nil
 
 	default:
-		return executionPolicy{}, fmt.Errorf(
+		return ExecutionPolicy{}, fmt.Errorf(
 			"%w: unsupported operation kind",
 			ErrInvalidInput,
 		)
 	}
 }
 
-func validateCreateInput(
-	workspaceID uuid.UUID,
-	input CreateInput,
-) (executionPolicy, error) {
+// Validate checks a new operation and returns the policy of its kind.
+func (input CreateInput) Validate(workspaceID uuid.UUID) (ExecutionPolicy, error) {
 	if workspaceID == uuid.Nil {
-		return executionPolicy{}, fmt.Errorf(
+		return ExecutionPolicy{}, fmt.Errorf(
 			"%w: workspace ID is required",
 			ErrInvalidInput,
 		)
 	}
 
 	if !idempotencyKeyPattern.MatchString(input.IdempotencyKey) {
-		return executionPolicy{}, fmt.Errorf(
+		return ExecutionPolicy{}, fmt.Errorf(
 			"%w: invalid idempotency key",
 			ErrInvalidInput,
 		)

@@ -78,7 +78,7 @@ func (s *Service) ReconcileBatch(
 	}
 
 	for _, id := range ids {
-		changed, err := s.reconcileOperation(
+		changed, err := s.ReconcileOperation(
 			ctx,
 			queue,
 			id,
@@ -147,7 +147,9 @@ func (s *Service) reconciliationCandidates(
 	return ids, nil
 }
 
-func (s *Service) reconcileOperation(
+// ReconcileOperation brings one operation in line with its job, if it has not
+// changed since olderThan.
+func (s *Service) ReconcileOperation(
 	ctx context.Context,
 	queue operationReconcileQueue,
 	operationID uuid.UUID,

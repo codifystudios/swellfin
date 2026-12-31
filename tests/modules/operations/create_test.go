@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -32,8 +33,8 @@ func (fn operationEnqueueFunc) EnqueueOperationTx(
 func TestOperationCreateIntegration(t *testing.T) {
 	f := newOperationFixture(t)
 
-	input := CreateInput{
-		Kind:           KindNoop,
+	input := operations.CreateInput{
+		Kind:           operations.KindNoop,
 		IdempotencyKey: "request-" + uuid.NewString(),
 	}
 
@@ -76,7 +77,7 @@ func TestOperationCreateIntegration(t *testing.T) {
 		t.Fatal("expected a new operation")
 	}
 
-	if created.Operation.Status != StatusQueued {
+	if created.Operation.Status != operations.StatusQueued {
 		t.Fatalf("unexpected status: %s", created.Operation.Status)
 	}
 
@@ -141,7 +142,7 @@ func TestOperationCreateIntegration(t *testing.T) {
 		f.foreignWorkspaceID,
 		operationID,
 	)
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, operations.ErrNotFound) {
 		t.Fatalf("expected operation not found, got %v", err)
 	}
 
@@ -177,7 +178,7 @@ func TestOperationCreateIntegration(t *testing.T) {
 		f.workspaceID,
 		input,
 	)
-	if !errors.Is(err, ErrConflict) {
+	if !errors.Is(err, operations.ErrConflict) {
 		t.Fatalf("expected operation conflict, got %v", err)
 	}
 
@@ -204,13 +205,13 @@ func TestOperationConcurrentCreate(t *testing.T) {
 
 	const requests = 8
 
-	input := CreateInput{
-		Kind:           KindNoop,
+	input := operations.CreateInput{
+		Kind:           operations.KindNoop,
 		IdempotencyKey: "concurrent-" + uuid.NewString(),
 	}
 
 	type response struct {
-		result CreateResult
+		result operations.CreateResult
 		err    error
 	}
 
@@ -336,13 +337,13 @@ func TestOperationCreateRollback(t *testing.T) {
 				},
 			)
 
-			service, err := NewService(f.store, failingProducer)
+			service, err := operations.NewService(f.store, failingProducer)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			input := CreateInput{
-				Kind:           KindNoop,
+			input := operations.CreateInput{
+				Kind:           operations.KindNoop,
 				IdempotencyKey: "rollback-" + uuid.NewString(),
 			}
 
@@ -357,7 +358,7 @@ func TestOperationCreateRollback(t *testing.T) {
 			}
 
 			if test.queueFailure &&
-				!errors.Is(err, ErrQueueUnavailable) {
+				!errors.Is(err, operations.ErrQueueUnavailable) {
 				t.Fatalf("unexpected queue error: %v", err)
 			}
 

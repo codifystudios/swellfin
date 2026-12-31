@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -16,8 +17,8 @@ import (
 )
 
 type reconciliationTestProducer struct {
-	operationEnqueuer
-	operationReconcileQueue
+	testEnqueuer
+	testReconcileQueue
 }
 
 func configureReconciliationTestProducer(
@@ -34,10 +35,7 @@ func configureReconciliationTestProducer(
 		t.Fatal(err)
 	}
 
-	f.service.producer = reconciliationTestProducer{
-		operationEnqueuer:       f.service.producer,
-		operationReconcileQueue: producer,
-	}
+	useProducer(t, f, reconciliationTestProducer{testEnqueuer: *f.current, testReconcileQueue: producer})
 
 	return producer
 }
@@ -48,42 +46,42 @@ func TestOperationReconciliationIntegration(t *testing.T) {
 		jobState  rivertype.JobState
 		attempt   int
 		missing   bool
-		want      Status
+		want      operations.Status
 		errorCode string
 		changed   bool
 	}{
 		{
 			name:     "available job remains queued",
 			jobState: rivertype.JobStateAvailable,
-			want:     StatusQueued,
+			want:     operations.StatusQueued,
 		},
 		{
 			name:     "externally canceled job",
 			jobState: rivertype.JobStateCancelled,
-			want:     StatusCanceled,
+			want:     operations.StatusCanceled,
 			changed:  true,
 		},
 		{
 			name:      "missing job",
 			missing:   true,
-			want:      StatusFailed,
-			errorCode: ErrorCodeJobMissing,
+			want:      operations.StatusFailed,
+			errorCode: operations.ErrorCodeJobMissing,
 			changed:   true,
 		},
 		{
 			name:      "discarded job",
 			jobState:  rivertype.JobStateDiscarded,
 			attempt:   jobs.OperationMaxAttempts,
-			want:      StatusFailed,
-			errorCode: ErrorCodeAttemptsExhausted,
+			want:      operations.StatusFailed,
+			errorCode: operations.ErrorCodeAttemptsExhausted,
 			changed:   true,
 		},
 		{
 			name:      "inconsistent completed job",
 			jobState:  rivertype.JobStateCompleted,
 			attempt:   1,
-			want:      StatusFailed,
-			errorCode: ErrorCodeJobStateMismatch,
+			want:      operations.StatusFailed,
+			errorCode: operations.ErrorCodeJobStateMismatch,
 			changed:   true,
 		},
 	}
@@ -139,7 +137,7 @@ func TestOperationReconciliationIntegration(t *testing.T) {
 
 			cutoff := time.Now().Add(time.Second)
 
-			changed, err := f.service.reconcileOperation(
+			changed, err := f.service.ReconcileOperation(
 				f.ctx,
 				producer,
 				record.ID,
@@ -162,7 +160,7 @@ func TestOperationReconciliationIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if Status(current.Status) != tt.want {
+			if operations.Status(current.Status) != tt.want {
 				t.Fatalf(
 					"expected status=%s, got %s",
 					tt.want,
@@ -187,7 +185,7 @@ func TestOperationReconciliationIntegration(t *testing.T) {
 				t.Fatal("unexpected execution token")
 			}
 
-			changed, err = f.service.reconcileOperation(
+			changed, err = f.service.ReconcileOperation(
 				f.ctx,
 				producer,
 				record.ID,
@@ -231,7 +229,7 @@ func TestOperationReconciliationRecovery(t *testing.T) {
 	// This simulates a job made available again after interruption.
 	t.Log("reconciling interrupted operation")
 
-	changed, err := f.service.reconcileOperation(
+	changed, err := f.service.ReconcileOperation(
 		f.ctx,
 		producer,
 		record.ID,
@@ -250,11 +248,11 @@ func TestOperationReconciliationRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if Status(current.Status) != StatusRetrying {
+	if operations.Status(current.Status) != operations.StatusRetrying {
 		t.Fatalf("unexpected status: %s", current.Status)
 	}
 
-	if current.ErrorCode != ErrorCodeWorkerInterrupted {
+	if current.ErrorCode != operations.ErrorCodeWorkerInterrupted {
 		t.Fatalf("unexpected error code: %s", current.ErrorCode)
 	}
 
@@ -267,9 +265,9 @@ func TestOperationReconciliationRecovery(t *testing.T) {
 	_, err = f.service.FinishExecution(
 		f.ctx,
 		execution,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
-	if !errors.Is(err, ErrStaleExecution) {
+	if !errors.Is(err, operations.ErrStaleExecution) {
 		t.Fatalf("expected stale execution, got %v", err)
 	}
 
@@ -296,13 +294,13 @@ func TestOperationReconciliationRecovery(t *testing.T) {
 	status, err := f.service.FinishExecution(
 		f.ctx,
 		resumed,
-		OutcomeSucceeded,
+		operations.OutcomeSucceeded,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if status != StatusSucceeded {
+	if status != operations.StatusSucceeded {
 		t.Fatalf("unexpected final status: %s", status)
 	}
 }
@@ -328,7 +326,7 @@ func TestOperationReconciliationCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changed, err := f.service.reconcileOperation(
+	changed, err := f.service.ReconcileOperation(
 		f.ctx,
 		producer,
 		record.ID,
@@ -347,7 +345,7 @@ func TestOperationReconciliationCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if Status(current.Status) != StatusCanceled {
+	if operations.Status(current.Status) != operations.StatusCanceled {
 		t.Fatalf("unexpected operation status: %s", current.Status)
 	}
 
@@ -470,7 +468,7 @@ func TestOperationReconciliationBatch(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if Status(current.Status) != StatusCanceled {
+		if operations.Status(current.Status) != operations.StatusCanceled {
 			t.Fatal("operation was not reconciled")
 		}
 	}

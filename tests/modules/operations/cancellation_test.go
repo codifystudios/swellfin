@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
@@ -18,8 +19,8 @@ import (
 )
 
 type cancellationTestProducer struct {
-	operationEnqueuer
-	operationCanceler
+	testEnqueuer
+	testCanceler
 }
 
 type operationCancelFunc func(
@@ -52,10 +53,7 @@ func configureCancellationTestProducer(
 		t.Fatal(err)
 	}
 
-	f.service.producer = cancellationTestProducer{
-		operationEnqueuer: f.service.producer,
-		operationCanceler: producer,
-	}
+	useProducer(t, f, cancellationTestProducer{testEnqueuer: *f.current, testCanceler: producer})
 
 	return producer
 }
@@ -129,7 +127,7 @@ func TestOperationCancellationIntegration(t *testing.T) {
 		f.foreignWorkspaceID,
 		record.ID,
 	)
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, operations.ErrNotFound) {
 		t.Fatalf("expected operation not found, got %v", err)
 	}
 
@@ -183,7 +181,7 @@ func TestOperationCancellationIntegration(t *testing.T) {
 		t.Fatal("expected cancellation state change")
 	}
 
-	if result.Operation.Status != StatusCanceled {
+	if result.Operation.Status != operations.StatusCanceled {
 		t.Fatalf(
 			"unexpected operation status: %s",
 			result.Operation.Status,
@@ -230,7 +228,7 @@ func TestOperationCancellationIntegration(t *testing.T) {
 		t.Fatal("repeated cancellation changed operation")
 	}
 
-	if repeated.Operation.Status != StatusCanceled {
+	if repeated.Operation.Status != operations.StatusCanceled {
 		t.Fatal("unexpected repeated cancellation status")
 	}
 }
@@ -242,12 +240,12 @@ func TestOperationCancellationRollback(t *testing.T) {
 
 	record := createExecutionTestOperation(t, f)
 
-	originalProducer := f.service.producer
+	originalProducer := *f.current
 
-	f.service.producer = cancellationTestProducer{
-		operationEnqueuer: originalProducer,
+	useProducer(t, f, cancellationTestProducer{
+		testEnqueuer: originalProducer,
 
-		operationCanceler: operationCancelFunc(
+		testCanceler: operationCancelFunc(
 			func(
 				ctx context.Context,
 				tx *sql.Tx,
@@ -268,7 +266,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 				)
 			},
 		),
-	}
+	})
 
 	t.Log("rolling back queue cancellation")
 
@@ -278,7 +276,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 		f.workspaceID,
 		record.ID,
 	)
-	if !errors.Is(err, ErrQueueUnavailable) {
+	if !errors.Is(err, operations.ErrQueueUnavailable) {
 		t.Fatalf("expected queue unavailable, got %v", err)
 	}
 
@@ -287,7 +285,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if Status(current.Status) != StatusQueued {
+	if operations.Status(current.Status) != operations.StatusQueued {
 		t.Fatal("operation state changed despite rollback")
 	}
 
@@ -309,7 +307,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 
 	t.Log("retrying cancellation after rollback")
 
-	f.service.producer = originalProducer
+	useProducer(t, f, originalProducer)
 
 	result, err := f.service.Cancel(
 		f.ctx,
@@ -322,7 +320,7 @@ func TestOperationCancellationRollback(t *testing.T) {
 	}
 
 	if !result.Changed ||
-		result.Operation.Status != StatusCanceled {
+		result.Operation.Status != operations.StatusCanceled {
 		t.Fatal("expected successful cancellation")
 	}
 }
@@ -330,16 +328,16 @@ func TestOperationCancellationRollback(t *testing.T) {
 func TestOperationRunningCancellation(t *testing.T) {
 	f := newOperationFixture(t)
 
-	worker, err := NewWorker(f.service)
+	worker, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	started := make(chan struct{}, 1)
 
-	worker.execute = func(
+	worker.Execute = func(
 		ctx context.Context,
-		_ Execution,
+		_ operations.Execution,
 	) error {
 		started <- struct{}{}
 
@@ -380,7 +378,7 @@ func TestOperationRunningCancellation(t *testing.T) {
 		t.Fatal("expected cancellation state change")
 	}
 
-	if result.Operation.Status != StatusCancelRequested {
+	if result.Operation.Status != operations.StatusCancelRequested {
 		t.Fatalf(
 			"unexpected operation status: %s",
 			result.Operation.Status,
@@ -395,7 +393,7 @@ func TestOperationRunningCancellation(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusCanceled,
+		operations.StatusCanceled,
 		rivertype.JobStateCancelled,
 		1,
 	)

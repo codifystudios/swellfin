@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
@@ -19,7 +20,7 @@ import (
 func TestOperationWorkerGracefulShutdown(t *testing.T) {
 	f := newOperationFixture(t)
 
-	worker, err := NewWorker(f.service)
+	worker, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,9 +28,9 @@ func TestOperationWorkerGracefulShutdown(t *testing.T) {
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
 
-	worker.execute = func(
+	worker.Execute = func(
 		ctx context.Context,
-		_ Execution,
+		_ operations.Execution,
 	) error {
 		started <- struct{}{}
 
@@ -89,7 +90,7 @@ func TestOperationWorkerGracefulShutdown(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusSucceeded,
+		operations.StatusSucceeded,
 		rivertype.JobStateCompleted,
 		1,
 	)
@@ -98,16 +99,16 @@ func TestOperationWorkerGracefulShutdown(t *testing.T) {
 func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 	f := newOperationFixture(t)
 
-	worker, err := NewWorker(f.service)
+	worker, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	started := make(chan Execution, 1)
+	started := make(chan operations.Execution, 1)
 
-	worker.execute = func(
+	worker.Execute = func(
 		ctx context.Context,
-		execution Execution,
+		execution operations.Execution,
 	) error {
 		started <- execution
 
@@ -120,7 +121,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 
 	record := createExecutionTestOperation(t, f)
 
-	var original Execution
+	var original operations.Execution
 
 	select {
 	case original = <-started:
@@ -150,7 +151,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 		client,
 		record.ID,
 		record.RiverJobID,
-		StatusRetrying,
+		operations.StatusRetrying,
 		rivertype.JobStateAvailable,
 		0,
 	)
@@ -160,7 +161,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if current.ErrorCode != ErrorCodeWorkerInterrupted {
+	if current.ErrorCode != operations.ErrorCodeWorkerInterrupted {
 		t.Fatalf(
 			"unexpected error code: %s",
 			current.ErrorCode,
@@ -185,20 +186,21 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 
 	t.Log("starting replacement worker")
 
-	replacement, err := NewWorker(f.service)
+	replacement, err := operations.NewWorker(f.service)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	resumed := make(chan Execution, 1)
+	resumed := make(chan operations.Execution, 1)
 
-	replacement.execute = func(
+	run := replacement.Execute
+	replacement.Execute = func(
 		ctx context.Context,
-		execution Execution,
+		execution operations.Execution,
 	) error {
 		resumed <- execution
 
-		return executeOperation(ctx, execution)
+		return run(ctx, execution)
 	}
 
 	replacementClient := startReplacementTestWorker(
@@ -214,7 +216,7 @@ func TestOperationWorkerInterruptedShutdown(t *testing.T) {
 		replacementClient,
 		record.ID,
 		record.RiverJobID,
-		StatusSucceeded,
+		operations.StatusSucceeded,
 		rivertype.JobStateCompleted,
 		1,
 	)
@@ -254,7 +256,7 @@ func startReplacementTestWorker(
 	t *testing.T,
 	f operationFixture,
 	queue string,
-	worker *Worker,
+	worker *operations.Worker,
 ) *river.Client[*sql.Tx] {
 	t.Helper()
 

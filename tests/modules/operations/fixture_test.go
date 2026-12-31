@@ -1,4 +1,4 @@
-package operations
+package operations_test
 
 import (
 	"context"
@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river/rivertype"
 
+	"github.com/codify-studios/swellfin/internal/modules/operations"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/jobs"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -48,10 +50,12 @@ func (p *trackingEnqueuer) operationIDs() []uuid.UUID {
 }
 
 type operationFixture struct {
-	ctx                context.Context
-	store              *database.Store
-	service            *Service
-	producer           *trackingEnqueuer
+	ctx      context.Context
+	store    *database.Store
+	service  *operations.Service
+	producer *trackingEnqueuer
+	// current is the producer the service uses, shared by copies of the fixture.
+	current            *testEnqueuer
 	workspaceID        uuid.UUID
 	foreignWorkspaceID uuid.UUID
 	ownerID            uuid.UUID
@@ -100,7 +104,7 @@ func newOperationFixture(t *testing.T) operationFixture {
 		producer: producer,
 	}
 
-	service, err := NewService(store, tracker)
+	service, err := operations.NewService(store, tracker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,6 +114,7 @@ func newOperationFixture(t *testing.T) operationFixture {
 		store:              store,
 		service:            service,
 		producer:           tracker,
+		current:            new(testEnqueuer),
 		workspaceID:        uuid.New(),
 		foreignWorkspaceID: uuid.New(),
 		ownerID:            uuid.New(),
@@ -118,6 +123,7 @@ func newOperationFixture(t *testing.T) operationFixture {
 		viewerID:           uuid.New(),
 		outsiderID:         uuid.New(),
 	}
+	*f.current = tracker
 
 	t.Cleanup(func() {
 		cleanupOperationFixture(t, f)
@@ -309,4 +315,33 @@ func (f operationFixture) jobCount(
 	}
 
 	return count
+}
+
+// The parts of a producer that a service looks for.
+type testEnqueuer interface {
+	EnqueueOperationTx(ctx context.Context, tx *sql.Tx, operationID uuid.UUID) (int64, error)
+}
+
+type testCanceler interface {
+	CancelOperationTx(ctx context.Context, tx *sql.Tx, operationID uuid.UUID, jobID int64) (rivertype.JobState, error)
+}
+
+type testReconcileQueue interface {
+	testCanceler
+
+	GetOperationJobTx(ctx context.Context, tx *sql.Tx, operationID uuid.UUID, jobID int64) (*rivertype.JobRow, error)
+}
+
+// useProducer replaces the service of the fixture in place, so that workers
+// which already hold it see the new producer.
+func useProducer(t *testing.T, f operationFixture, producer testEnqueuer) {
+	t.Helper()
+
+	service, err := operations.NewService(f.store, producer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	*f.service = *service
+	*f.current = producer
 }
