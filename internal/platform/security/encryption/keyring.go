@@ -31,7 +31,7 @@ func CreateKeyring(
 	path string,
 	keyID string,
 ) error {
-	if !pathSegment.MatchString(keyID) {
+	if !ValidName(keyID) {
 		return ErrInvalidConfiguration
 	}
 
@@ -169,7 +169,7 @@ func generateKeyringEntry(
 func readKeyringForChange(
 	path string,
 ) (Keyring, error) {
-	data, err := readPrivateFile(
+	data, err := ReadPrivateFile(
 		path,
 		keyringMaxBytes,
 	)

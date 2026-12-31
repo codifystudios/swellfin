@@ -17,8 +17,8 @@ const (
 	Algorithm          = "aes-256-gcm"
 	KeyBytes           = 32
 	MaxSecretBytes     = 64 * 1024
-	maxWrappedKeyBytes = 16 * 1024
-	gcmOverhead        = 28
+	MaxWrappedKeyBytes = 16 * 1024
+	GCMOverhead        = 28
 )
 
 var (
@@ -145,7 +145,7 @@ func NewService(
 	active KeyProvider,
 	readers ...KeyProvider,
 ) (*Service, error) {
-	if active == nil || !validRef(active.Ref()) {
+	if active == nil || !active.Ref().Valid() {
 		return nil, ErrInvalidConfiguration
 	}
 
@@ -157,7 +157,7 @@ func NewService(
 	}
 
 	for _, reader := range readers {
-		if reader == nil || !validRef(reader.Ref()) {
+		if reader == nil || !reader.Ref().Valid() {
 			return nil, ErrInvalidConfiguration
 		}
 
@@ -171,7 +171,8 @@ func NewService(
 	return s, nil
 }
 
-func validRef(ref KeyRef) bool {
+// Valid reports whether the reference names a provider and a key within the limits.
+func (ref KeyRef) Valid() bool {
 	return ref.Provider != "" &&
 		len(ref.Provider) <= 64 &&
 		ref.KeyID != "" &&
@@ -179,17 +180,17 @@ func validRef(ref KeyRef) bool {
 }
 
 func validWrappedKey(key WrappedKey) bool {
-	return validRef(key.Ref) &&
+	return key.Ref.Valid() &&
 		key.Version != 0 &&
 		len(key.Ciphertext) > 0 &&
-		len(key.Ciphertext) <= maxWrappedKeyBytes
+		len(key.Ciphertext) <= MaxWrappedKeyBytes
 }
 
 func validEnvelope(e Envelope) bool {
 	return e.FormatVersion == FormatVersion &&
 		e.Algorithm == Algorithm &&
-		len(e.Ciphertext) >= gcmOverhead &&
-		len(e.Ciphertext) <= MaxSecretBytes+gcmOverhead &&
+		len(e.Ciphertext) >= GCMOverhead &&
+		len(e.Ciphertext) <= MaxSecretBytes+GCMOverhead &&
 		validWrappedKey(e.WrappedKey)
 }
 
