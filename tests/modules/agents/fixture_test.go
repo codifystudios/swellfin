@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"context"
@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/access"
+	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -22,7 +25,9 @@ type agentFixture struct {
 	faults             *faultdb.Faults
 	ctx                context.Context
 	store              *database.Store
-	service            *Service
+	service            *agents.Service
+	guard              *access.Guard
+	commands           *commands.Service
 	authority          *agentpki.Authority
 	workspaceID        uuid.UUID
 	foreignWorkspaceID uuid.UUID
@@ -81,11 +86,17 @@ func newAgentFixture(t *testing.T) agentFixture {
 		t.Fatal(err)
 	}
 
+	// The service reads the clock of the guard, so that a test moves both.
+	guard := access.NewGuard(store, authority)
+	clock := agents.WithClock(func() time.Time { return guard.Now() })
+
 	f := agentFixture{
 		faults:             faults,
 		ctx:                ctx,
 		store:              store,
-		service:            NewService(store, authority),
+		service:            agents.NewService(store, authority, clock),
+		guard:              guard,
+		commands:           commands.NewService(guard),
 		authority:          authority,
 		workspaceID:        uuid.New(),
 		foreignWorkspaceID: uuid.New(),

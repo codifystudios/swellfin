@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -30,7 +31,7 @@ func enrollCommandTestAgent(
 		userID,
 		workspaceID,
 		targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	_, request := newEnrollmentRequest(t)
@@ -82,7 +83,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"viewer",
@@ -90,7 +91,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"outsider",
@@ -98,7 +99,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"foreign workspace",
@@ -106,7 +107,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.foreignWorkspaceID,
 			f.targetID,
 			agentID,
-			ErrTargetNotFound,
+			agents.ErrTargetNotFound,
 		},
 		{
 			"foreign agent",
@@ -114,7 +115,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			foreignEnrollment.Identity.AgentID,
-			ErrAgentNotFound,
+			agents.ErrAgentNotFound,
 		},
 		{
 			"foreign target",
@@ -122,7 +123,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.foreignWorkspaceID,
 			f.foreignTargetID,
 			agentID,
-			ErrAgentNotFound,
+			agents.ErrAgentNotFound,
 		},
 		{
 			"archived target",
@@ -130,7 +131,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.archivedTargetID,
 			agentID,
-			ErrTargetArchived,
+			agents.ErrTargetArchived,
 		},
 		{
 			"unknown agent",
@@ -138,7 +139,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			uuid.New(),
-			ErrAgentNotFound,
+			agents.ErrAgentNotFound,
 		},
 		{
 			"missing agent",
@@ -146,7 +147,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			uuid.Nil,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 		{
 			"missing actor",
@@ -154,7 +155,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			agentID,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 	}
 
@@ -207,7 +208,7 @@ func TestAgentCommandEnqueueAuthorization(t *testing.T) {
 			Kind: protocol.CommandNoop,
 		},
 	)
-	if !errors.Is(err, ErrAgentRevoked) {
+	if !errors.Is(err, agents.ErrAgentRevoked) {
 		t.Fatalf("expected revoked agent error, got %v", err)
 	}
 
@@ -334,7 +335,7 @@ func TestAgentCommandEnqueueReconciliation(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 

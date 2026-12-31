@@ -1,10 +1,11 @@
-package agents
+package agents_test
 
 import (
 	"errors"
 	"testing"
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -95,7 +96,7 @@ func TestAgentCommandCancelOnRevocation(t *testing.T) {
 		t.Fatalf("expected the revoking user as actor, got %d events", byRevoker)
 	}
 
-	f.submit(t, f.result(leased, protocol.CommandErrorNone), ErrAgentRevoked)
+	f.submit(t, f.result(leased, protocol.CommandErrorNone), agents.ErrAgentRevoked)
 }
 
 func TestAgentCommandCancelAuditRollback(t *testing.T) {
@@ -113,7 +114,7 @@ func TestAgentCommandCancelAuditRollback(t *testing.T) {
 		return nil
 	})
 
-	if err := f.revoke(t); !errors.Is(err, ErrUnavailable) {
+	if err := f.revoke(t); !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 
@@ -149,7 +150,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 	results := make(chan error, workers+1)
 
 	for range workers {
-		service := NewService(f.store, f.authority)
+		service := agents.NewService(f.store, f.authority)
 
 		go func() {
 			<-start
@@ -167,7 +168,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 		}()
 	}
 
-	revoker := NewService(f.store, f.authority)
+	revoker := agents.NewService(f.store, f.authority)
 
 	go func() {
 		<-start
@@ -186,7 +187,7 @@ func TestAgentCommandCancelConcurrentEnqueue(t *testing.T) {
 	close(start)
 
 	for range workers + 1 {
-		if err := <-results; err != nil && !errors.Is(err, ErrAgentRevoked) {
+		if err := <-results; err != nil && !errors.Is(err, agents.ErrAgentRevoked) {
 			t.Errorf("unexpected error: %v", err)
 		}
 	}

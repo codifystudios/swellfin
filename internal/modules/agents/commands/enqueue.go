@@ -28,7 +28,7 @@ func (s *Service) EnqueueCommand(
 		return CommandSummary{}, access.ErrInvalidInput
 	}
 
-	validated, err := normalizeCommandInput(input)
+	validated, err := input.Normalize()
 	if err != nil {
 		return CommandSummary{}, err
 	}

@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
+	"github.com/codify-studios/swellfin/internal/modules/agents/access"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -47,14 +49,11 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 
 	for i := 0; i < workers; i++ {
 		go func() {
-			service := NewService(
-				f.store,
-				f.authority,
-			)
+			service := commands.NewService(access.NewGuard(f.store, f.authority))
 
 			<-start
 
-			response, err := service.commands.PollOnce(
+			response, err := service.PollOnce(
 				f.ctx,
 				connection,
 				session,
@@ -121,7 +120,7 @@ func TestAgentCommandDeliveryConcurrent(t *testing.T) {
 
 func startTestCommandPoll(
 	ctx context.Context,
-	service *Service,
+	service *agents.Service,
 	connection *tls.ConnectionState,
 	session protocol.SessionRef,
 ) <-chan testCommandPollResult {
@@ -322,8 +321,8 @@ func TestAgentCommandDeliveryPollRevocation(t *testing.T) {
 
 	response := receiveTestCommandPoll(t, result)
 
-	if !errors.Is(response.err, ErrAgentRevoked) &&
-		!errors.Is(response.err, ErrInvalidCredential) {
+	if !errors.Is(response.err, agents.ErrAgentRevoked) &&
+		!errors.Is(response.err, agents.ErrInvalidCredential) {
 		t.Fatalf(
 			"expected revoked agent or credential rejection, got %v",
 			response.err,

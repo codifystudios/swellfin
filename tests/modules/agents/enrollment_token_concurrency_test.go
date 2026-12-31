@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/tests/dbq"
@@ -18,7 +19,7 @@ func TestEnrollmentTokenConcurrentCreate(t *testing.T) {
 	const requests = 8
 
 	type response struct {
-		result CreateEnrollmentTokenResult
+		result agents.CreateEnrollmentTokenResult
 		err    error
 	}
 
@@ -177,7 +178,7 @@ func TestEnrollmentTokenAuditRollback(t *testing.T) {
 		0,
 	)
 
-	if !errors.Is(err, ErrUnavailable) {
+	if !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 
@@ -228,7 +229,7 @@ func TestEnrollmentTokenAuditRollback(t *testing.T) {
 		first.Metadata.ID,
 	)
 
-	if !errors.Is(err, ErrUnavailable) {
+	if !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 

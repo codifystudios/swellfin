@@ -5,9 +5,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
-func normalizeCommandInput(
-	input EnqueueCommandInput,
-) (EnqueueCommandInput, error) {
+// Normalize checks the input and fills in the default TTL and attempts.
+func (input EnqueueCommandInput) Normalize() (EnqueueCommandInput, error) {
 	switch input.Kind {
 	case protocol.CommandNoop:
 		// Supported command.

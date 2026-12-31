@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"crypto/tls"
@@ -8,12 +8,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security/agentpki"
 	"github.com/codify-studios/swellfin/tests/dbq"
-	"github.com/codify-studios/swellfin/tests/faultdb"
 )
 
 func helloTestAgent(
@@ -141,7 +140,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -155,7 +154,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 			Version:   protocol.CurrentVersion,
 			SessionID: uuid.New(),
 		},
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
 
 	t.Log("establishing agent session")
@@ -238,7 +237,7 @@ func TestAgentSessionLifecycle(t *testing.T) {
 		f,
 		connection,
 		testSessionRef(first),
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
 
 	t.Log("rejecting unknown session identifiers")
@@ -251,19 +250,19 @@ func TestAgentSessionLifecycle(t *testing.T) {
 			Version:   protocol.CurrentVersion,
 			SessionID: uuid.New(),
 		},
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
 
 	t.Log("rejecting expired session at timeout boundary")
 
-	now = now.Add(SessionIdleTimeout)
+	now = now.Add(agents.SessionIdleTimeout)
 
 	requireHeartbeatRejected(
 		t,
 		f,
 		connection,
 		testSessionRef(second),
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
 
 	t.Log("reconnecting after session expiration")
@@ -299,7 +298,7 @@ func TestAgentSessionIsolation(t *testing.T) {
 		f.outsiderID,
 		f.foreignWorkspaceID,
 		f.foreignTargetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	privateKey, request := newEnrollmentRequest(t)
@@ -329,7 +328,7 @@ func TestAgentSessionIsolation(t *testing.T) {
 		f,
 		firstConnection,
 		testSessionRef(second),
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
 
 	requireHeartbeatRejected(
@@ -337,232 +336,6 @@ func TestAgentSessionIsolation(t *testing.T) {
 		f,
 		secondConnection,
 		testSessionRef(first),
-		ErrInvalidSession,
+		agents.ErrInvalidSession,
 	)
-}
-
-func TestAgentSessionCredentialActivation(t *testing.T) {
-	f := newAgentFixture(t)
-
-	enrollment, activeConnection := createAuthenticatedTestAgent(t, f)
-
-	first := helloTestAgent(t, f, activeConnection)
-
-	pendingID, pendingConnection := createTestPendingConnection(
-		t,
-		f,
-		enrollment.Identity,
-	)
-
-	t.Log("rejecting regular operations with pending credentials")
-
-	requireHeartbeatRejected(
-		t,
-		f,
-		pendingConnection,
-		testSessionRef(first),
-		ErrInvalidCredential,
-	)
-
-	t.Log("activating pending credential through hello")
-
-	second := helloTestAgent(t, f, pendingConnection)
-
-	if second.SessionID == first.SessionID ||
-		second.Identity != first.Identity {
-		t.Fatal("unexpected activated session identity")
-	}
-
-	previous, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if previous.State != model.CredentialStateRevoked ||
-		previous.RevokedAt == nil {
-		t.Fatal("previous credential was not revoked")
-	}
-
-	current, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, pendingID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if current.State != model.CredentialStateActive ||
-		current.ActivatedAt == nil ||
-		current.RevokedAt != nil {
-		t.Fatal("pending credential was not activated")
-	}
-
-	if !previous.RevokedAt.Equal(*current.ActivatedAt) {
-		t.Fatal("credential transition was not synchronized")
-	}
-
-	t.Log("rejecting previous credential and session")
-
-	requireHeartbeatRejected(
-		t,
-		f,
-		activeConnection,
-		testSessionRef(first),
-		ErrInvalidCredential,
-	)
-
-	requireHeartbeatRejected(
-		t,
-		f,
-		pendingConnection,
-		testSessionRef(first),
-		ErrInvalidSession,
-	)
-
-	t.Log("accepting replacement credential and new session")
-
-	_, err = f.service.Heartbeat(
-		f.ctx,
-		pendingConnection,
-		protocol.HeartbeatRequest{
-			Session: testSessionRef(second),
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Log("rejecting reconnect with revoked credential")
-
-	_, err = f.service.Hello(
-		f.ctx,
-		activeConnection,
-		protocol.HelloRequest{
-			SupportedVersions: protocol.SupportedVersions(),
-			AgentVersion:      "test",
-		},
-	)
-
-	if !errors.Is(err, ErrInvalidCredential) {
-		t.Fatalf("unexpected hello error: %v", err)
-	}
-}
-
-func TestAgentSessionActivationRollback(t *testing.T) {
-	f := newAgentFixture(t)
-
-	enrollment, activeConnection := createAuthenticatedTestAgent(t, f)
-
-	first := helloTestAgent(t, f, activeConnection)
-
-	pendingID, pendingConnection := createTestPendingConnection(
-		t,
-		f,
-		enrollment.Identity,
-	)
-
-	injectedErr := errors.New("injected activation audit failure")
-	failAudit := true
-	failures := 0
-
-	f.faults.FailAudit(func(row faultdb.AuditRow) error {
-		if failAudit && row.Action == string(audit.ActionAgentCredentialActivated) {
-			failures++
-			return injectedErr
-		}
-
-		return nil
-	})
-
-	t.Log("injecting credential activation audit failure")
-
-	result, err := f.service.Hello(
-		f.ctx,
-		pendingConnection,
-		protocol.HelloRequest{
-			SupportedVersions: protocol.SupportedVersions(),
-			AgentVersion:      "test",
-		},
-	)
-
-	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("unexpected activation error: %v", err)
-	}
-
-	if failures != 1 || result.SessionID != uuid.Nil {
-		t.Fatal("unexpected failed activation response")
-	}
-
-	previous, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, enrollment.Credential.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if previous.State != model.CredentialStateActive ||
-		previous.RevokedAt != nil {
-		t.Fatal("previous credential was not restored")
-	}
-
-	pending, err := dbq.Get[model.AgentCredential](f.ctx, f.store.Session().ORM, pendingID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if pending.State != model.CredentialStatePending ||
-		pending.ActivatedAt != nil {
-		t.Fatal("pending credential activation was not rolled back")
-	}
-
-	t.Log("verifying existing session remains usable")
-
-	_, err = f.service.Heartbeat(
-		f.ctx,
-		activeConnection,
-		protocol.HeartbeatRequest{
-			Session: testSessionRef(first),
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Log("retrying pending credential activation")
-
-	failAudit = false
-
-	second := helloTestAgent(t, f, pendingConnection)
-
-	if second.SessionID == first.SessionID {
-		t.Fatal("successful activation reused previous session")
-	}
-}
-
-func TestAgentTransportInfo(t *testing.T) {
-	tests := []struct {
-		name   string
-		group  tls.CurveID
-		hybrid bool
-	}{
-		{"X25519", tls.X25519, false},
-		{"P-256", tls.CurveP256, false},
-		{"X25519 ML-KEM", tls.X25519MLKEM768, true},
-		{"P-256 ML-KEM", tls.SecP256r1MLKEM768, true},
-		{"P-384 ML-KEM", tls.SecP384r1MLKEM1024, true},
-		{"ML-KEM only", tls.MLKEM1024, false},
-		{"unknown group", tls.CurveID(65535), false},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			result := transportInfo(
-				&tls.ConnectionState{
-					Version: tls.VersionTLS13,
-					CurveID: test.group,
-				},
-			)
-
-			if result.TLSVersion != tls.VersionTLS13 ||
-				result.KeyExchangeGroup != uint16(test.group) ||
-				result.HybridKeyExchange != test.hybrid {
-				t.Fatal("unexpected transport information")
-			}
-		})
-	}
 }

@@ -1,9 +1,10 @@
-package agents
+package agents_test
 
 import (
 	"errors"
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -45,7 +46,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 			for i := range workers {
 				request := f.result(delivery, test.codes[i%len(test.codes)])
 
-				service := NewService(f.store, f.authority, WithClock(f.service.guard.Now))
+				service := agents.NewService(f.store, f.authority, agents.WithClock(f.guard.Now))
 
 				go func() {
 					<-start
@@ -69,7 +70,7 @@ func TestAgentCommandResultConcurrent(t *testing.T) {
 				case err == nil:
 					accepted++
 
-				case !errors.Is(err, ErrCommandConflict):
+				case !errors.Is(err, agents.ErrCommandConflict):
 					t.Errorf("unexpected error: %v", err)
 				}
 			}
@@ -112,7 +113,7 @@ func TestAgentCommandResultAuditRollback(t *testing.T) {
 		return nil
 	})
 
-	f.submit(t, request, ErrUnavailable)
+	f.submit(t, request, agents.ErrUnavailable)
 
 	record := f.record(t, delivery.ID)
 
