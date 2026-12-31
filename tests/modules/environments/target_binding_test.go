@@ -1,4 +1,4 @@
-package environments
+package environments_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -24,7 +25,7 @@ func getEnvironmentForTargetTest(
 	f environmentFixture,
 	projectID uuid.UUID,
 	environmentID uuid.UUID,
-) Summary {
+) environments.Summary {
 	t.Helper()
 
 	result, err := f.service.Get(
@@ -35,7 +36,7 @@ func getEnvironmentForTargetTest(
 	return result
 }
 
-func requireTargetBinding(t *testing.T, item Summary, targetID *uuid.UUID) {
+func requireTargetBinding(t *testing.T, item environments.Summary, targetID *uuid.UUID) {
 	t.Helper()
 
 	if targetID == nil {
@@ -114,7 +115,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		// Metadata editing must preserve the target reference.
 		updated, err := f.service.Update(
 			ctx, principal.User(f.memberID), f.workspaceID, f.projectID, id,
-			UpdateInput{
+			environments.UpdateInput{
 				Name:        "Production",
 				Slug:        "production",
 				Description: "Updated metadata",
@@ -229,19 +230,19 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 			{"member", f.memberID, f.workspaceID, f.projectID, id, localID, workspaces.ErrAccessDenied},
 			{"viewer", f.viewerID, f.workspaceID, f.projectID, id, localID, workspaces.ErrAccessDenied},
 			{"outsider", f.outsiderID, f.workspaceID, f.projectID, id, localID, workspaces.ErrAccessDenied},
-			{"missing actor", uuid.Nil, f.workspaceID, f.projectID, id, localID, ErrInvalidInput},
-			{"missing workspace", f.ownerID, uuid.Nil, f.projectID, id, localID, ErrInvalidInput},
-			{"missing project", f.ownerID, f.workspaceID, uuid.Nil, id, localID, ErrInvalidInput},
-			{"missing environment", f.ownerID, f.workspaceID, f.projectID, uuid.Nil, localID, ErrInvalidInput},
-			{"missing target", f.ownerID, f.workspaceID, f.projectID, id, uuid.Nil, ErrInvalidInput},
-			{"unknown target", f.ownerID, f.workspaceID, f.projectID, id, uuid.New(), ErrNotFound},
-			{"foreign target", f.ownerID, f.workspaceID, f.projectID, id, foreignID, ErrNotFound},
-			{"archived target", f.ownerID, f.workspaceID, f.projectID, id, archivedID, ErrConflict},
-			{"wrong project", f.ownerID, f.workspaceID, f.projectID, siblingID, localID, ErrNotFound},
-			{"foreign project", f.ownerID, f.workspaceID, f.otherProjectID, otherID, localID, ErrNotFound},
-			{"foreign environment", f.ownerID, f.workspaceID, f.projectID, otherID, localID, ErrNotFound},
+			{"missing actor", uuid.Nil, f.workspaceID, f.projectID, id, localID, environments.ErrInvalidInput},
+			{"missing workspace", f.ownerID, uuid.Nil, f.projectID, id, localID, environments.ErrInvalidInput},
+			{"missing project", f.ownerID, f.workspaceID, uuid.Nil, id, localID, environments.ErrInvalidInput},
+			{"missing environment", f.ownerID, f.workspaceID, f.projectID, uuid.Nil, localID, environments.ErrInvalidInput},
+			{"missing target", f.ownerID, f.workspaceID, f.projectID, id, uuid.Nil, environments.ErrInvalidInput},
+			{"unknown target", f.ownerID, f.workspaceID, f.projectID, id, uuid.New(), environments.ErrNotFound},
+			{"foreign target", f.ownerID, f.workspaceID, f.projectID, id, foreignID, environments.ErrNotFound},
+			{"archived target", f.ownerID, f.workspaceID, f.projectID, id, archivedID, environments.ErrConflict},
+			{"wrong project", f.ownerID, f.workspaceID, f.projectID, siblingID, localID, environments.ErrNotFound},
+			{"foreign project", f.ownerID, f.workspaceID, f.otherProjectID, otherID, localID, environments.ErrNotFound},
+			{"foreign environment", f.ownerID, f.workspaceID, f.projectID, otherID, localID, environments.ErrNotFound},
 			{"foreign workspace viewer", f.ownerID, f.otherWorkspaceID, f.otherProjectID, otherID, foreignID, workspaces.ErrAccessDenied},
-			{"foreign owner uses local target", f.outsiderID, f.otherWorkspaceID, f.otherProjectID, otherID, localID, ErrNotFound},
+			{"foreign owner uses local target", f.outsiderID, f.otherWorkspaceID, f.otherProjectID, otherID, localID, environments.ErrNotFound},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				_, err := f.service.BindTarget(
@@ -268,7 +269,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		}
 
 		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.siblingID, id)
-		requireTargetError(t, err, ErrNotFound)
+		requireTargetError(t, err, environments.ErrNotFound)
 
 		requireEnvironmentState(t, bound, getEnvironmentForTargetTest(t, ctx, f, f.projectID, id))
 		requireEnvironmentAuditCount(t, ctx, client, id, 2)
@@ -277,10 +278,10 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		requireTargetError(t, err, nil)
 
 		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, localID)
-		requireTargetError(t, err, ErrConflict)
+		requireTargetError(t, err, environments.ErrConflict)
 
 		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
-		requireTargetError(t, err, ErrConflict)
+		requireTargetError(t, err, environments.ErrConflict)
 
 		archivedEnvironment := getEnvironmentForTargetTest(t, ctx, f, f.projectID, id)
 		requireTargetBinding(t, archivedEnvironment, &localID)
@@ -293,10 +294,10 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		requireTargetError(t, err, nil)
 
 		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id, localID)
-		requireTargetError(t, err, ErrConflict)
+		requireTargetError(t, err, environments.ErrConflict)
 
 		_, err = f.service.UnbindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, id)
-		requireTargetError(t, err, ErrConflict)
+		requireTargetError(t, err, environments.ErrConflict)
 		requireEnvironmentAuditCount(t, ctx, client, id, 4)
 	})
 
@@ -357,7 +358,7 @@ func TestEnvironmentTargetBinding(t *testing.T) {
 		}
 
 		_, err = f.service.BindTarget(ctx, principal.User(f.ownerID), f.workspaceID, f.projectID, aID, targetID)
-		requireTargetError(t, err, ErrConflict)
+		requireTargetError(t, err, environments.ErrConflict)
 
 		_, err = service.Restore(ctx, principal.User(f.adminID), f.workspaceID, targetID)
 		requireTargetError(t, err, nil)
@@ -477,7 +478,7 @@ func TestDeploymentTargetConcurrentArchiveAndBinding(t *testing.T) {
 				requireEnvironmentAuditCount(t, ctx, client, id, 2)
 				requireTargetAuditCount(t, ctx, client, targetID, 1)
 
-			case aErr == nil && errors.Is(bErr, ErrConflict):
+			case aErr == nil && errors.Is(bErr, environments.ErrConflict):
 				if currentTarget.ArchivedAt == nil {
 					t.Fatal("archive succeeded but target remained active")
 				}

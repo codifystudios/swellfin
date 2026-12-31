@@ -1,4 +1,4 @@
-package environments
+package environments_test
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -80,10 +81,7 @@ func TestEnvironmentService(t *testing.T) {
 					item.CreatedAt.IsZero() ||
 					item.UpdatedAt.IsZero() ||
 					item.ArchivedAt != nil {
-					t.Fatalf(
-						"unexpected environment: %+v",
-						item,
-					)
+					t.Fatalf("unexpected environment: %+v", item)
 				}
 
 				requireEnvironmentAuditEvent(
@@ -174,7 +172,7 @@ func TestEnvironmentService(t *testing.T) {
 				asUser(actorID),
 				f.workspaceID,
 				f.projectID,
-				CreateInput{
+				environments.CreateInput{
 					Name: "Unauthorized",
 					Slug: "unauthorized",
 				},
@@ -244,7 +242,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				environmentTestID(t, sibling),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"foreign_environment",
@@ -252,7 +250,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				environmentTestID(t, foreign),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"foreign_project_in_authorized_workspace",
@@ -260,7 +258,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.otherProjectID,
 				environmentTestID(t, foreign),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"reverse_workspace_mismatch",
@@ -268,7 +266,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.otherWorkspaceID,
 				f.projectID,
 				environmentTestID(t, local),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"unauthorized_workspace",
@@ -292,7 +290,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				uuid.New(),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"missing_project",
@@ -300,7 +298,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				uuid.New(),
 				environmentTestID(t, local),
-				ErrNotFound,
+				environments.ErrNotFound,
 			},
 			{
 				"nil_project",
@@ -308,7 +306,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				uuid.Nil,
 				environmentTestID(t, local),
-				ErrInvalidInput,
+				environments.ErrInvalidInput,
 			},
 			{
 				"nil_environment",
@@ -316,7 +314,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				uuid.Nil,
-				ErrInvalidInput,
+				environments.ErrInvalidInput,
 			},
 		}
 
@@ -383,7 +381,7 @@ func TestEnvironmentService(t *testing.T) {
 			"production",
 		)
 
-		input := CreateInput{
+		input := environments.CreateInput{
 			Name: "Duplicate",
 			Slug: " PRODUCTION ",
 		}
@@ -395,7 +393,7 @@ func TestEnvironmentService(t *testing.T) {
 			f.projectID,
 			input,
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, environments.ErrConflict) {
 			t.Fatalf("expected conflict, got %v", err)
 		}
 
@@ -417,7 +415,7 @@ func TestEnvironmentService(t *testing.T) {
 			f.projectID,
 			input,
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, environments.ErrConflict) {
 			t.Fatal("archived environment slug was released")
 		}
 
@@ -467,7 +465,7 @@ func TestEnvironmentService(t *testing.T) {
 				f.workspaceID,
 				f.projectID,
 				id,
-				UpdateInput{
+				environments.UpdateInput{
 					Name:        role.name,
 					Slug:        role.name,
 					Description: "Updated environment",
@@ -517,7 +515,7 @@ func TestEnvironmentService(t *testing.T) {
 			f.workspaceID,
 			f.projectID,
 			id,
-			UpdateInput{
+			environments.UpdateInput{
 				Name:        before.Name,
 				Slug:        before.Slug,
 				Description: before.Description,
@@ -582,61 +580,61 @@ func TestEnvironmentService(t *testing.T) {
 			name        string
 			actorID     uuid.UUID
 			projectID   uuid.UUID
-			input       UpdateInput
+			input       environments.UpdateInput
 			expectedErr error
 		}{
 			{
 				"viewer",
 				f.viewerID,
 				f.projectID,
-				UpdateInput{Name: "Updated", Slug: "updated"},
+				environments.UpdateInput{Name: "Updated", Slug: "updated"},
 				workspaces.ErrAccessDenied,
 			},
 			{
 				"outsider",
 				f.outsiderID,
 				f.projectID,
-				UpdateInput{Name: "Updated", Slug: "updated"},
+				environments.UpdateInput{Name: "Updated", Slug: "updated"},
 				workspaces.ErrAccessDenied,
 			},
 			{
 				"wrong_project",
 				f.ownerID,
 				f.siblingID,
-				UpdateInput{Name: "Updated", Slug: "updated"},
-				ErrNotFound,
+				environments.UpdateInput{Name: "Updated", Slug: "updated"},
+				environments.ErrNotFound,
 			},
 			{
 				"duplicate_slug",
 				f.ownerID,
 				f.projectID,
-				UpdateInput{Name: "Updated", Slug: "production"},
-				ErrConflict,
+				environments.UpdateInput{Name: "Updated", Slug: "production"},
+				environments.ErrConflict,
 			},
 			{
 				"empty_name",
 				f.ownerID,
 				f.projectID,
-				UpdateInput{Slug: "updated"},
-				ErrInvalidInput,
+				environments.UpdateInput{Slug: "updated"},
+				environments.ErrInvalidInput,
 			},
 			{
 				"invalid_slug",
 				f.ownerID,
 				f.projectID,
-				UpdateInput{Name: "Updated", Slug: "invalid_slug"},
-				ErrInvalidInput,
+				environments.UpdateInput{Name: "Updated", Slug: "invalid_slug"},
+				environments.ErrInvalidInput,
 			},
 			{
 				"description_too_long",
 				f.ownerID,
 				f.projectID,
-				UpdateInput{
+				environments.UpdateInput{
 					Name:        "Updated",
 					Slug:        "updated",
 					Description: strings.Repeat("a", 1001),
 				},
-				ErrInvalidInput,
+				environments.ErrInvalidInput,
 			},
 		}
 

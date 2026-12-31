@@ -1,4 +1,4 @@
-package environments
+package environments_test
 
 import (
 	"context"
