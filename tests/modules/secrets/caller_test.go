@@ -1,4 +1,4 @@
-package secrets
+package secrets_test
 
 import (
 	"github.com/google/uuid"

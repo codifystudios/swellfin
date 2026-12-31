@@ -1,4 +1,4 @@
-package secrets
+package secrets_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/security/encryption"
 )
@@ -20,19 +21,19 @@ func TestValidateScope(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		scope Scope
+		scope secrets.Scope
 		valid bool
 	}{
 		{
 			name: "workspace scope",
-			scope: Scope{
+			scope: secrets.Scope{
 				WorkspaceID: workspaceID,
 			},
 			valid: true,
 		},
 		{
 			name: "project scope",
-			scope: Scope{
+			scope: secrets.Scope{
 				WorkspaceID: workspaceID,
 				ProjectID:   projectID,
 			},
@@ -40,7 +41,7 @@ func TestValidateScope(t *testing.T) {
 		},
 		{
 			name: "environment scope",
-			scope: Scope{
+			scope: secrets.Scope{
 				WorkspaceID:   workspaceID,
 				ProjectID:     projectID,
 				EnvironmentID: environmentID,
@@ -49,24 +50,24 @@ func TestValidateScope(t *testing.T) {
 		},
 		{
 			name:  "empty scope",
-			scope: Scope{},
+			scope: secrets.Scope{},
 		},
 		{
 			name: "missing workspace for project",
-			scope: Scope{
+			scope: secrets.Scope{
 				ProjectID: projectID,
 			},
 		},
 		{
 			name: "missing workspace for environment",
-			scope: Scope{
+			scope: secrets.Scope{
 				ProjectID:     projectID,
 				EnvironmentID: environmentID,
 			},
 		},
 		{
 			name: "missing project for environment",
-			scope: Scope{
+			scope: secrets.Scope{
 				WorkspaceID:   workspaceID,
 				EnvironmentID: environmentID,
 			},
@@ -75,7 +76,7 @@ func TestValidateScope(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateScope(tt.scope)
+			err := tt.scope.Validate()
 
 			if tt.valid {
 				if err != nil {
@@ -85,7 +86,7 @@ func TestValidateScope(t *testing.T) {
 				return
 			}
 
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, secrets.ErrInvalidInput) {
 				t.Fatalf(
 					"expected invalid input, got %v",
 					err,
@@ -96,30 +97,30 @@ func TestValidateScope(t *testing.T) {
 }
 
 func TestScopeType(t *testing.T) {
-	workspace := Scope{
+	workspace := secrets.Scope{
 		WorkspaceID: uuid.New(),
 	}
 
-	if workspace.Type() != ScopeWorkspace {
+	if workspace.Type() != secrets.ScopeWorkspace {
 		t.Fatal("expected workspace scope")
 	}
 
-	project := Scope{
+	project := secrets.Scope{
 		WorkspaceID: uuid.New(),
 		ProjectID:   uuid.New(),
 	}
 
-	if project.Type() != ScopeProject {
+	if project.Type() != secrets.ScopeProject {
 		t.Fatal("expected project scope")
 	}
 
-	environment := Scope{
+	environment := secrets.Scope{
 		WorkspaceID:   uuid.New(),
 		ProjectID:     uuid.New(),
 		EnvironmentID: uuid.New(),
 	}
 
-	if environment.Type() != ScopeEnvironment {
+	if environment.Type() != secrets.ScopeEnvironment {
 		t.Fatal("expected environment scope")
 	}
 }
@@ -149,7 +150,7 @@ func TestValidateSecretName(t *testing.T) {
 			name: "maximum length",
 			value: strings.Repeat(
 				"A",
-				MaxSecretNameBytes,
+				secrets.MaxSecretNameBytes,
 			),
 			valid: true,
 		},
@@ -193,14 +194,14 @@ func TestValidateSecretName(t *testing.T) {
 			name: "too long",
 			value: strings.Repeat(
 				"A",
-				MaxSecretNameBytes+1,
+				secrets.MaxSecretNameBytes+1,
 			),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateName(tt.value)
+			err := secrets.ValidateName(tt.value)
 
 			if tt.valid {
 				if err != nil {
@@ -210,7 +211,7 @@ func TestValidateSecretName(t *testing.T) {
 				return
 			}
 
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, secrets.ErrInvalidInput) {
 				t.Fatalf(
 					"expected invalid input, got %v",
 					err,
@@ -274,7 +275,7 @@ func TestValidateSecretValue(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validateValue(tt.value)
+			err := secrets.ValidateValue(tt.value)
 
 			if tt.valid {
 				if err != nil {
@@ -284,7 +285,7 @@ func TestValidateSecretValue(t *testing.T) {
 				return
 			}
 
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, secrets.ErrInvalidInput) {
 				t.Fatalf(
 					"expected invalid input, got %v",
 					err,
@@ -295,56 +296,56 @@ func TestValidateSecretValue(t *testing.T) {
 }
 
 func TestValidateSecretInputs(t *testing.T) {
-	err := validateCreateInput(CreateInput{
+	err := secrets.CreateInput{
 		Name:  "API_TOKEN",
 		Value: []byte("example-value"),
-	})
+	}.Validate()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = validateCreateInput(CreateInput{
+	err = secrets.CreateInput{
 		Name:  "API_TOKEN",
 		Value: nil,
-	})
-	if !errors.Is(err, ErrInvalidInput) {
+	}.Validate()
+	if !errors.Is(err, secrets.ErrInvalidInput) {
 		t.Fatal("missing value must be rejected")
 	}
 
-	err = validateCreateInput(CreateInput{
+	err = secrets.CreateInput{
 		Name:  "invalid-name",
 		Value: []byte("example-value"),
-	})
-	if !errors.Is(err, ErrInvalidInput) {
+	}.Validate()
+	if !errors.Is(err, secrets.ErrInvalidInput) {
 		t.Fatal("invalid name must be rejected")
 	}
 
-	err = validateUpdateValueInput(UpdateValueInput{
+	err = secrets.UpdateValueInput{
 		Value: []byte{},
-	})
+	}.Validate()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = validateUpdateValueInput(UpdateValueInput{
+	err = secrets.UpdateValueInput{
 		Value: nil,
-	})
-	if !errors.Is(err, ErrInvalidInput) {
+	}.Validate()
+	if !errors.Is(err, secrets.ErrInvalidInput) {
 		t.Fatal("missing update value must be rejected")
 	}
 }
 
 func TestSanitizeSecretErrors(t *testing.T) {
-	if sanitizeError(nil) != nil {
+	if secrets.SanitizeError(nil) != nil {
 		t.Fatal("nil error must remain nil")
 	}
 
 	knownErrors := []error{
-		ErrInvalidInput,
-		ErrNotFound,
-		ErrConflict,
-		ErrEncryptionUnavailable,
-		ErrInternal,
+		secrets.ErrInvalidInput,
+		secrets.ErrNotFound,
+		secrets.ErrConflict,
+		secrets.ErrEncryptionUnavailable,
+		secrets.ErrInternal,
 		workspaces.ErrAccessDenied,
 		context.Canceled,
 		context.DeadlineExceeded,
@@ -357,7 +358,7 @@ func TestSanitizeSecretErrors(t *testing.T) {
 				expected,
 			)
 
-			actual := sanitizeError(wrapped)
+			actual := secrets.SanitizeError(wrapped)
 
 			if actual != expected {
 				t.Fatalf(
@@ -370,11 +371,11 @@ func TestSanitizeSecretErrors(t *testing.T) {
 	}
 
 	t.Run("unknown error is sanitized", func(t *testing.T) {
-		actual := sanitizeError(
+		actual := secrets.SanitizeError(
 			errors.New("private provider response"),
 		)
 
-		if actual != ErrInternal {
+		if actual != secrets.ErrInternal {
 			t.Fatal("unknown error must be sanitized")
 		}
 	})

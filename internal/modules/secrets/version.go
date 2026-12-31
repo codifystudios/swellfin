@@ -41,9 +41,7 @@ func (s *Service) UpdateValue(
 		func(tx database.Tx) error {
 			orm := tx.ORM.WithContext(ctx)
 
-			if err := validateUpdateValueInput(
-				input,
-			); err != nil {
+			if err := input.Validate(); err != nil {
 				return err
 			}
 
@@ -204,7 +202,7 @@ func (s *Service) insertVersion(
 		return ErrInvalidInput
 	}
 
-	if err := validateValue(value); err != nil {
+	if err := ValidateValue(value); err != nil {
 		return err
 	}
 
@@ -304,7 +302,7 @@ func (s *Service) Create(
 		func(tx database.Tx) error {
 			orm := tx.ORM.WithContext(ctx)
 
-			if err := validateCreateInput(input); err != nil {
+			if err := input.Validate(); err != nil {
 				return err
 			}
 

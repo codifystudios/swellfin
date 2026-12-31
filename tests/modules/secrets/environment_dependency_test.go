@@ -1,10 +1,11 @@
-package secrets
+package secrets_test
 
 import (
 	"testing"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/principal"
@@ -140,7 +141,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 
 	t.Log("rejecting secret deletion in archived scope")
 
-	secretDeleteInput := DeleteInput{
+	secretDeleteInput := secrets.DeleteInput{
 		ConfirmationName: item.Name,
 	}
 
@@ -151,7 +152,7 @@ func TestEnvironmentSecretDeletionDependency(t *testing.T) {
 		id,
 		secretDeleteInput,
 	)
-	requireSecretError(t, err, ErrConflict)
+	requireSecretError(t, err, secrets.ErrConflict)
 
 	t.Log("restoring environment and removing secret dependency")
 
