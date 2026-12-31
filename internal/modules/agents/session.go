@@ -87,7 +87,7 @@ func (s *Service) Hello(
 				HeartbeatIntervalSeconds: int(
 					protocol.HeartbeatInterval.Seconds(),
 				),
-				Transport: transportInfo(connection),
+				Transport: TransportInfo(connection),
 			}
 
 			if err := result.Validate(); err != nil {
@@ -146,7 +146,7 @@ func (s *Service) Heartbeat(
 
 			result = protocol.HeartbeatResponse{
 				ServerTime: auth.Now,
-				Transport:  transportInfo(connection),
+				Transport:  TransportInfo(connection),
 			}
 
 			return nil
@@ -232,7 +232,8 @@ func updateAgent(orm *gorm.DB, agentID uuid.UUID, columns map[string]any) error 
 	return nil
 }
 
-func transportInfo(
+// TransportInfo reports how a connection protects its keys.
+func TransportInfo(
 	connection *tls.ConnectionState,
 ) protocol.TransportInfo {
 	if connection == nil {

@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -30,7 +31,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 	initialNow := time.Now().UTC().Truncate(time.Microsecond)
 	now := initialNow
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -77,10 +78,10 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 
 	for i := 0; i < workers; i++ {
 		go func() {
-			service := NewService(
+			service := agents.NewService(
 				f.store,
 				f.authority,
-				WithClock(func() time.Time { return initialNow }),
+				agents.WithClock(func() time.Time { return initialNow }),
 			)
 
 			<-start
@@ -123,7 +124,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 
 		case errors.Is(
 			result.err,
-			ErrCommandQueueFull,
+			agents.ErrCommandQueueFull,
 		):
 			rejections++
 
@@ -171,7 +172,7 @@ func TestAgentCommandEnqueueConcurrent(t *testing.T) {
 			Kind: protocol.CommandNoop,
 		},
 	)
-	if !errors.Is(err, ErrCommandQueueFull) {
+	if !errors.Is(err, agents.ErrCommandQueueFull) {
 		t.Fatalf("expected full queue error, got %v", err)
 	}
 

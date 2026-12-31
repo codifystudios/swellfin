@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -18,7 +19,7 @@ func newTestCommandReconciler(
 	f commandResultFixture,
 ) *commands.Reconciler {
 	reconciler := commands.NewReconciler(f.store)
-	reconciler.Now = f.service.guard.Now
+	reconciler.Now = f.guard.Now
 
 	return reconciler
 }
@@ -203,7 +204,7 @@ func TestAgentCommandReconciliationFailureIsIsolated(t *testing.T) {
 		commands.CommandReconciliationBatch,
 	)
 
-	if !errors.Is(err, ErrUnavailable) {
+	if !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 

@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
@@ -108,7 +109,7 @@ func TestAgentTargetLifecycleActiveAgent(t *testing.T) {
 		f,
 		connection,
 		false,
-		ErrAgentRevoked,
+		agents.ErrAgentRevoked,
 	)
 }
 
@@ -123,7 +124,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	requestID := uuid.New()
@@ -178,7 +179,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		f,
 		token.Token.Reveal(),
 		request,
-		ErrInvalidEnrollmentToken,
+		agents.ErrInvalidEnrollmentToken,
 	)
 
 	t.Log("restoring target")
@@ -200,7 +201,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		f,
 		token.Token.Reveal(),
 		request,
-		ErrInvalidEnrollmentToken,
+		agents.ErrInvalidEnrollmentToken,
 	)
 
 	t.Log("allowing enrollment with a fresh token")
@@ -211,7 +212,7 @@ func TestAgentTargetLifecycleEnrollmentToken(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	response, err := f.service.Enroll(
@@ -239,7 +240,7 @@ func TestAgentTargetLifecycleRestoreLegacyToken(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	t.Log("simulating archived target with a previously unrevoked token")
@@ -277,7 +278,7 @@ func TestAgentTargetLifecycleRestoreLegacyToken(t *testing.T) {
 		f,
 		token.Token.Reveal(),
 		request,
-		ErrInvalidEnrollmentToken,
+		agents.ErrInvalidEnrollmentToken,
 	)
 }
 
@@ -292,7 +293,7 @@ func TestAgentTargetLifecycleAuditRollback(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	injectedErr := errors.New("injected target audit failure")
@@ -378,7 +379,7 @@ func TestAgentTargetLifecycleConcurrentEnrollment(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	_, request := newEnrollmentRequest(t)
@@ -432,7 +433,7 @@ func TestAgentTargetLifecycleConcurrentEnrollment(t *testing.T) {
 
 	switch {
 	case archiveErr == nil:
-		if !errors.Is(enrollmentErr, ErrInvalidEnrollmentToken) {
+		if !errors.Is(enrollmentErr, agents.ErrInvalidEnrollmentToken) {
 			t.Fatalf("unexpected enrollment error: %v", enrollmentErr)
 		}
 

@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"github.com/google/uuid"

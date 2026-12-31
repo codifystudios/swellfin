@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"crypto"
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 )
 
@@ -55,7 +56,7 @@ func TestAgentEnrollmentRejectsOtherAlgorithms(t *testing.T) {
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	for name, csr := range otherAlgorithmCSRs(t) {
@@ -67,7 +68,7 @@ func TestAgentEnrollmentRejectsOtherAlgorithms(t *testing.T) {
 				CSR:               csr,
 			},
 		)
-		if !errors.Is(err, ErrInvalidCredential) {
+		if !errors.Is(err, agents.ErrInvalidCredential) {
 			t.Errorf("%s: expected invalid credential, got %v", name, err)
 		}
 	}
@@ -96,7 +97,7 @@ func TestAgentRotationRejectsOtherAlgorithms(t *testing.T) {
 				CSR:     csr,
 			},
 		)
-		if !errors.Is(err, ErrInvalidCredential) {
+		if !errors.Is(err, agents.ErrInvalidCredential) {
 			t.Errorf("%s: expected invalid credential, got %v", name, err)
 		}
 	}

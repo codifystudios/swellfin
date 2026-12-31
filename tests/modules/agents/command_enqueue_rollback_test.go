@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -30,7 +31,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -85,7 +86,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 
 	result, err := enqueue()
 
-	if !errors.Is(err, ErrUnavailable) {
+	if !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 
@@ -127,7 +128,7 @@ func TestAgentCommandEnqueueAuditRollback(t *testing.T) {
 
 	result, err = enqueue()
 
-	if !errors.Is(err, ErrUnavailable) {
+	if !errors.Is(err, agents.ErrUnavailable) {
 		t.Fatalf("expected service unavailable, got %v", err)
 	}
 

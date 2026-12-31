@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -78,7 +79,7 @@ func TestAgentEnrollmentConcurrent(t *testing.T) {
 
 		case errors.Is(
 			response.err,
-			ErrInvalidEnrollmentToken,
+			agents.ErrInvalidEnrollmentToken,
 		):
 			rejected++
 
@@ -166,7 +167,7 @@ func TestAgentEnrollmentReplacementRace(t *testing.T) {
 	}
 
 	type replacementResult struct {
-		response CreateEnrollmentTokenResult
+		response agents.CreateEnrollmentTokenResult
 		err      error
 	}
 
@@ -224,7 +225,7 @@ func TestAgentEnrollmentReplacementRace(t *testing.T) {
 
 		if !errors.Is(
 			replacement.err,
-			ErrAgentAlreadyEnrolled,
+			agents.ErrAgentAlreadyEnrolled,
 		) {
 			t.Fatalf(
 				"unexpected replacement error: %v",
@@ -246,7 +247,7 @@ func TestAgentEnrollmentReplacementRace(t *testing.T) {
 
 		if !errors.Is(
 			enrollment.err,
-			ErrInvalidEnrollmentToken,
+			agents.ErrInvalidEnrollmentToken,
 		) {
 			t.Fatalf(
 				"unexpected enrollment error: %v",
@@ -312,7 +313,7 @@ func TestAgentEnrollmentAuditRollback(t *testing.T) {
 		f,
 		token.Token.Reveal(),
 		request,
-		ErrUnavailable,
+		agents.ErrUnavailable,
 	)
 
 	if failures != 1 || failedCredentialID == uuid.Nil {

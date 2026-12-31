@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"crypto/mldsa"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/access"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -123,7 +124,7 @@ func createAuthenticatedTestAgent(
 		f.ownerID,
 		f.workspaceID,
 		f.targetID,
-		DefaultEnrollmentTokenTTL,
+		agents.DefaultEnrollmentTokenTTL,
 	)
 
 	privateKey, request := newEnrollmentRequest(t)
@@ -158,7 +159,7 @@ func requireAgentAuthenticationRejected(
 
 	called := false
 
-	err := f.service.guard.WithAuthenticatedAgent(
+	err := f.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		allowPending,
@@ -193,7 +194,7 @@ func TestAgentAuthenticationIntegration(t *testing.T) {
 
 	called := false
 
-	err := f.service.guard.WithAuthenticatedAgent(
+	err := f.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		false,
@@ -239,7 +240,7 @@ func TestAgentAuthenticationIntegration(t *testing.T) {
 		f,
 		nil,
 		false,
-		ErrInvalidCredential,
+		agents.ErrInvalidCredential,
 	)
 
 	tests := []struct {
@@ -289,7 +290,7 @@ func TestAgentAuthenticationIntegration(t *testing.T) {
 				f,
 				&invalid,
 				false,
-				ErrInvalidCredential,
+				agents.ErrInvalidCredential,
 			)
 		})
 	}
@@ -315,12 +316,12 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 		f,
 		connection,
 		false,
-		ErrInvalidCredential,
+		agents.ErrInvalidCredential,
 	)
 
 	t.Log("allowing pending credentials for activation")
 
-	err = f.service.guard.WithAuthenticatedAgent(
+	err = f.guard.WithAuthenticatedAgent(
 		f.ctx,
 		connection,
 		true,
@@ -358,7 +359,7 @@ func TestAgentAuthenticationCredentialStates(t *testing.T) {
 			f,
 			connection,
 			allowPending,
-			ErrInvalidCredential,
+			agents.ErrInvalidCredential,
 		)
 	}
 }
@@ -380,7 +381,7 @@ func TestAgentAuthenticationRevokedAgent(t *testing.T) {
 		f,
 		connection,
 		false,
-		ErrAgentRevoked,
+		agents.ErrAgentRevoked,
 	)
 }
 
@@ -401,7 +402,7 @@ func TestAgentAuthenticationArchivedTarget(t *testing.T) {
 		f,
 		connection,
 		false,
-		ErrInvalidCredential,
+		agents.ErrInvalidCredential,
 	)
 }
 
@@ -486,7 +487,7 @@ func TestAgentAuthenticationIdentityMismatch(t *testing.T) {
 				f,
 				connection,
 				false,
-				ErrInvalidCredential,
+				agents.ErrInvalidCredential,
 			)
 		})
 	}

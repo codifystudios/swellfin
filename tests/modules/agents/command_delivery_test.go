@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"crypto/tls"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -46,7 +47,7 @@ func pollTestAgentOnce(
 ) *protocol.Command {
 	t.Helper()
 
-	response, err := f.service.commands.PollOnce(
+	response, err := f.commands.PollOnce(
 		f.ctx,
 		connection,
 		session,
@@ -100,7 +101,7 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -208,12 +209,12 @@ func TestAgentCommandDeliveryLifecycle(t *testing.T) {
 		t.Fatal("reconnect reused previous session ID")
 	}
 
-	_, err := f.service.commands.PollOnce(
+	_, err := f.commands.PollOnce(
 		f.ctx,
 		connection,
 		session,
 	)
-	if !errors.Is(err, ErrInvalidSession) {
+	if !errors.Is(err, agents.ErrInvalidSession) {
 		t.Fatalf("expected invalid previous session, got %v", err)
 	}
 
@@ -331,7 +332,7 @@ func TestAgentCommandDeliveryExpiration(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 

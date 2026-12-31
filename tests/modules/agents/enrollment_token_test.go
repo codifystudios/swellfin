@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -32,7 +33,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			0,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"viewer",
@@ -40,7 +41,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			0,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"outsider",
@@ -48,7 +49,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			0,
-			ErrAccessDenied,
+			agents.ErrAccessDenied,
 		},
 		{
 			"foreign_target",
@@ -56,7 +57,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.foreignTargetID,
 			0,
-			ErrTargetNotFound,
+			agents.ErrTargetNotFound,
 		},
 		{
 			"archived_target",
@@ -64,7 +65,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.archivedTargetID,
 			0,
-			ErrTargetArchived,
+			agents.ErrTargetArchived,
 		},
 		{
 			"missing_target",
@@ -72,7 +73,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			uuid.Nil,
 			0,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 		{
 			"negative_ttl",
@@ -80,7 +81,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			-time.Minute,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 		{
 			"short_ttl",
@@ -88,7 +89,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			time.Millisecond,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 		{
 			"oversized_ttl",
@@ -96,7 +97,7 @@ func TestEnrollmentTokenAuthorization(t *testing.T) {
 			f.workspaceID,
 			f.targetID,
 			16 * time.Minute,
-			ErrInvalidInput,
+			agents.ErrInvalidInput,
 		},
 	}
 
@@ -160,7 +161,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 
 	if first.Metadata.ExpiresAt.Sub(
 		first.Metadata.CreatedAt,
-	) != DefaultEnrollmentTokenTTL {
+	) != agents.DefaultEnrollmentTokenTTL {
 		t.Fatal("unexpected default token lifetime")
 	}
 
@@ -218,7 +219,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 		first.Metadata.ID,
 	)
 
-	if !errors.Is(err, ErrAccessDenied) {
+	if !errors.Is(err, agents.ErrAccessDenied) {
 		t.Fatalf("expected access denied, got %v", err)
 	}
 
@@ -232,7 +233,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 		first.Metadata.ID,
 	)
 
-	if !errors.Is(err, ErrInvalidEnrollmentToken) {
+	if !errors.Is(err, agents.ErrInvalidEnrollmentToken) {
 		t.Fatalf("expected invalid token, got %v", err)
 	}
 
@@ -243,7 +244,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 		f.adminID,
 		f.workspaceID,
 		f.targetID,
-		MaxEnrollmentTokenTTL,
+		agents.MaxEnrollmentTokenTTL,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +257,7 @@ func TestEnrollmentTokenLifecycle(t *testing.T) {
 
 	if second.Metadata.ExpiresAt.Sub(
 		second.Metadata.CreatedAt,
-	) != MaxEnrollmentTokenTTL {
+	) != agents.MaxEnrollmentTokenTTL {
 		t.Fatal("unexpected maximum token lifetime")
 	}
 
@@ -350,7 +351,7 @@ func TestEnrollmentTokenExpiredReplacement(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -423,7 +424,7 @@ func TestEnrollmentTokenConsumedRevocation(t *testing.T) {
 		token.Metadata.ID,
 	)
 
-	if !errors.Is(err, ErrInvalidEnrollmentToken) {
+	if !errors.Is(err, agents.ErrInvalidEnrollmentToken) {
 		t.Fatalf("expected invalid token, got %v", err)
 	}
 }
@@ -447,7 +448,7 @@ func TestEnrollmentTokenAlreadyEnrolledTarget(t *testing.T) {
 		0,
 	)
 
-	if !errors.Is(err, ErrAgentAlreadyEnrolled) {
+	if !errors.Is(err, agents.ErrAgentAlreadyEnrolled) {
 		t.Fatalf("expected enrolled target error, got %v", err)
 	}
 }

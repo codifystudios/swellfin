@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"crypto/tls"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/agents"
 	"github.com/codify-studios/swellfin/internal/modules/agents/commands"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/platform/agent/protocol"
@@ -33,7 +34,7 @@ func newCommandResultFixture(t *testing.T) commandResultFixture {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	f.service.guard.Now = func() time.Time {
+	f.guard.Now = func() time.Time {
 		return now
 	}
 
@@ -70,7 +71,7 @@ func (f commandResultFixture) advance(t *testing.T, duration time.Duration) {
 
 	target := f.now.Add(duration)
 
-	for target.Sub(*f.now) >= SessionIdleTimeout {
+	for target.Sub(*f.now) >= agents.SessionIdleTimeout {
 		*f.now = f.now.Add(protocol.HeartbeatInterval)
 
 		if _, err := f.service.Heartbeat(
@@ -250,19 +251,19 @@ func TestAgentCommandResultReplay(t *testing.T) {
 
 	stale := accepted
 	stale.Session = previousSession
-	f.submit(t, stale, ErrInvalidSession)
+	f.submit(t, stale, agents.ErrInvalidSession)
 
 	t.Log("rejecting differing results")
 
 	f.submit(
 		t,
 		f.result(delivery, protocol.CommandErrorNone),
-		ErrCommandConflict,
+		agents.ErrCommandConflict,
 	)
 	f.submit(
 		t,
 		f.result(delivery, protocol.CommandErrorUnsupported),
-		ErrCommandConflict,
+		agents.ErrCommandConflict,
 	)
 
 	record := f.record(t, delivery.ID)
@@ -284,7 +285,7 @@ func TestAgentCommandResultStaleDelivery(t *testing.T) {
 
 	unknown := f.result(first, protocol.CommandErrorNone)
 	unknown.DeliveryID = uuid.New()
-	f.submit(t, unknown, ErrCommandConflict)
+	f.submit(t, unknown, agents.ErrCommandConflict)
 
 	t.Log("rejecting a first result from a new session")
 
@@ -294,7 +295,7 @@ func TestAgentCommandResultStaleDelivery(t *testing.T) {
 	f.submit(
 		t,
 		f.result(first, protocol.CommandErrorNone),
-		ErrCommandConflict,
+		agents.ErrCommandConflict,
 	)
 
 	t.Log("rejecting a result at the lease boundary")
@@ -303,7 +304,7 @@ func TestAgentCommandResultStaleDelivery(t *testing.T) {
 	f.submit(
 		t,
 		f.result(first, protocol.CommandErrorNone),
-		ErrCommandConflict,
+		agents.ErrCommandConflict,
 	)
 
 	t.Log("rejecting the previous delivery after redelivery")
@@ -316,7 +317,7 @@ func TestAgentCommandResultStaleDelivery(t *testing.T) {
 	f.submit(
 		t,
 		f.result(first, protocol.CommandErrorNone),
-		ErrCommandConflict,
+		agents.ErrCommandConflict,
 	)
 	f.requireResultAudits(t, 0, 0)
 	f.submit(t, f.result(second, protocol.CommandErrorNone), nil)
@@ -331,7 +332,7 @@ func TestAgentCommandResultExpiredCommand(t *testing.T) {
 
 	t.Log("rejecting a result before reconciliation")
 
-	f.submit(t, request, ErrCommandConflict)
+	f.submit(t, request, agents.ErrCommandConflict)
 
 	if state := f.record(t, delivery.ID).State; state != model.CommandStateLeased {
 		t.Fatalf("rejected result changed state to %s", state)
@@ -340,7 +341,7 @@ func TestAgentCommandResultExpiredCommand(t *testing.T) {
 	t.Log("rejecting a result after the server expired the command")
 
 	pollTestAgentOnce(t, f.agentFixture, f.connection, f.session)
-	f.submit(t, request, ErrCommandConflict)
+	f.submit(t, request, agents.ErrCommandConflict)
 
 	if state := f.record(t, delivery.ID).State; state != model.CommandStateExpired {
 		t.Fatalf("expected expired command, got %s", state)
@@ -371,10 +372,10 @@ func TestAgentCommandResultIsolation(t *testing.T) {
 
 	request := f.result(own, protocol.CommandErrorNone)
 	request.CommandID = foreignCommand.ID
-	f.submit(t, request, ErrCommandNotFound)
+	f.submit(t, request, agents.ErrCommandNotFound)
 
 	request.CommandID = uuid.New()
-	f.submit(t, request, ErrCommandNotFound)
+	f.submit(t, request, agents.ErrCommandNotFound)
 
 	if state := f.record(t, foreignCommand.ID).State; state != model.CommandStateQueued {
 		t.Fatalf("foreign command changed to %s", state)
