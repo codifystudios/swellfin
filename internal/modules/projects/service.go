@@ -169,7 +169,7 @@ func (s *Service) Create(
 			return err
 		}
 
-		validated, err := validateCreateInput(input)
+		validated, err := input.Normalize()
 		if err != nil {
 			return err
 		}

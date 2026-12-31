@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/model"
 	"github.com/codify-studios/swellfin/internal/platform/security"
@@ -100,7 +101,7 @@ func TestProjectService(t *testing.T) {
 					ctx,
 					asUser(test.userID),
 					fixture.workspaceID,
-					CreateInput{
+					projects.CreateInput{
 						Name:        test.name,
 						Slug:        test.name,
 						Description: "Integration test project",
@@ -188,7 +189,7 @@ func TestProjectService(t *testing.T) {
 					ctx,
 					asUser(user.userID),
 					fixture.workspaceID,
-					CreateInput{
+					projects.CreateInput{
 						Name: "Unauthorized",
 						Slug: "unauthorized",
 					},
@@ -238,7 +239,7 @@ func TestProjectService(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Primary Backend",
 				Slug: "backend",
 			},
@@ -251,7 +252,7 @@ func TestProjectService(t *testing.T) {
 			ctx,
 			asUser(fixture.outsiderID),
 			fixture.otherWorkspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Secondary Backend",
 				Slug: "backend",
 			},
@@ -307,7 +308,7 @@ func TestProjectService(t *testing.T) {
 			hash,
 		)
 
-		input := CreateInput{
+		input := projects.CreateInput{
 			Name: "Backend",
 			Slug: "backend",
 		}
@@ -329,7 +330,7 @@ func TestProjectService(t *testing.T) {
 			input,
 		)
 
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf("expected conflict, got %v", err)
 		}
 
@@ -355,13 +356,13 @@ func TestProjectService(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Backend",
 				Slug: "invalid slug",
 			},
 		)
 
-		if !errors.Is(err, ErrInvalidInput) {
+		if !errors.Is(err, projects.ErrInvalidInput) {
 			t.Fatalf("expected invalid input, got %v", err)
 		}
 
@@ -391,7 +392,7 @@ func TestProjectService(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Audited Project",
 				Slug: "audited-project",
 			},
@@ -447,7 +448,7 @@ func TestProjectService(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Rollback Project",
 				Slug: "rollback-project",
 			},

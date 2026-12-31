@@ -53,7 +53,8 @@ func TestRiverMigrations(t *testing.T) {
 	}
 
 	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		// Dropping a database waits for a checkpoint, which is slow under load.
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
 		if _, err := store.SQLDB().ExecContext(cleanupCtx, "DROP DATABASE "+identifier+" WITH (FORCE)"); err != nil {

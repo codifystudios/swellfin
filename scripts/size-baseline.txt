@@ -11,11 +11,11 @@ lines 568 internal/modules/agents/session_test.go
 lines 1151 internal/modules/environments/lifecycle_test.go
 lines 716 internal/modules/environments/service_test.go
 lines 599 internal/modules/environments/target_service_test.go
-lines 1025 internal/modules/projects/delete_test.go
-lines 1158 internal/modules/projects/lifecycle_test.go
-lines 798 internal/modules/projects/update_test.go
 lines 576 internal/modules/secrets/fixture_test.go
 lines 704 internal/modules/secrets/mutation_test.go
 lines 573 internal/modules/secrets/rewrap_test.go
 lines 639 internal/modules/secrets/service_test.go
 lines 511 tests/integrations/openbao/openbao_test.go
+lines 963 tests/modules/projects/delete_test.go
+lines 992 tests/modules/projects/lifecycle_test.go
+lines 711 tests/modules/projects/update_test.go

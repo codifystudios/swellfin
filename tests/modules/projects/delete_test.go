@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -85,7 +85,7 @@ func TestProjectDelete(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			DeleteInput{
+			projects.DeleteInput{
 				ConfirmationSlug: archived.Slug,
 			},
 		)
@@ -119,7 +119,7 @@ func TestProjectDelete(t *testing.T) {
 				fixture.workspaceID,
 				projectID,
 			)
-			if !errors.Is(err, ErrNotFound) {
+			if !errors.Is(err, projects.ErrNotFound) {
 				t.Fatalf(
 					"expected deleted project to be inaccessible, got %v",
 					err,
@@ -203,11 +203,11 @@ func TestProjectDelete(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			DeleteInput{
+			projects.DeleteInput{
 				ConfirmationSlug: archived.Slug,
 			},
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, projects.ErrNotFound) {
 			t.Fatalf(
 				"expected repeated deletion to return not found, got %v",
 				err,
@@ -220,7 +220,7 @@ func TestProjectDelete(t *testing.T) {
 			fixture.workspaceID,
 			projectID,
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, projects.ErrNotFound) {
 			t.Fatalf(
 				"expected deleted project restoration to fail, got %v",
 				err,
@@ -239,7 +239,7 @@ func TestProjectDelete(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name:        "Recreated project",
 				Slug:        archived.Slug,
 				Description: "Reuses a released project slug",
@@ -267,7 +267,7 @@ func TestProjectDelete(t *testing.T) {
 			fixture.workspaceID,
 			projectID,
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, projects.ErrNotFound) {
 			t.Fatalf(
 				"reusing the slug must not restore the old project, got %v",
 				err,
@@ -307,11 +307,11 @@ func TestProjectDelete(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			DeleteInput{
+			projects.DeleteInput{
 				ConfirmationSlug: original.Slug,
 			},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf(
 				"expected active project deletion conflict, got %v",
 				err,
@@ -380,11 +380,11 @@ func TestProjectDelete(t *testing.T) {
 					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
-					DeleteInput{
+					projects.DeleteInput{
 						ConfirmationSlug: test.confirmation,
 					},
 				)
-				if !errors.Is(err, ErrInvalidInput) {
+				if !errors.Is(err, projects.ErrInvalidInput) {
 					t.Fatalf(
 						"expected invalid confirmation, got %v",
 						err,
@@ -497,21 +497,21 @@ func TestProjectDelete(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   foreignID,
-				expectedErr: ErrNotFound,
+				expectedErr: projects.ErrNotFound,
 			},
 			{
 				name:        "foreign project in another authorized workspace",
 				userID:      fixture.outsiderID,
 				workspaceID: fixture.otherWorkspaceID,
 				projectID:   localID,
-				expectedErr: ErrNotFound,
+				expectedErr: projects.ErrNotFound,
 			},
 			{
 				name:        "unknown project",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.New(),
-				expectedErr: ErrNotFound,
+				expectedErr: projects.ErrNotFound,
 			},
 			{
 				name:        "missing user ID",
@@ -525,14 +525,14 @@ func TestProjectDelete(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: uuid.Nil,
 				projectID:   localID,
-				expectedErr: ErrInvalidInput,
+				expectedErr: projects.ErrInvalidInput,
 			},
 			{
 				name:        "missing project ID",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.Nil,
-				expectedErr: ErrInvalidInput,
+				expectedErr: projects.ErrInvalidInput,
 			},
 		}
 
@@ -543,7 +543,7 @@ func TestProjectDelete(t *testing.T) {
 					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
-					DeleteInput{
+					projects.DeleteInput{
 						ConfirmationSlug: localProject.Slug,
 					},
 				)
@@ -631,7 +631,7 @@ func TestProjectDelete(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			DeleteInput{
+			projects.DeleteInput{
 				ConfirmationSlug: archived.Slug,
 			},
 		)
@@ -658,12 +658,12 @@ func TestProjectDelete(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Duplicate project",
 				Slug: archived.Slug,
 			},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf(
 				"expected rollback to preserve slug reservation, got %v",
 				err,
@@ -707,7 +707,7 @@ func TestProjectDelete(t *testing.T) {
 		projectID := lifecycleProjectID(t, archived)
 
 		type outcome struct {
-			result DeleteResult
+			result projects.DeleteResult
 			err    error
 		}
 
@@ -723,7 +723,7 @@ func TestProjectDelete(t *testing.T) {
 					asUser(fixture.ownerID),
 					fixture.workspaceID,
 					projectID,
-					DeleteInput{
+					projects.DeleteInput{
 						ConfirmationSlug: archived.Slug,
 					},
 				)
@@ -743,8 +743,8 @@ func TestProjectDelete(t *testing.T) {
 			result := <-outcomes
 
 			if result.err != nil {
-				if !errors.Is(result.err, ErrConflict) &&
-					!errors.Is(result.err, ErrNotFound) {
+				if !errors.Is(result.err, projects.ErrConflict) &&
+					!errors.Is(result.err, projects.ErrNotFound) {
 					t.Errorf(
 						"unexpected concurrent deletion error: %v",
 						result.err,
@@ -778,7 +778,7 @@ func TestProjectDelete(t *testing.T) {
 			fixture.workspaceID,
 			projectID,
 		)
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, projects.ErrNotFound) {
 			t.Fatalf("expected deleted project, got %v", err)
 		}
 
@@ -827,7 +827,7 @@ func TestProjectDelete(t *testing.T) {
 				asUser(fixture.ownerID),
 				fixture.workspaceID,
 				projectID,
-				DeleteInput{
+				projects.DeleteInput{
 					ConfirmationSlug: archived.Slug,
 				},
 			)
@@ -865,8 +865,8 @@ func TestProjectDelete(t *testing.T) {
 			result := <-outcomes
 
 			if result.err != nil {
-				if !errors.Is(result.err, ErrConflict) &&
-					!errors.Is(result.err, ErrNotFound) {
+				if !errors.Is(result.err, projects.ErrConflict) &&
+					!errors.Is(result.err, projects.ErrNotFound) {
 					t.Errorf(
 						"unexpected concurrent %s error: %v",
 						result.operation,
@@ -908,7 +908,7 @@ func TestProjectDelete(t *testing.T) {
 		)
 
 		if deleted {
-			if !errors.Is(err, ErrNotFound) {
+			if !errors.Is(err, projects.ErrNotFound) {
 				t.Fatalf(
 					"expected project deletion, got %v",
 					err,
@@ -960,66 +960,4 @@ func TestProjectDelete(t *testing.T) {
 			2,
 		)
 	})
-}
-
-func createArchivedDeletionTestProject(
-	t *testing.T,
-	ctx context.Context,
-	service *Service,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	slug string,
-) Summary {
-	t.Helper()
-
-	created := createLifecycleTestProject(
-		t,
-		ctx,
-		service,
-		userID,
-		workspaceID,
-		slug,
-	)
-
-	projectID := lifecycleProjectID(t, created)
-
-	result, err := service.Archive(
-		logging.WithRequestID(ctx, uuid.New()),
-		asUser(userID),
-		workspaceID,
-		projectID,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !result.Changed ||
-		result.Project.ArchivedAt == nil {
-		t.Fatal("expected project to be archived")
-	}
-
-	return result.Project
-}
-
-func requireProjectDeletionAuditCount(
-	t *testing.T,
-	ctx context.Context,
-	client *gorm.DB,
-	projectID uuid.UUID,
-	expected int,
-) {
-	t.Helper()
-
-	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND resource_type = ? AND action = ?", projectID, string(audit.ResourceProject), string(audit.ActionProjectDeleted)))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if count != expected {
-		t.Fatalf(
-			"expected %d deletion audit events, got %d",
-			expected,
-			count,
-		)
-	}
 }

@@ -439,7 +439,7 @@ Configure the isolated integration-test environment described in
 Run the project lifecycle service tests from the repository root:
 
 ```bash
-go test -count=1 -v ./internal/modules/projects \
+go test -count=1 -v ./tests/modules/projects \
   -run '^(TestProjectLifecycle|TestProjectDelete)$'
 ```
 

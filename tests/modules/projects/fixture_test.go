@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -15,7 +16,7 @@ import (
 )
 
 type projectFixture struct {
-	service          *Service
+	service          *projects.Service
 	workspaceID      uuid.UUID
 	otherWorkspaceID uuid.UUID
 	ownerID          uuid.UUID
@@ -36,7 +37,7 @@ func newProjectFixture(
 	client := store.Session().ORM
 
 	fixture := projectFixture{
-		service: NewService(
+		service: projects.NewService(
 			store,
 			workspaces.NewService(store.Session()),
 		),

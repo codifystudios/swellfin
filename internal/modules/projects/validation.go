@@ -11,7 +11,8 @@ var slugPattern = regexp.MustCompile(
 	`^[a-z0-9]+(-[a-z0-9]+)*$`,
 )
 
-func validateCreateInput(input CreateInput) (CreateInput, error) {
+// Normalize trims the input and checks it against the rules for a project.
+func (input CreateInput) Normalize() (CreateInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Slug = strings.ToLower(strings.TrimSpace(input.Slug))
 	input.Description = strings.TrimSpace(input.Description)

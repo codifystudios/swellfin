@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -64,7 +65,7 @@ func TestProjectGet(t *testing.T) {
 		ctx,
 		principal.User(fixture.ownerID),
 		fixture.workspaceID,
-		CreateInput{
+		projects.CreateInput{
 			Name:        "Primary Application",
 			Slug:        "primary-application",
 			Description: "Primary workspace project",
@@ -78,7 +79,7 @@ func TestProjectGet(t *testing.T) {
 		ctx,
 		principal.User(fixture.outsiderID),
 		fixture.otherWorkspaceID,
-		CreateInput{
+		projects.CreateInput{
 			Name:        "Secondary Application",
 			Slug:        "secondary-application",
 			Description: "Secondary workspace project",
@@ -194,21 +195,21 @@ func TestProjectGet(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   missingID,
-				want:        ErrNotFound,
+				want:        projects.ErrNotFound,
 			},
 			{
 				name:        "foreign project in authorized workspace",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   secondaryID,
-				want:        ErrNotFound,
+				want:        projects.ErrNotFound,
 			},
 			{
 				name:        "reverse workspace mismatch",
 				userID:      fixture.outsiderID,
 				workspaceID: fixture.otherWorkspaceID,
 				projectID:   primaryID,
-				want:        ErrNotFound,
+				want:        projects.ErrNotFound,
 			},
 			{
 				name:        "unauthorized workspace",
@@ -243,14 +244,14 @@ func TestProjectGet(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: uuid.Nil,
 				projectID:   primaryID,
-				want:        ErrInvalidInput,
+				want:        projects.ErrInvalidInput,
 			},
 			{
 				name:        "missing project ID",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.Nil,
-				want:        ErrInvalidInput,
+				want:        projects.ErrInvalidInput,
 			},
 		}
 
@@ -271,7 +272,7 @@ func TestProjectGet(t *testing.T) {
 					)
 				}
 
-				if result != (Summary{}) {
+				if result != (projects.Summary{}) {
 					t.Errorf(
 						"unexpected project data: %+v",
 						result,
@@ -302,7 +303,7 @@ func TestProjectGet(t *testing.T) {
 			t.Fatalf("expected access denied, got %v", err)
 		}
 
-		if result != (Summary{}) {
+		if result != (projects.Summary{}) {
 			t.Error("project data returned after membership revocation")
 		}
 	})

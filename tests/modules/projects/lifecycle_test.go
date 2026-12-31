@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -461,14 +461,14 @@ func TestProjectLifecycle(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   foreignID,
-				expectedErr: ErrNotFound,
+				expectedErr: projects.ErrNotFound,
 			},
 			{
 				name:        "missing project",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.New(),
-				expectedErr: ErrNotFound,
+				expectedErr: projects.ErrNotFound,
 			},
 			{
 				name:        "missing user ID",
@@ -482,14 +482,14 @@ func TestProjectLifecycle(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: uuid.Nil,
 				projectID:   localID,
-				expectedErr: ErrInvalidInput,
+				expectedErr: projects.ErrInvalidInput,
 			},
 			{
 				name:        "missing project ID",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.Nil,
-				expectedErr: ErrInvalidInput,
+				expectedErr: projects.ErrInvalidInput,
 			},
 		}
 
@@ -665,14 +665,14 @@ func TestProjectLifecycle(t *testing.T) {
 				asUser(userID),
 				fixture.workspaceID,
 				projectID,
-				UpdateInput{
+				projects.UpdateInput{
 					Name:        "Modified",
 					Slug:        "modified",
 					Description: "Modified description",
 				},
 			)
 
-			if !errors.Is(err, ErrConflict) {
+			if !errors.Is(err, projects.ErrConflict) {
 				t.Fatalf("expected archived project conflict, got %v", err)
 			}
 		}
@@ -682,13 +682,13 @@ func TestProjectLifecycle(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        original.Name,
 				Slug:        original.Slug,
 				Description: original.Description,
 			},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf("expected archived no-op update to be rejected, got %v", err)
 		}
 
@@ -696,12 +696,12 @@ func TestProjectLifecycle(t *testing.T) {
 			ctx,
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
-			CreateInput{
+			projects.CreateInput{
 				Name: "Duplicate",
 				Slug: original.Slug,
 			},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf("expected reserved slug conflict, got %v", err)
 		}
 
@@ -719,13 +719,13 @@ func TestProjectLifecycle(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			lifecycleProjectID(t, other),
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        other.Name,
 				Slug:        original.Slug,
 				Description: other.Description,
 			},
 		)
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf("expected reserved slug conflict, got %v", err)
 		}
 
@@ -769,7 +769,7 @@ func TestProjectLifecycle(t *testing.T) {
 			asUser(fixture.memberID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        "Restored project",
 				Slug:        original.Slug,
 				Description: original.Description,
@@ -912,7 +912,7 @@ func TestProjectLifecycle(t *testing.T) {
 		projectID := lifecycleProjectID(t, original)
 
 		type outcome struct {
-			result LifecycleResult
+			result projects.LifecycleResult
 			err    error
 		}
 
@@ -948,7 +948,7 @@ func TestProjectLifecycle(t *testing.T) {
 			result := <-outcomes
 
 			if result.err != nil {
-				if !errors.Is(result.err, ErrConflict) {
+				if !errors.Is(result.err, projects.ErrConflict) {
 					t.Errorf("unexpected archive error: %v", result.err)
 				}
 
@@ -989,170 +989,4 @@ func TestProjectLifecycle(t *testing.T) {
 			1,
 		)
 	})
-}
-
-func createLifecycleTestProject(
-	t *testing.T,
-	ctx context.Context,
-	service *Service,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	slug string,
-) Summary {
-	t.Helper()
-
-	created, err := service.Create(
-		ctx,
-		asUser(userID),
-		workspaceID,
-		CreateInput{
-			Name:        "Lifecycle test project",
-			Slug:        slug,
-			Description: "Project archival integration test",
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Reload persisted timestamps to account for PostgreSQL
-	// timestamp precision.
-	result, err := service.Get(
-		ctx,
-		asUser(userID),
-		workspaceID,
-		lifecycleProjectID(t, created),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return result
-}
-
-func lifecycleProjectID(
-	t *testing.T,
-	item Summary,
-) uuid.UUID {
-	t.Helper()
-
-	id, err := uuid.Parse(item.ID)
-	if err != nil || id == uuid.Nil {
-		t.Fatalf("invalid project ID: %q", item.ID)
-	}
-
-	return id
-}
-
-func requireLifecycleMetadata(
-	t *testing.T,
-	expected Summary,
-	actual Summary,
-) {
-	t.Helper()
-
-	if actual.ID != expected.ID ||
-		actual.WorkspaceID != expected.WorkspaceID ||
-		actual.Name != expected.Name ||
-		actual.Slug != expected.Slug ||
-		actual.Description != expected.Description ||
-		!actual.CreatedAt.Equal(expected.CreatedAt) {
-		t.Fatalf(
-			"project metadata changed unexpectedly:\nexpected: %+v\nactual: %+v",
-			expected,
-			actual,
-		)
-	}
-}
-
-func requireLifecycleState(
-	t *testing.T,
-	expected Summary,
-	actual Summary,
-) {
-	t.Helper()
-
-	requireLifecycleMetadata(
-		t,
-		expected,
-		actual,
-	)
-
-	if !actual.UpdatedAt.Equal(expected.UpdatedAt) {
-		t.Fatalf(
-			"unexpected modification timestamp: expected %v, got %v",
-			expected.UpdatedAt,
-			actual.UpdatedAt,
-		)
-	}
-
-	if (expected.ArchivedAt == nil) != (actual.ArchivedAt == nil) {
-		t.Fatal("unexpected archival state")
-	}
-
-	if expected.ArchivedAt != nil &&
-		!actual.ArchivedAt.Equal(*expected.ArchivedAt) {
-		t.Fatalf(
-			"unexpected archive timestamp: expected %v, got %v",
-			expected.ArchivedAt,
-			actual.ArchivedAt,
-		)
-	}
-}
-
-func requireLifecycleAuditEvent(
-	t *testing.T,
-	ctx context.Context,
-	client *gorm.DB,
-	projectID uuid.UUID,
-	workspaceID uuid.UUID,
-	actorID uuid.UUID,
-	requestID uuid.UUID,
-	action audit.Action,
-) {
-	t.Helper()
-
-	event, err := dbq.Only[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(action)))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if event.ActorType != model.ActorTypeUser ||
-		event.ActorID == nil ||
-		*event.ActorID != actorID ||
-		event.WorkspaceID == nil ||
-		*event.WorkspaceID != workspaceID ||
-		event.ResourceID == nil ||
-		*event.ResourceID != projectID ||
-		event.ResourceType != string(audit.ResourceProject) ||
-		event.Action != string(action) ||
-		event.Outcome != model.OutcomeSuccess ||
-		event.RequestID == nil ||
-		*event.RequestID != requestID ||
-		event.CreatedAt.IsZero() {
-		t.Fatalf("unexpected lifecycle audit event: %+v", event)
-	}
-}
-
-func requireLifecycleAuditCount(
-	t *testing.T,
-	ctx context.Context,
-	client *gorm.DB,
-	projectID uuid.UUID,
-	expected int,
-) {
-	t.Helper()
-
-	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action IN ?", projectID, []any{string(audit.ActionProjectArchived), string(audit.ActionProjectRestored)}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if count != expected {
-		t.Fatalf(
-			"expected %d lifecycle audit events, got %d",
-			expected,
-			count,
-		)
-	}
 }

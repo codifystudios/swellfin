@@ -30,7 +30,7 @@ func newEnv(t *testing.T) *apitest.Env {
 
 func collection(env *apitest.Env) string { return env.Base() + "/projects" }
 
-func TestProjectLifecycle(t *testing.T) {
+func TestProjectLifecycleOverHTTP(t *testing.T) {
 	f := newEnv(t)
 
 	created := apitest.Decode[projects.Summary](t,
