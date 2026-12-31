@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"github.com/google/uuid"

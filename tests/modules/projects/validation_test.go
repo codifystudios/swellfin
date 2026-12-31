@@ -1,25 +1,27 @@
-package projects
+package projects_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 )
 
 func TestValidateCreateInput(t *testing.T) {
 	t.Run("normalizes input", func(t *testing.T) {
-		input := CreateInput{
+		input := projects.CreateInput{
 			Name:        "  My Backend  ",
 			Slug:        "  My-Backend  ",
 			Description: "  Backend service  ",
 		}
 
-		result, err := validateCreateInput(input)
+		result, err := input.Normalize()
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		expected := CreateInput{
+		expected := projects.CreateInput{
 			Name:        "My Backend",
 			Slug:        "my-backend",
 			Description: "Backend service",
@@ -31,10 +33,10 @@ func TestValidateCreateInput(t *testing.T) {
 	})
 
 	t.Run("accepts empty description", func(t *testing.T) {
-		_, err := validateCreateInput(CreateInput{
+		_, err := projects.CreateInput{
 			Name: "Backend",
 			Slug: "backend",
-		})
+		}.Normalize()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,72 +44,72 @@ func TestValidateCreateInput(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		input CreateInput
+		input projects.CreateInput
 	}{
 		{
 			name: "empty name",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Slug: "backend",
 			},
 		},
 		{
 			name: "name too long",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: strings.Repeat("a", 121),
 				Slug: "backend",
 			},
 		},
 		{
 			name: "empty slug",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 			},
 		},
 		{
 			name: "slug too long",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: strings.Repeat("a", 64),
 			},
 		},
 		{
 			name: "slug with spaces",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: "my backend",
 			},
 		},
 		{
 			name: "invalid slug characters",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: "my_backend",
 			},
 		},
 		{
 			name: "leading hyphen",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: "-backend",
 			},
 		},
 		{
 			name: "trailing hyphen",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: "backend-",
 			},
 		},
 		{
 			name: "consecutive hyphens",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Backend",
 				Slug: "my--backend",
 			},
 		},
 		{
 			name: "description too long",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name:        "Backend",
 				Slug:        "backend",
 				Description: strings.Repeat("a", 1001),
@@ -115,14 +117,14 @@ func TestValidateCreateInput(t *testing.T) {
 		},
 		{
 			name: "invalid UTF-8",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: string([]byte{0xff}),
 				Slug: "backend",
 			},
 		},
 		{
 			name: "null byte",
-			input: CreateInput{
+			input: projects.CreateInput{
 				Name: "Back\x00end",
 				Slug: "backend",
 			},
@@ -131,9 +133,9 @@ func TestValidateCreateInput(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := validateCreateInput(test.input)
+			_, err := test.input.Normalize()
 
-			if !errors.Is(err, ErrInvalidInput) {
+			if !errors.Is(err, projects.ErrInvalidInput) {
 				t.Fatalf(
 					"expected invalid input, got %v",
 					err,

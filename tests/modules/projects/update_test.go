@@ -1,4 +1,4 @@
-package projects
+package projects_test
 
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/logging"
 	"github.com/codify-studios/swellfin/internal/platform/model"
@@ -90,7 +90,7 @@ func TestProjectUpdate(t *testing.T) {
 					requestID,
 				)
 
-				input := UpdateInput{
+				input := projects.UpdateInput{
 					Name:        "  Updated by " + editor.name + "  ",
 					Slug:        "UPDATED-" + editor.name,
 					Description: "  Updated description  ",
@@ -199,7 +199,7 @@ func TestProjectUpdate(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        "  " + original.Name + "  ",
 				Slug:        strings.ToUpper(original.Slug),
 				Description: "  " + original.Description + "  ",
@@ -287,14 +287,14 @@ func TestProjectUpdate(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   foreignID,
-				want:        ErrNotFound,
+				want:        projects.ErrNotFound,
 			},
 			{
 				name:        "missing project",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.New(),
-				want:        ErrNotFound,
+				want:        projects.ErrNotFound,
 			},
 			{
 				name:        "missing user ID",
@@ -308,14 +308,14 @@ func TestProjectUpdate(t *testing.T) {
 				userID:      fixture.ownerID,
 				workspaceID: uuid.Nil,
 				projectID:   projectID,
-				want:        ErrInvalidInput,
+				want:        projects.ErrInvalidInput,
 			},
 			{
 				name:        "missing project ID",
 				userID:      fixture.ownerID,
 				workspaceID: fixture.workspaceID,
 				projectID:   uuid.Nil,
-				want:        ErrInvalidInput,
+				want:        projects.ErrInvalidInput,
 			},
 		}
 
@@ -326,7 +326,7 @@ func TestProjectUpdate(t *testing.T) {
 					asUser(test.userID),
 					test.workspaceID,
 					test.projectID,
-					UpdateInput{
+					projects.UpdateInput{
 						Name:        "Unauthorized change",
 						Slug:        "unauthorized-change",
 						Description: "Must not be persisted",
@@ -341,7 +341,7 @@ func TestProjectUpdate(t *testing.T) {
 					)
 				}
 
-				if result != (UpdateResult{}) {
+				if result != (projects.UpdateResult{}) {
 					t.Errorf(
 						"failed update returned data: %+v",
 						result,
@@ -415,39 +415,39 @@ func TestProjectUpdate(t *testing.T) {
 
 		tests := []struct {
 			name  string
-			input UpdateInput
+			input projects.UpdateInput
 		}{
 			{
 				name: "empty name",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name: "",
 					Slug: "valid-slug",
 				},
 			},
 			{
 				name: "name too long",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name: strings.Repeat("a", 121),
 					Slug: "valid-slug",
 				},
 			},
 			{
 				name: "invalid slug",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name: "Valid Name",
 					Slug: "invalid slug",
 				},
 			},
 			{
 				name: "slug too long",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name: "Valid Name",
 					Slug: strings.Repeat("a", 64),
 				},
 			},
 			{
 				name: "description too long",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name:        "Valid Name",
 					Slug:        "valid-slug",
 					Description: strings.Repeat("a", 1001),
@@ -455,7 +455,7 @@ func TestProjectUpdate(t *testing.T) {
 			},
 			{
 				name: "null byte in description",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name:        "Valid Name",
 					Slug:        "valid-slug",
 					Description: "invalid\x00description",
@@ -463,7 +463,7 @@ func TestProjectUpdate(t *testing.T) {
 			},
 			{
 				name: "invalid UTF-8",
-				input: UpdateInput{
+				input: projects.UpdateInput{
 					Name: string([]byte{0xff}),
 					Slug: "valid-slug",
 				},
@@ -480,14 +480,14 @@ func TestProjectUpdate(t *testing.T) {
 					test.input,
 				)
 
-				if !errors.Is(err, ErrInvalidInput) {
+				if !errors.Is(err, projects.ErrInvalidInput) {
 					t.Fatalf(
 						"expected invalid input, got %v",
 						err,
 					)
 				}
 
-				if result != (UpdateResult{}) {
+				if result != (projects.UpdateResult{}) {
 					t.Error("invalid update returned project data")
 				}
 			})
@@ -558,13 +558,13 @@ func TestProjectUpdate(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name: "Duplicate slug",
 				Slug: "existing-slug",
 			},
 		)
 
-		if !errors.Is(err, ErrConflict) {
+		if !errors.Is(err, projects.ErrConflict) {
 			t.Fatalf("expected slug conflict, got %v", err)
 		}
 
@@ -597,7 +597,7 @@ func TestProjectUpdate(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        "Updated Project",
 				Slug:        "foreign-slug",
 				Description: "",
@@ -654,7 +654,7 @@ func TestProjectUpdate(t *testing.T) {
 			asUser(fixture.ownerID),
 			fixture.workspaceID,
 			projectID,
-			UpdateInput{
+			projects.UpdateInput{
 				Name:        "Must not be persisted",
 				Slug:        "must-not-be-persisted",
 				Description: "Transaction rollback",
@@ -668,7 +668,7 @@ func TestProjectUpdate(t *testing.T) {
 			)
 		}
 
-		if result != (UpdateResult{}) {
+		if result != (projects.UpdateResult{}) {
 			t.Error("failed update returned project data")
 		}
 
@@ -708,91 +708,4 @@ func TestProjectUpdate(t *testing.T) {
 			)
 		}
 	})
-}
-
-func createUpdateTestProject(
-	t *testing.T,
-	ctx context.Context,
-	service *Service,
-	userID uuid.UUID,
-	workspaceID uuid.UUID,
-	slug string,
-) (Summary, uuid.UUID) {
-	t.Helper()
-
-	created, err := service.Create(
-		ctx,
-		asUser(userID),
-		workspaceID,
-		CreateInput{
-			Name:        "Original Project",
-			Slug:        slug,
-			Description: "Original description",
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	projectID, err := uuid.Parse(created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	persisted, err := service.Get(
-		ctx,
-		asUser(userID),
-		workspaceID,
-		projectID,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return persisted, projectID
-}
-
-func requireUnchangedProject(
-	t *testing.T,
-	actual Summary,
-	expected Summary,
-) {
-	t.Helper()
-
-	if actual.ID != expected.ID ||
-		actual.WorkspaceID != expected.WorkspaceID ||
-		actual.Name != expected.Name ||
-		actual.Slug != expected.Slug ||
-		actual.Description != expected.Description ||
-		!actual.CreatedAt.Equal(expected.CreatedAt) ||
-		!actual.UpdatedAt.Equal(expected.UpdatedAt) {
-		t.Errorf(
-			"expected project %+v, got %+v",
-			expected,
-			actual,
-		)
-	}
-}
-
-func requireProjectUpdateAuditCount(
-	t *testing.T,
-	ctx context.Context,
-	client *gorm.DB,
-	projectID uuid.UUID,
-	expected int,
-) {
-	t.Helper()
-
-	count, err := dbq.Count[model.AuditEvent](client.WithContext(ctx).Where("resource_id = ? AND action = ?", projectID, string(audit.ActionProjectUpdated)))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if count != expected {
-		t.Errorf(
-			"expected %d update audit events, got %d",
-			expected,
-			count,
-		)
-	}
 }
